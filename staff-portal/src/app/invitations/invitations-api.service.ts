@@ -44,6 +44,28 @@ export interface CreateOrganizationRolePayload {
   permissions: string[];
 }
 
+export interface UpdateOrganizationRolePayload {
+  name: string;
+  permissions: string[];
+}
+
+export interface OrganizationStaffAssignment {
+  userId: string;
+  displayName: string;
+  email: string | null;
+  roleId: string;
+  roleCode: string;
+  roleName: string;
+  isActive: boolean;
+  userIsActive: boolean;
+  emailConfirmed: boolean;
+}
+
+export interface UpdateOrganizationStaffAssignmentPayload {
+  roleId: string;
+  isActive: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class InvitationsApiService {
   private readonly http = inject(HttpClient);
@@ -74,6 +96,34 @@ export class InvitationsApiService {
   ): Observable<OrganizationRoleSummary> {
     return this.http.post<OrganizationRoleSummary>(
       `/api/v1/admin/organizations/${organizationId}/roles`,
+      payload,
+    );
+  }
+
+  updateRole(
+    organizationId: string,
+    roleId: string,
+    payload: UpdateOrganizationRolePayload,
+  ): Observable<OrganizationRoleSummary> {
+    return this.http.put<OrganizationRoleSummary>(
+      `/api/v1/admin/organizations/${organizationId}/roles/${roleId}`,
+      payload,
+    );
+  }
+
+  listAssignments(organizationId: string): Observable<OrganizationStaffAssignment[]> {
+    return this.http.get<OrganizationStaffAssignment[]>(
+      `/api/v1/admin/organizations/${organizationId}/assignments`,
+    );
+  }
+
+  updateAssignment(
+    organizationId: string,
+    userId: string,
+    payload: UpdateOrganizationStaffAssignmentPayload,
+  ): Observable<OrganizationStaffAssignment> {
+    return this.http.put<OrganizationStaffAssignment>(
+      `/api/v1/admin/organizations/${organizationId}/assignments/${userId}`,
       payload,
     );
   }

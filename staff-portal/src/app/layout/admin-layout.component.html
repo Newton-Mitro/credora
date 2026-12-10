@@ -118,14 +118,27 @@
         </div>
       }
 
+      @if (hasChartOfAccountsAccess() || hasJournalVoucherAccess() || hasAccountingPeriodAccess()) {
+        <div>
+          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Accounting</p>
+          <div class="space-y-0.5">
+            @if (hasChartOfAccountsAccess()) {
+              <a class="sidebar-link" routerLink="/accounting/chart-of-accounts" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Chart of accounts"><span class="sidebar-link-icon"><app-icon name="coins" /></span><span class="min-w-0 truncate">Chart of accounts</span></a>
+            }
+            @if (hasJournalVoucherAccess()) {
+              <a class="sidebar-link" routerLink="/accounting/journal-vouchers" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Journal vouchers"><span class="sidebar-link-icon"><app-icon name="fileCheck" /></span><span class="min-w-0 truncate">Journal vouchers</span></a>
+              <a class="sidebar-link" routerLink="/accounting/general-ledger" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="General ledger"><span class="sidebar-link-icon"><app-icon name="bookOpen" /></span><span class="min-w-0 truncate">General ledger</span></a>
+            }
+            @if (hasAccountingPeriodAccess()) {
+              <a class="sidebar-link" routerLink="/accounting/periods" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Accounting periods"><span class="sidebar-link-icon"><app-icon name="clock" /></span><span class="min-w-0 truncate">Accounting periods</span></a>
+            }
+          </div>
+        </div>
+      }
+
       <div>
-        <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Operations</p>
+        <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Insights</p>
         <div class="space-y-0.5">
-          @if (hasChartOfAccountsAccess()) {
-            <a class="sidebar-link" routerLink="/accounting/chart-of-accounts" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Chart of accounts"><span class="sidebar-link-icon"><app-icon name="coins" /></span><span class="min-w-0 truncate">Chart of accounts</span></a>
-          } @else {
-            <span class="flex cursor-not-allowed items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground/40" aria-disabled="true"><span class="sidebar-link-icon opacity-60"><app-icon name="coins" /></span><span class="min-w-0 truncate">Accounting</span><span class="ml-auto rounded-full border border-white/10 px-2 py-0.5 text-[8px] uppercase tracking-wide text-sidebar-foreground/50">Soon</span></span>
-          }
           <span class="flex cursor-not-allowed items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground/40" aria-disabled="true"><span class="sidebar-link-icon opacity-60"><app-icon name="chartColumn" /></span><span class="min-w-0 truncate">Reports</span><span class="ml-auto rounded-full border border-white/10 px-2 py-0.5 text-[8px] uppercase tracking-wide text-sidebar-foreground/50">Soon</span></span>
         </div>
       </div>

@@ -192,3 +192,4 @@
 /home/newton/Documents/workspace/personal/credora/src/Credora.Api/bin/Debug/net10.0/Microsoft.IdentityModel.Protocols.OpenIdConnect.dll
 /home/newton/Documents/workspace/personal/credora/src/Credora.Api/bin/Debug/net10.0/Microsoft.IdentityModel.Tokens.dll
 /home/newton/Documents/workspace/personal/credora/src/Credora.Api/bin/Debug/net10.0/System.IdentityModel.Tokens.Jwt.dll
+/home/newton/Documents/workspace/personal/credora/src/Credora.Api/obj/Debug/net10.0/Credora.Api.sourcelink.json

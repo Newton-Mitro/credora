@@ -456,10 +456,27 @@ types, normal balances, parent hierarchies, active status, and whether an
 account is eligible for direct posting. Codes are unique within each
 organization, parent links are protected by composite organization-scoped
 foreign keys, and invalid cycles or cross-organization parents are rejected.
-No standard chart is seeded, and this setup does not create balances, journal
-entries, or financial transactions. The additive chart schema migration is
-generated but not applied; journal posting and accounting-policy approval
-remain future work.
+No standard chart is seeded, and chart setup itself does not create balances or
+financial transactions. Staff can create, edit, and discard balanced draft
+journal vouchers with 2-100 lines using active, posting-enabled accounts from
+the current organization. Amounts use exact decimal text at the API boundary
+and fixed four-place decimal storage. Drafts do not post or affect balances;
+organizations can configure non-overlapping accounting periods with arbitrary
+date ranges. A different staff member must close a period, and closure is
+blocked while draft vouchers remain in its range. Period closure is permanent.
+Voucher posting now requires a separate posting permission and a checker other
+than the voucher creator, an open accounting period containing the posting date,
+and an organization-scoped idempotency key. Posting atomically records an
+immutable ledger-entry snapshot and the posted state; draft transaction dates
+remain distinct from posting dates. Database constraints enforce one posting
+per voucher and unique posting request keys; application guards and PostgreSQL
+triggers prevent edits/deletes to posted vouchers, postings, and ledger entries.
+Staff can browse posted entries in the general ledger, filtering by posting
+date, account, reference, or description, with debit/credit totals for the
+filtered result.
+The chart, draft-voucher, accounting-period, and posting schema migrations are
+generated but not applied. Reversals, account balances, trial balance, financial
+statements, and accounting-policy approval remain future work.
 
 **Acceptance gate:** every posted transaction has balanced entries; business-day
 close reconciles; reversals preserve audit history; no cross-organization ledger

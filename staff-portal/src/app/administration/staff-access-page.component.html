@@ -4,7 +4,7 @@
   <section class="mb-6">
     <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Platform administration</p>
     <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Staff &amp; access</h1>
-    <p class="mb-0 mt-2 text-sm text-muted">Create organization roles and invite users by email.</p>
+    <p class="mb-0 mt-2 text-sm text-muted">Manage organization roles, invite staff, and update existing access.</p>
   </section>
 
   @if (pageError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ pageError() }}</div> }
@@ -16,12 +16,18 @@
     <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted">No organizations are available. Create an organization first.</section>
   } @else {
     <section class="mb-5 max-w-4xl rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <app-select-field id="staff-access-organization" name="organizationId" label="Organization" [options]="organizationOptions()" [ngModel]="selectedOrganizationId" (ngModelChange)="changeOrganization($event)" required />
+    </section>
+
+    <section class="mb-5 max-w-4xl rounded-2xl border border-border bg-surface p-5 shadow-sm">
       <div class="mb-4 flex items-center justify-between gap-3">
-        <h2 class="m-0 text-base font-semibold">Invite staff</h2>
+        <div>
+          <h2 class="m-0 text-base font-semibold">Invite staff</h2>
+          <p class="mb-0 mt-1 text-xs text-muted">Invite a new user and assign an organization role.</p>
+        </div>
         <a routerLink="/admin/staff-access/create" class="rounded-xl border border-border px-3 py-2 text-xs font-semibold">Create role</a>
       </div>
       <form #invitationForm="ngForm" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="createInvitation(invitationForm)">
-        <app-select-field id="invite-organization" name="organizationId" label="Organization" [options]="organizationOptions()" [ngModel]="selectedOrganizationId" (ngModelChange)="changeOrganization($event)" required />
         <app-select-field id="invite-role" name="roleId" label="Organization role" [options]="roleOptions()" [placeholder]="loadingRoles() ? 'Loading roles…' : 'Choose a role'" [(ngModel)]="selectedRoleId" [disabled]="loadingRoles() || roles().length === 0" required />
         <app-text-field id="invite-name" name="displayName" label="Invitee name" required minlength="2" maxlength="100" autocomplete="name" [(ngModel)]="displayName" />
         <app-text-field id="invite-email" name="email" label="Work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="email" />
@@ -29,5 +35,109 @@
       </form>
     </section>
 
+    <section class="mb-5 max-w-5xl rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div class="mb-4">
+        <h2 class="m-0 text-base font-semibold">Edit role permissions</h2>
+        <p class="mb-0 mt-1 text-xs text-muted">Changes apply to every staff member assigned to this role.</p>
+      </div>
+      @if (loadingRoles()) {
+        <p class="m-0 py-5 text-sm text-muted">Loading organization roles…</p>
+      } @else if (roles().length === 0) {
+        <p class="m-0 py-5 text-sm text-muted">Create a role before managing access.</p>
+      } @else {
+        <form #roleEditForm="ngForm" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="updateRole(roleEditForm)">
+          <app-select-field
+            id="edit-role"
+            name="editRoleId"
+            label="Organization role"
+            [options]="roleOptions()"
+            [ngModel]="editingRoleId"
+            (ngModelChange)="selectRoleToEdit($event)"
+            required
+          />
+          <app-text-field id="edit-role-name" name="editRoleName" label="Role name" required minlength="2" maxlength="100" [(ngModel)]="editingRoleName" />
+          <fieldset class="m-0 border-t border-border p-0 pt-3 sm:col-span-2">
+            <legend class="text-xs font-medium text-muted">Permissions</legend>
+            <div class="grid gap-2 sm:grid-cols-2">
+              @for (permission of permissionOptions; track permission.code) {
+                <app-checkbox-field
+                  class="rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                  [id]="'edit-role-permission-' + permission.code"
+                  [name]="'edit-permission-' + permission.code"
+                  [label]="permission.label"
+                  [ngModel]="editingRolePermissions().includes(permission.code)"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="setEditingRolePermission(permission.code, $event)"
+                />
+              }
+            </div>
+          </fieldset>
+          <div class="flex items-center justify-between border-t border-border pt-4 sm:col-span-2">
+            <span class="text-xs text-muted">{{ editingRolePermissions().length }} permissions selected</span>
+            <button type="submit" [disabled]="roleEditForm.invalid || editingRolePermissions().length === 0 || updatingRole()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50">{{ updatingRole() ? 'Saving…' : 'Save role changes' }}</button>
+          </div>
+        </form>
+      }
+    </section>
+
+    <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+      <div class="border-b border-border p-5">
+        <h2 class="m-0 text-base font-semibold">Existing staff access</h2>
+        <p class="mb-0 mt-1 text-xs text-muted">Change a member’s role or disable their access to this organization.</p>
+      </div>
+      @if (loadingAssignments()) {
+        <div class="grid min-h-32 place-items-center text-sm text-muted">Loading staff assignments…</div>
+      } @else if (assignments().length === 0) {
+        <div class="grid min-h-32 place-items-center px-5 text-center">
+          <p class="m-0 text-sm text-muted">No staff assignments found for this organization.</p>
+        </div>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse text-left text-sm">
+            <thead class="bg-background/70 text-xs text-muted">
+              <tr>
+                <th class="px-5 py-3 font-medium">Staff member</th>
+                <th class="px-5 py-3 font-medium">Organization role</th>
+                <th class="px-5 py-3 font-medium">Access</th>
+                <th class="px-5 py-3 font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (assignment of assignments(); track assignment.userId) {
+                <tr class="border-t border-border align-middle">
+                  <td class="px-5 py-4">
+                    <p class="m-0 font-medium">{{ assignment.displayName }}</p>
+                    <p class="mb-0 mt-1 text-xs text-muted">{{ assignment.email || 'No email' }}</p>
+                    @if (!assignment.userIsActive || !assignment.emailConfirmed) {
+                      <p class="mb-0 mt-1 text-xs text-danger">{{ !assignment.userIsActive ? 'User account disabled' : 'Email not verified' }}</p>
+                    }
+                  </td>
+                  <td class="min-w-64 px-5 py-4">
+                    <app-select-field
+                      [id]="'assignment-role-' + assignment.userId"
+                      [name]="'assignment-role-' + assignment.userId"
+                      [label]="'Role for ' + assignment.displayName"
+                      [options]="roleOptions()"
+                      [(ngModel)]="assignment.roleId"
+                      [disabled]="loadingRoles() || roles().length === 0"
+                      required
+                    />
+                  </td>
+                  <td class="px-5 py-4">
+                    <label class="inline-flex items-center gap-2 text-sm">
+                      <input type="checkbox" [name]="'assignment-active-' + assignment.userId" [(ngModel)]="assignment.isActive" class="size-4 accent-primary" />
+                      {{ assignment.isActive ? 'Active' : 'Disabled' }}
+                    </label>
+                  </td>
+                  <td class="px-5 py-4">
+                    <button type="button" class="rounded-lg border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-50" [disabled]="updatingAssignmentId() !== null || !assignment.roleId" (click)="updateAssignment(assignment)">{{ updatingAssignmentId() === assignment.userId ? 'Saving…' : 'Save access' }}</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
   }
 }

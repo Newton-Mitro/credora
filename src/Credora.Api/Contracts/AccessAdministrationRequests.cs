@@ -7,4 +7,21 @@ public sealed record CreateOrganizationRoleRequest(
     [param: Required, StringLength(100, MinimumLength = 2)] string Name,
     [param: MinLength(1)] IReadOnlyList<string> Permissions);
 
+public sealed record UpdateOrganizationRoleRequest(
+    [param: Required, StringLength(100, MinimumLength = 2)] string Name,
+    [param: MinLength(1)] IReadOnlyList<string> Permissions);
+
 public sealed record AssignOrganizationUserRequest(Guid UserId, Guid RoleId);
+
+public sealed record UpdateOrganizationUserAssignmentRequest(Guid RoleId, bool IsActive);
+
+public sealed record OrganizationStaffAssignmentResponse(
+    Guid UserId,
+    string DisplayName,
+    string? Email,
+    Guid RoleId,
+    string RoleCode,
+    string RoleName,
+    bool IsActive,
+    bool UserIsActive,
+    bool EmailConfirmed);

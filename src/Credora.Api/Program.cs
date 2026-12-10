@@ -272,6 +272,28 @@ builder.Services.AddAuthorization(options =>
             .RequireClaim("organization_id")
             .RequireAssertion(context => context.User.FindAll("permission")
                 .Any(claim => claim.Value is PermissionCodes.ChartOfAccountsRead or PermissionCodes.ChartOfAccountsManage)));
+    options.AddPolicy(PermissionCodes.JournalVouchersAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.JournalVouchersRead or
+                    PermissionCodes.JournalVouchersManage or PermissionCodes.JournalVouchersPost)));
+    options.AddPolicy(PermissionCodes.JournalVouchersManageAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.JournalVouchersManage)
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.ChartOfAccountsRead or PermissionCodes.ChartOfAccountsManage)));
+    options.AddPolicy(PermissionCodes.JournalVouchersPostAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.JournalVouchersPost));
+    options.AddPolicy(PermissionCodes.AccountingPeriodsAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.AccountingPeriodsRead or
+                    PermissionCodes.AccountingPeriodsManage or PermissionCodes.AccountingPeriodsClose)));
 
     foreach (var permission in new[]
              {
@@ -308,7 +330,13 @@ builder.Services.AddAuthorization(options =>
                  PermissionCodes.LoanApplicationRecordRestructuringRequest,
                  PermissionCodes.LoanApplicationAssessRestructuringRequest,
                  PermissionCodes.ChartOfAccountsRead,
-                 PermissionCodes.ChartOfAccountsManage
+                 PermissionCodes.ChartOfAccountsManage,
+                 PermissionCodes.JournalVouchersRead,
+                 PermissionCodes.JournalVouchersManage,
+                 PermissionCodes.JournalVouchersPost,
+                 PermissionCodes.AccountingPeriodsRead,
+                 PermissionCodes.AccountingPeriodsManage,
+                 PermissionCodes.AccountingPeriodsClose
              })
     {
         options.AddPolicy(permission, policy =>

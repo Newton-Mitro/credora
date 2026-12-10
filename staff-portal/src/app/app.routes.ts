@@ -202,6 +202,21 @@ export const routes: Routes = [
           .then((component) => component.ChartOfAccountsPageComponent),
       },
       {
+        path: 'accounting/journal-vouchers',
+        loadComponent: () => import('./accounting/journal-vouchers-page.component')
+          .then((component) => component.JournalVouchersPageComponent),
+      },
+      {
+        path: 'accounting/general-ledger',
+        loadComponent: () => import('./accounting/general-ledger-page.component')
+          .then((component) => component.GeneralLedgerPageComponent),
+      },
+      {
+        path: 'accounting/periods',
+        loadComponent: () => import('./accounting/accounting-periods-page.component')
+          .then((component) => component.AccountingPeriodsPageComponent),
+      },
+      {
         path: 'admin/organizations',
         children: [
           { path: '', redirectTo: 'index', pathMatch: 'full' },

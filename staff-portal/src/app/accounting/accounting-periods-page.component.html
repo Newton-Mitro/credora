@@ -1,0 +1,113 @@
+<section class="mb-6">
+  <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Accounting setup</p>
+  <div>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Accounting periods</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Configure organization-specific date ranges and close periods with maker-checker control.</p>
+  </div>
+</section>
+
+<div class="mb-5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-muted">
+  Period ranges are manually configured and cannot overlap. Closing is permanent, requires a different staff member, and is blocked while draft vouchers remain in the period.
+</div>
+
+@if (errorMessage()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+}
+@if (successMessage()) {
+  <div class="mb-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success" role="status">{{ successMessage() }}</div>
+}
+
+@if (canManage()) {
+  <section class="mb-6 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <div class="mb-4">
+      <h2 class="m-0 text-lg font-semibold">Add accounting period</h2>
+      <p class="mb-0 mt-1 text-xs text-muted">Choose the dates used by your organization; no calendar cadence is assumed.</p>
+    </div>
+    <form #periodForm="ngForm" (ngSubmit)="create(periodForm)" class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <label class="grid gap-1.5 text-sm">
+        <span class="font-medium">Period code</span>
+        <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="code" [(ngModel)]="draft.code" required minlength="2" maxlength="30" />
+      </label>
+      <label class="grid gap-1.5 text-sm">
+        <span class="font-medium">Period name</span>
+        <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="name" [(ngModel)]="draft.name" required minlength="2" maxlength="150" />
+      </label>
+      <label class="grid gap-1.5 text-sm">
+        <span class="font-medium">Start date</span>
+        <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="startDate" [(ngModel)]="draft.startDate" required />
+      </label>
+      <label class="grid gap-1.5 text-sm">
+        <span class="font-medium">End date</span>
+        <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="endDate" [(ngModel)]="draft.endDate" required />
+      </label>
+      <div class="xl:col-span-4">
+        <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+          {{ saving() ? 'Saving…' : 'Add period' }}
+        </button>
+      </div>
+    </form>
+  </section>
+}
+
+<section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+  @if (loading()) {
+    <div class="grid min-h-48 place-items-center text-sm text-muted">Loading accounting periods…</div>
+  } @else if (periods().length === 0) {
+    <div class="grid min-h-48 place-items-center px-5 text-center">
+      <div>
+        <p class="mb-1 text-sm font-medium">No accounting periods configured</p>
+        <p class="m-0 text-xs text-muted">Create date ranges approved by your organization before posting transactions.</p>
+      </div>
+    </div>
+  } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full border-collapse text-left text-sm">
+        <thead class="bg-background/70 text-xs text-muted">
+          <tr>
+            <th class="px-5 py-3 font-medium">Code / name</th>
+            <th class="px-5 py-3 font-medium">Period range</th>
+            <th class="px-5 py-3 font-medium">Status</th>
+            <th class="px-5 py-3 font-medium">Closed at</th>
+            @if (canClose()) { <th class="px-5 py-3 font-medium">Action</th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (period of periods(); track period.id) {
+            <tr class="border-t border-border">
+              <td class="px-5 py-4">
+                <p class="m-0 font-medium">{{ period.name }}</p>
+                <p class="mb-0 mt-1 font-mono text-xs text-muted">{{ period.code }}</p>
+              </td>
+              <td class="px-5 py-4 text-muted">{{ period.startDate }} — {{ period.endDate }}</td>
+              <td class="px-5 py-4">
+                <span class="rounded-full border border-border px-2 py-1 text-[11px]" [class.text-success]="!period.isClosed">
+                  {{ period.isClosed ? 'Closed' : 'Open' }}
+                </span>
+              </td>
+              <td class="px-5 py-4 text-muted">{{ period.closedAt || '—' }}</td>
+              @if (canClose()) {
+                <td class="px-5 py-4">
+                  @if (!period.isClosed) {
+                    <button
+                      type="button"
+                      class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+                      [disabled]="closingId() === period.id"
+                      (click)="close(period)"
+                    >
+                      {{ closingId() === period.id ? 'Closing…' : 'Close period' }}
+                    </button>
+                  } @else {
+                    <span class="text-xs text-muted">Locked</span>
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  @if (!loading() && totalCount() > 0) {
+    <app-pagination [page]="page()" [pageSize]="pageSize" [totalCount]="totalCount()" (pageChange)="changePage($event)" />
+  }
+</section>

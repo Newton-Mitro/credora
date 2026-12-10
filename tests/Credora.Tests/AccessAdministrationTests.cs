@@ -1,0 +1,174 @@
+using Credora.Api.Contracts;
+using Credora.Api.Controllers;
+using Credora.Infrastructure.Data;
+using Credora.Infrastructure.Identity;
+using Credora.Infrastructure.Organization;
+using Credora.Domain.Organizations;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Credora.Tests;
+
+public sealed class AccessAdministrationTests
+{
+    [Fact]
+    public async Task UpdateRoleReconcilesPermissionsForExistingRole()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+
+        var result = await new AccessAdministrationController(db, fixture.Context).UpdateRole(
+            fixture.OrganizationId,
+            fixture.StaffRoleId,
+            new UpdateOrganizationRoleRequest(
+                "Operations lead",
+                [
+                    "customers.read",
+                    "members.read",
+                    "deposit-accounts.read",
+                    "deposit-accounts.open",
+                    "deposit-accounts.approve"
+                ]),
+            CancellationToken.None);
+
+        var role = Assert.IsType<OrganizationRole>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal("Operations lead", role.Name);
+        Assert.Equal(
+            [
+                "customers.read",
+                "deposit-accounts.approve",
+                "deposit-accounts.open",
+                "deposit-accounts.read",
+                "members.read"
+            ],
+            role.Permissions.Select(x => x.PermissionCode).Order().ToArray());
+        Assert.Equal(fixture.StaffRoleId, await db.OrganizationUserAssignments
+            .Where(x => x.UserId == fixture.UserId)
+            .Select(x => x.RoleId)
+            .SingleAsync());
+    }
+
+    [Fact]
+    public async Task UpdateAssignmentChangesRoleAndCanDisableOrganizationAccess()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+        var controller = new AccessAdministrationController(db, fixture.Context);
+
+        var result = await controller.UpdateAssignment(
+            fixture.OrganizationId,
+            fixture.UserId,
+            new UpdateOrganizationUserAssignmentRequest(fixture.AlternateRoleId, false),
+            CancellationToken.None);
+
+        var assignment = Assert.IsType<OrganizationStaffAssignmentResponse>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(fixture.AlternateRoleId, assignment.RoleId);
+        Assert.Equal("AUDITOR", assignment.RoleCode);
+        Assert.False(assignment.IsActive);
+        Assert.False(await db.OrganizationUserAssignments
+            .Where(x => x.UserId == fixture.UserId)
+            .Select(x => x.IsActive)
+            .SingleAsync());
+    }
+
+    [Fact]
+    public async Task UpdateAssignmentCannotGrantAccessToAnUnverifiedUser()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+        var user = await db.Users.SingleAsync(x => x.Id == fixture.UserId);
+        user.EmailConfirmed = false;
+        await db.SaveChangesAsync();
+
+        var result = await new AccessAdministrationController(db, fixture.Context).UpdateAssignment(
+            fixture.OrganizationId,
+            fixture.UserId,
+            new UpdateOrganizationUserAssignmentRequest(fixture.StaffRoleId, true),
+            CancellationToken.None);
+
+        Assert.Equal(
+            "Only active users with verified email addresses can be given organization access.",
+            Assert.IsType<ConflictObjectResult>(result.Result).Value);
+    }
+
+    private static async Task<AccessFixture> CreateFixtureAsync()
+    {
+        var organizationId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var context = new RequestOrganizationContext();
+        context.SetOrganization(organizationId);
+        context.SetActor(Guid.NewGuid());
+        var options = new DbContextOptionsBuilder<CredoraDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+
+        await using var db = CreateDbContext(options, context);
+        var staffRole = new OrganizationRole
+        {
+            OrganizationId = organizationId,
+            Code = "STAFF",
+            Name = "Staff",
+            Permissions =
+            [
+                new OrganizationRolePermission
+                {
+                    OrganizationId = organizationId,
+                    PermissionCode = "customers.read"
+                }
+            ]
+        };
+        var alternateRole = new OrganizationRole
+        {
+            OrganizationId = organizationId,
+            Code = "AUDITOR",
+            Name = "Auditor"
+        };
+        var user = new CredoraUser
+        {
+            Id = userId,
+            UserName = "staff@example.test",
+            NormalizedUserName = "STAFF@EXAMPLE.TEST",
+            Email = "staff@example.test",
+            NormalizedEmail = "STAFF@EXAMPLE.TEST",
+            DisplayName = "Test Staff",
+            IsActive = true,
+            EmailConfirmed = true
+        };
+        db.Organizations.Add(new Organization
+        {
+            Id = organizationId,
+            Code = $"ORG-{organizationId:N}",
+            Name = "Access test organization",
+            CurrencyCode = "BDT"
+        });
+        db.OrganizationRoles.AddRange(staffRole, alternateRole);
+        db.Users.Add(user);
+        db.OrganizationUserAssignments.Add(new OrganizationUserAssignment
+        {
+            UserId = userId,
+            OrganizationId = organizationId,
+            RoleId = staffRole.Id,
+            User = user,
+            Role = staffRole,
+            IsActive = true
+        });
+        await db.SaveChangesAsync();
+
+        return new AccessFixture(options, context, organizationId, userId, staffRole.Id, alternateRole.Id);
+    }
+
+    private static CredoraDbContext CreateDbContext(
+        DbContextOptions<CredoraDbContext> options,
+        RequestOrganizationContext context) =>
+        new(options, context, context, new EphemeralDataProtectionProvider());
+
+    private sealed record AccessFixture(
+        DbContextOptions<CredoraDbContext> Options,
+        RequestOrganizationContext Context,
+        Guid OrganizationId,
+        Guid UserId,
+        Guid StaffRoleId,
+        Guid AlternateRoleId);
+}

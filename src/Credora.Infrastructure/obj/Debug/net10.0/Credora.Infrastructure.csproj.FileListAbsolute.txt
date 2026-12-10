@@ -15,3 +15,4 @@
 /home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/obj/Debug/net10.0/refint/Credora.Infrastructure.dll
 /home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/obj/Debug/net10.0/Credora.Infrastructure.pdb
 /home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/obj/Debug/net10.0/ref/Credora.Infrastructure.dll
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/obj/Debug/net10.0/Credora.Infrastructure.sourcelink.json

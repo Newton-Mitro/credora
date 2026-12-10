@@ -63,4 +63,14 @@ public static class PermissionCodes
     public const string ChartOfAccountsRead = "accounting.chart-of-accounts.read";
     public const string ChartOfAccountsManage = "accounting.chart-of-accounts.manage";
     public const string ChartOfAccountsAccess = "accounting.chart-of-accounts.access";
+    public const string JournalVouchersRead = "accounting.journal-vouchers.read";
+    public const string JournalVouchersManage = "accounting.journal-vouchers.manage";
+    public const string JournalVouchersPost = "accounting.journal-vouchers.post";
+    public const string JournalVouchersAccess = "accounting.journal-vouchers.access";
+    public const string JournalVouchersManageAccess = "accounting.journal-vouchers.manage-access";
+    public const string JournalVouchersPostAccess = "accounting.journal-vouchers.post-access";
+    public const string AccountingPeriodsRead = "accounting.periods.read";
+    public const string AccountingPeriodsManage = "accounting.periods.manage";
+    public const string AccountingPeriodsClose = "accounting.periods.close";
+    public const string AccountingPeriodsAccess = "accounting.periods.access";
 }

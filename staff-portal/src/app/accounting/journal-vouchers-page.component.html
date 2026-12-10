@@ -1,0 +1,257 @@
+<section class="mb-6">
+  <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Accounting</p>
+  <div>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Journal vouchers</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Prepare balanced journal drafts using the organization’s posting-enabled accounts.</p>
+  </div>
+</section>
+
+<div class="mb-5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-muted">
+  Drafts do not affect the ledger. Posting requires an open accounting period and approval by a different staff member.
+</div>
+
+@if (errorMessage()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+}
+@if (successMessage()) {
+  <div class="mb-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success" role="status">{{ successMessage() }}</div>
+}
+
+@if (canManage()) {
+  <section class="mb-6 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <div class="mb-4">
+      <h2 class="m-0 text-lg font-semibold">{{ editingId() ? 'Edit draft voucher' : 'New draft voucher' }}</h2>
+      <p class="mb-0 mt-1 text-xs text-muted">Debits and credits must balance exactly. Amounts support up to four decimal places.</p>
+    </div>
+    <form #voucherForm="ngForm" (ngSubmit)="save(voucherForm)" class="grid gap-4">
+      <div class="grid gap-4 md:grid-cols-3">
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Transaction date</span>
+          <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="transactionDate" [(ngModel)]="draft.transactionDate" required />
+        </label>
+        <label class="grid gap-1.5 text-sm md:col-span-2">
+          <span class="font-medium">Description</span>
+          <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="description" [(ngModel)]="draft.description" required maxlength="300" />
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Reference (optional)</span>
+          <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="reference" [(ngModel)]="draft.reference" maxlength="100" />
+        </label>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-border">
+        <table class="w-full border-collapse text-left text-sm">
+          <thead class="bg-background/70 text-xs text-muted">
+            <tr>
+              <th class="px-3 py-3 font-medium">Account</th>
+              <th class="px-3 py-3 font-medium">Side</th>
+              <th class="px-3 py-3 font-medium">Amount</th>
+              <th class="px-3 py-3 font-medium">Line description</th>
+              <th class="px-3 py-3 font-medium">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of draftLines; track $index; let index = $index) {
+              <tr class="border-t border-border align-top">
+                <td class="min-w-64 px-3 py-3">
+                  <app-select-field
+                    [id]="'voucher-account-' + index"
+                    [name]="'account-' + index"
+                    label="Account"
+                    [options]="accountOptions()"
+                    [(ngModel)]="line.chartOfAccountId"
+                    required
+                  />
+                </td>
+                <td class="min-w-36 px-3 py-3">
+                  <app-select-field
+                    [id]="'voucher-side-' + index"
+                    [name]="'side-' + index"
+                    label="Side"
+                    [options]="sideOptions"
+                    [(ngModel)]="line.side"
+                    [searchable]="false"
+                    required
+                  />
+                </td>
+                <td class="min-w-44 px-3 py-3">
+                  <label class="sr-only" [for]="'voucher-amount-' + index">Amount</label>
+                  <input
+                    class="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+                    [id]="'voucher-amount-' + index"
+                    [name]="'amount-' + index"
+                    type="text"
+                    inputmode="decimal"
+                    maxlength="19"
+                    pattern="[0-9]+([.][0-9]{1,4})?"
+                    [(ngModel)]="line.amount"
+                    required
+                  />
+                </td>
+                <td class="min-w-48 px-3 py-3">
+                  <label class="sr-only" [for]="'voucher-line-description-' + index">Line description</label>
+                  <input
+                    class="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+                    [id]="'voucher-line-description-' + index"
+                    [name]="'line-description-' + index"
+                    [(ngModel)]="line.description"
+                    maxlength="150"
+                  />
+                </td>
+                <td class="px-3 py-3">
+                  <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-medium disabled:opacity-50" [disabled]="draftLines.length <= 2" (click)="removeLine(index)">Remove</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium disabled:opacity-50" [disabled]="draftLines.length >= 100" (click)="addLine()">Add line</button>
+        <p class="m-0 text-sm" [class.text-success]="isBalanced()" [class.text-danger]="!isBalanced()">
+          Debits {{ debitTotal() }} · Credits {{ creditTotal() }} · {{ isBalanced() ? 'Balanced' : 'Not balanced' }}
+        </p>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+          {{ saving() ? 'Saving…' : editingId() ? 'Save draft' : 'Create draft' }}
+        </button>
+        @if (editingId()) {
+          <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium" (click)="resetEditor(voucherForm)">Cancel</button>
+        }
+      </div>
+    </form>
+  </section>
+}
+
+@if (canPost()) {
+  <div class="mb-5 flex flex-wrap items-end gap-3">
+    <label class="grid gap-1.5 text-sm">
+      <span class="font-medium">Posting date</span>
+      <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="postingDate" [(ngModel)]="postingDate" />
+    </label>
+    <p class="m-0 pb-2 text-xs text-muted">The date must fall within an open accounting period.</p>
+  </div>
+}
+
+@if (reversalSource(); as source) {
+  <section class="mb-6 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <div class="mb-4">
+      <h2 class="m-0 text-lg font-semibold">Request reversal</h2>
+      <p class="mb-0 mt-1 text-xs text-muted">
+        A new draft will exactly reverse the immutable ledger entries for “{{ source.description }}”.
+        Another staff member must post it in an open accounting period.
+      </p>
+    </div>
+    <form #reversalForm="ngForm" (ngSubmit)="createReversal(reversalForm)" class="grid gap-4 md:grid-cols-2">
+      <label class="grid gap-1.5 text-sm">
+        <span class="font-medium">Reversal transaction date</span>
+        <input
+          class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+          type="date"
+          name="reversalTransactionDate"
+          [(ngModel)]="reversalTransactionDate"
+          required
+        />
+      </label>
+      <label class="grid gap-1.5 text-sm md:col-span-2">
+        <span class="font-medium">Reason</span>
+        <textarea
+          class="min-h-24 rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+          name="reversalReason"
+          [(ngModel)]="reversalReason"
+          required
+          maxlength="500"
+        ></textarea>
+      </label>
+      <div class="flex flex-wrap gap-2 md:col-span-2">
+        <button type="submit" [disabled]="reversalSaving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+          {{ reversalSaving() ? 'Creating…' : 'Create reversal draft' }}
+        </button>
+        <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium" (click)="cancelReversal()">Cancel</button>
+      </div>
+    </form>
+  </section>
+}
+
+<section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+  @if (loading()) {
+    <div class="grid min-h-48 place-items-center text-sm text-muted">Loading draft vouchers…</div>
+  } @else if (vouchers().length === 0) {
+    <div class="grid min-h-48 place-items-center px-5 text-center">
+      <div>
+        <p class="mb-1 text-sm font-medium">No journal vouchers</p>
+        <p class="m-0 text-xs text-muted">Draft and posted vouchers will appear here.</p>
+      </div>
+    </div>
+  } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full border-collapse text-left text-sm">
+        <thead class="bg-background/70 text-xs text-muted">
+          <tr>
+            <th class="px-5 py-3 font-medium">Date / reference</th>
+            <th class="px-5 py-3 font-medium">Description</th>
+            <th class="px-5 py-3 font-medium">Lines</th>
+            <th class="px-5 py-3 font-medium">Debit / credit</th>
+            <th class="px-5 py-3 font-medium">Status</th>
+            @if (canManage() || canPost()) { <th class="px-5 py-3 font-medium">Action</th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (voucher of vouchers(); track voucher.id) {
+            <tr class="border-t border-border">
+              <td class="px-5 py-4">
+                <p class="m-0 font-medium">Transaction {{ voucher.transactionDate }}</p>
+                @if (voucher.postingDate) { <p class="mb-0 mt-1 text-xs text-muted">Posted {{ voucher.postingDate }}</p> }
+                <p class="mb-0 mt-1 text-xs text-muted">{{ voucher.reference || 'No reference' }}</p>
+              </td>
+              <td class="px-5 py-4 font-medium">
+                <p class="m-0">{{ voucher.description }}</p>
+                @if (voucher.reversalOfVoucherId) {
+                  <p class="mb-0 mt-1 text-xs font-normal text-muted">
+                    Reversal of voucher {{ voucher.reversalOfVoucherId }}
+                  </p>
+                }
+                @if (voucher.reversalReason) {
+                  <p class="mb-0 mt-1 text-xs font-normal text-muted">Reason: {{ voucher.reversalReason }}</p>
+                }
+                @if (voucher.reversalVoucherId) {
+                  <p class="mb-0 mt-1 text-xs font-normal text-muted">
+                    Reversal {{ voucher.reversalVoucherStatus === draftStatus ? 'requested' : 'posted' }}
+                  </p>
+                }
+              </td>
+              <td class="px-5 py-4 text-muted">{{ voucher.lines.length }}</td>
+              <td class="px-5 py-4 text-muted">
+                <p class="m-0">{{ formatAmount(voucher.totalDebits, voucher.currencyCode) }}</p>
+                <p class="mb-0 mt-1">{{ formatAmount(voucher.totalCredits, voucher.currencyCode) }}</p>
+              </td>
+              <td class="px-5 py-4"><span class="rounded-full border border-border px-2 py-1 text-[11px]">{{ statusLabel(voucher.status) }}</span></td>
+              @if (canManage() || canPost()) {
+                <td class="px-5 py-4">
+                  <div class="flex gap-2">
+                    @if (voucher.status === draftStatus && canManage()) {
+                      <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium" (click)="edit(voucher)">Edit</button>
+                      <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-danger" (click)="discard(voucher)">Discard</button>
+                    }
+                    @if (voucher.status === draftStatus && canPost()) {
+                      <button type="button" class="rounded-lg border border-primary bg-primary px-3 py-1.5 text-xs font-medium text-sidebar-foreground disabled:opacity-60" [disabled]="postingId() !== null" (click)="post(voucher)">{{ postingId() === voucher.id ? 'Posting…' : 'Post' }}</button>
+                    }
+                    @if (voucher.status !== draftStatus && canManage() && !voucher.reversalVoucherId && !voucher.reversalOfVoucherId) {
+                      <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium" [disabled]="reversalSaving()" (click)="startReversal(voucher)">Reverse</button>
+                    }
+                  </div>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  @if (!loading() && totalCount() > 0) {
+    <app-pagination [page]="page()" [pageSize]="pageSize" [totalCount]="totalCount()" (pageChange)="changePage($event)" />
+  }
+</section>

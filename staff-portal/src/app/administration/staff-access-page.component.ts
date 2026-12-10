@@ -4,19 +4,22 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { CheckboxFieldComponent } from '../shared/forms/checkbox-field.component';
 import { SelectFieldComponent } from '../shared/forms/select-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import {
   CreateOrganizationInvitationPayload,
   CreateOrganizationRolePayload,
   InvitationsApiService,
+  OrganizationStaffAssignment,
   OrganizationRoleSummary,
   OrganizationSummary,
+  UpdateOrganizationRolePayload,
 } from '../invitations/invitations-api.service';
 
 @Component({
   selector: 'app-staff-access-page',
-  imports: [FormsModule, RouterLink, SelectFieldComponent, TextFieldComponent],
+  imports: [FormsModule, RouterLink, CheckboxFieldComponent, SelectFieldComponent, TextFieldComponent],
   templateUrl: './staff-access-page.component.html',
 })
 export class StaffAccessPageComponent {
@@ -26,6 +29,7 @@ export class StaffAccessPageComponent {
   protected readonly isAdministrator = signal(this.auth.currentUser()?.isPlatformAdministrator ?? false);
   protected readonly organizations = signal<OrganizationSummary[]>([]);
   protected readonly roles = signal<OrganizationRoleSummary[]>([]);
+  protected readonly assignments = signal<OrganizationStaffAssignment[]>([]);
   protected readonly organizationOptions = computed(() =>
     this.organizations().map((organization) => ({
       value: organization.id,
@@ -40,16 +44,22 @@ export class StaffAccessPageComponent {
   );
   protected readonly loadingOrganizations = signal(true);
   protected readonly loadingRoles = signal(false);
+  protected readonly loadingAssignments = signal(false);
   protected readonly submittingInvitation = signal(false);
   protected readonly creatingRole = signal(false);
+  protected readonly updatingRole = signal(false);
+  protected readonly updatingAssignmentId = signal<string | null>(null);
   protected readonly pageError = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
   protected selectedOrganizationId = '';
   protected selectedRoleId = '';
+  protected editingRoleId = '';
   protected email = '';
   protected displayName = '';
   protected roleDraft = { code: '', name: '' };
+  protected editingRoleName = '';
   protected readonly rolePermissions = signal<string[]>([]);
+  protected readonly editingRolePermissions = signal<string[]>([]);
   protected readonly permissionOptions = [
     { code: 'branches.read', label: 'Read branches' },
     { code: 'branches.manage', label: 'Manage branches' },
@@ -88,6 +98,12 @@ export class StaffAccessPageComponent {
     { code: 'loan-applications.assess-restructuring-request', label: 'Assess restructuring requests with notes' },
     { code: 'accounting.chart-of-accounts.read', label: 'Read the organization chart of accounts' },
     { code: 'accounting.chart-of-accounts.manage', label: 'Manage chart-of-accounts setup' },
+    { code: 'accounting.journal-vouchers.read', label: 'Read journal vouchers' },
+    { code: 'accounting.journal-vouchers.manage', label: 'Create, edit, and discard draft journal vouchers (also requires chart-of-accounts read or manage)' },
+    { code: 'accounting.journal-vouchers.post', label: 'Post balanced vouchers to the ledger (maker-checker)' },
+    { code: 'accounting.periods.read', label: 'Read accounting periods' },
+    { code: 'accounting.periods.manage', label: 'Create organization accounting periods' },
+    { code: 'accounting.periods.close', label: 'Close accounting periods (maker-checker)' },
   ];
 
   constructor() {
@@ -97,10 +113,82 @@ export class StaffAccessPageComponent {
   protected changeOrganization(organizationId: string): void {
     this.selectedOrganizationId = organizationId;
     this.selectedRoleId = '';
+    this.editingRoleId = '';
+    this.editingRoleName = '';
     this.roles.set([]);
+    this.assignments.set([]);
+    this.editingRolePermissions.set([]);
     this.successMessage.set(null);
     this.pageError.set(null);
-    if (organizationId) this.loadRoles(organizationId);
+    if (organizationId) {
+      this.loadRoles(organizationId);
+      this.loadAssignments(organizationId);
+    }
+  }
+
+  protected selectRoleToEdit(roleId: string): void {
+    this.editingRoleId = roleId;
+    const role = this.roles().find((item) => item.id === roleId);
+    this.editingRoleName = role?.name ?? '';
+    this.editingRolePermissions.set(role?.permissions.map((item) => item.permissionCode) ?? []);
+  }
+
+  protected setEditingRolePermission(permission: string, checked: boolean): void {
+    this.editingRolePermissions.update((items) =>
+      checked ? [...new Set([...items, permission])] : items.filter((item) => item !== permission),
+    );
+  }
+
+  protected updateRole(form: NgForm): void {
+    if (
+      form.invalid ||
+      !this.selectedOrganizationId ||
+      !this.editingRoleId ||
+      this.editingRolePermissions().length === 0 ||
+      this.updatingRole()
+    ) {
+      form.control.markAllAsTouched();
+      return;
+    }
+
+    const payload: UpdateOrganizationRolePayload = {
+      name: this.editingRoleName.trim(),
+      permissions: this.editingRolePermissions(),
+    };
+    this.updatingRole.set(true);
+    this.pageError.set(null);
+    this.successMessage.set(null);
+    this.api.updateRole(this.selectedOrganizationId, this.editingRoleId, payload)
+      .pipe(finalize(() => this.updatingRole.set(false)))
+      .subscribe({
+        next: (role) => {
+          this.roles.update((items) => items.map((item) => item.id === role.id ? role : item));
+          this.editingRoleName = role.name;
+          this.editingRolePermissions.set(role.permissions.map((item) => item.permissionCode));
+          this.successMessage.set(`Role "${role.name}" updated.`);
+        },
+        error: (error: unknown) => this.pageError.set(this.describeError(error)),
+      });
+  }
+
+  protected updateAssignment(assignment: OrganizationStaffAssignment): void {
+    if (!this.selectedOrganizationId || !assignment.roleId || this.updatingAssignmentId()) return;
+
+    this.updatingAssignmentId.set(assignment.userId);
+    this.pageError.set(null);
+    this.successMessage.set(null);
+    this.api.updateAssignment(this.selectedOrganizationId, assignment.userId, {
+      roleId: assignment.roleId,
+      isActive: assignment.isActive,
+    }).pipe(finalize(() => this.updatingAssignmentId.set(null))).subscribe({
+      next: (updated) => {
+        this.assignments.update((items) =>
+          items.map((item) => item.userId === updated.userId ? updated : item),
+        );
+        this.successMessage.set(`Access updated for ${updated.displayName}.`);
+      },
+      error: (error: unknown) => this.pageError.set(this.describeError(error)),
+    });
   }
 
   protected createRole(form: NgForm): void {
@@ -169,7 +257,16 @@ export class StaffAccessPageComponent {
       next: (roles) => {
         this.roles.set(roles);
         this.selectedRoleId = roles[0]?.id ?? '';
+        this.selectRoleToEdit(roles[0]?.id ?? '');
       },
+      error: (error: unknown) => this.pageError.set(this.describeError(error)),
+    });
+  }
+
+  private loadAssignments(organizationId: string): void {
+    this.loadingAssignments.set(true);
+    this.api.listAssignments(organizationId).pipe(finalize(() => this.loadingAssignments.set(false))).subscribe({
+      next: (assignments) => this.assignments.set(assignments),
       error: (error: unknown) => this.pageError.set(this.describeError(error)),
     });
   }
@@ -177,6 +274,7 @@ export class StaffAccessPageComponent {
   private describeError(error: unknown): string {
     if (error instanceof HttpErrorResponse) {
       if (error.status === 503) return 'Email delivery is not configured or is unavailable.';
+      if (error.status === 409 && typeof error.error === 'string') return error.error;
       if (error.status === 409) return 'An account or pending invitation already exists for that email.';
       if (error.status === 403) return 'Platform administrator permission is required.';
       return typeof error.error === 'string' ? error.error : 'The staff access request could not be completed.';

@@ -27,6 +27,11 @@ public sealed class CredoraDbContext(
     public DbSet<OrganizationEntity> Organizations => Set<OrganizationEntity>();
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<ChartOfAccount> ChartOfAccounts => Set<ChartOfAccount>();
+    public DbSet<AccountingPeriod> AccountingPeriods => Set<AccountingPeriod>();
+    public DbSet<JournalVoucher> JournalVouchers => Set<JournalVoucher>();
+    public DbSet<JournalVoucherLine> JournalVoucherLines => Set<JournalVoucherLine>();
+    public DbSet<JournalPosting> JournalPostings => Set<JournalPosting>();
+    public DbSet<JournalLedgerEntry> JournalLedgerEntries => Set<JournalLedgerEntry>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<CustomerActivity> CustomerActivities => Set<CustomerActivity>();
     public DbSet<ShareProduct> ShareProducts => Set<ShareProduct>();
@@ -78,6 +83,16 @@ public sealed class CredoraDbContext(
         modelBuilder.Entity<Branch>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<ChartOfAccount>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<AccountingPeriod>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<JournalVoucher>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<JournalVoucherLine>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<JournalPosting>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<JournalLedgerEntry>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<Customer>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
@@ -151,8 +166,42 @@ public sealed class CredoraDbContext(
             x.OrganizationId == organizationContext.OrganizationId);
     }
 
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        PrepareChanges();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
+        SaveChangesAsync(acceptAllChangesOnSuccess: true, cancellationToken);
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        PrepareChanges();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void PrepareChanges()
+    {
+        if (ChangeTracker.Entries<JournalPosting>().Any(entry =>
+                entry.State is EntityState.Modified or EntityState.Deleted) ||
+            ChangeTracker.Entries<JournalLedgerEntry>().Any(entry =>
+                entry.State is EntityState.Modified or EntityState.Deleted))
+        {
+            throw new InvalidOperationException("Posted journal records are immutable.");
+        }
+
+        if (ChangeTracker.Entries<JournalVoucher>().Any(entry =>
+                (entry.State is EntityState.Modified or EntityState.Deleted) &&
+                entry.Property(x => x.Status).OriginalValue != JournalVoucherStatus.Draft))
+        {
+            throw new InvalidOperationException("Posted journal vouchers are immutable.");
+        }
+
         var utcNow = DateTimeOffset.UtcNow;
         foreach (var entry in ChangeTracker.Entries<AuditableEntity>())
         {
@@ -191,8 +240,6 @@ public sealed class CredoraDbContext(
                 EnsureActiveOrganization(entry.Entity.OrganizationId);
             }
         }
-
-        return base.SaveChangesAsync(cancellationToken);
     }
 
     private void EnsureActiveOrganization(Guid entityOrganizationId)

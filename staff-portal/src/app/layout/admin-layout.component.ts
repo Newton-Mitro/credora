@@ -109,6 +109,20 @@ export class AdminLayoutComponent {
       this.hasActiveOrganizationPermission('accounting.chart-of-accounts.manage');
   }
 
+  protected hasJournalVoucherAccess(): boolean {
+    const canManage = this.hasActiveOrganizationPermission('accounting.journal-vouchers.manage');
+    const canReadChart = this.hasChartOfAccountsAccess();
+    return this.hasActiveOrganizationPermission('accounting.journal-vouchers.read') ||
+      this.hasActiveOrganizationPermission('accounting.journal-vouchers.post') ||
+      (canManage && canReadChart);
+  }
+
+  protected hasAccountingPeriodAccess(): boolean {
+    return this.hasActiveOrganizationPermission('accounting.periods.read') ||
+      this.hasActiveOrganizationPermission('accounting.periods.manage') ||
+      this.hasActiveOrganizationPermission('accounting.periods.close');
+  }
+
   protected openMobileMenu(): void {
     this.mobileMenuOpen.set(true);
     queueMicrotask(() => this.document.querySelector<HTMLElement>('#admin-sidebar a')?.focus());
@@ -143,6 +157,9 @@ export class AdminLayoutComponent {
       { path: '/loan-products', title: 'Loan products', createTitle: 'Create loan product', editTitle: 'Edit loan product' },
       { path: '/loan-applications', title: 'Loan applications', createTitle: 'Create loan application', editTitle: 'Edit loan application' },
       { path: '/accounting/chart-of-accounts', title: 'Chart of accounts' },
+      { path: '/accounting/journal-vouchers', title: 'Journal vouchers' },
+      { path: '/accounting/general-ledger', title: 'General ledger' },
+      { path: '/accounting/periods', title: 'Accounting periods' },
       { path: '/account/security', title: 'Security' },
       { path: '/admin/organizations', title: 'Organizations', createTitle: 'Create organization' },
       { path: '/admin/staff-access', title: 'Staff & access', createTitle: 'Create role' },
