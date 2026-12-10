@@ -24,6 +24,9 @@ public sealed class AccessAdministrationTests
             new UpdateOrganizationRoleRequest(
                 "Operations lead",
                 [
+                    "branches.teller-sessions.transfer",
+                    "branches.teller-cash-transactions.record",
+                    "branches.teller-cash-transactions.approve",
                     "customers.read",
                     "members.read",
                     "deposit-accounts.read",
@@ -36,6 +39,9 @@ public sealed class AccessAdministrationTests
         Assert.Equal("Operations lead", role.Name);
         Assert.Equal(
             [
+                "branches.teller-cash-transactions.approve",
+                "branches.teller-cash-transactions.record",
+                "branches.teller-sessions.transfer",
                 "customers.read",
                 "deposit-accounts.approve",
                 "deposit-accounts.open",

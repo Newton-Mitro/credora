@@ -1,6 +1,7 @@
 using Credora.Api.Authorization;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
+using Credora.Domain.Accounting;
 using Credora.Domain.Deposits;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -104,6 +105,14 @@ public sealed class DepositProductsController(CredoraDbContext db, IOrganization
         {
             return BadRequest("Product name must be between 2 and 120 characters.");
         }
+        if (request.DepositLiabilityAccountId.HasValue &&
+            !await HasEligibleAccountAsync(
+                request.DepositLiabilityAccountId.Value,
+                ChartAccountType.Liability,
+                cancellationToken))
+        {
+            return BadRequest("The deposit liability account must be an active, posting-enabled liability account in this organization.");
+        }
 
         var code = request.Code.Trim().ToUpperInvariant();
         if (code.Length is < 2 or > 30) return BadRequest("Product code must be between 2 and 30 characters.");
@@ -136,7 +145,8 @@ public sealed class DepositProductsController(CredoraDbContext db, IOrganization
             MaximumTermMonths = request.MaximumTermMonths,
             MaturityInstruction = request.MaturityInstruction,
             AllowEarlyWithdrawal = request.AllowEarlyWithdrawal,
-            EarlyWithdrawalPenaltyPercent = request.EarlyWithdrawalPenaltyPercent
+            EarlyWithdrawalPenaltyPercent = request.EarlyWithdrawalPenaltyPercent,
+            DepositLiabilityAccountId = request.DepositLiabilityAccountId
         };
         db.DepositProducts.Add(product);
         db.DepositProductPolicyVersions.Add(
@@ -180,6 +190,14 @@ public sealed class DepositProductsController(CredoraDbContext db, IOrganization
         {
             return BadRequest("Product name must be between 2 and 120 characters.");
         }
+        if (request.DepositLiabilityAccountId.HasValue &&
+            !await HasEligibleAccountAsync(
+                request.DepositLiabilityAccountId.Value,
+                ChartAccountType.Liability,
+                cancellationToken))
+        {
+            return BadRequest("The deposit liability account must be an active, posting-enabled liability account in this organization.");
+        }
 
         var product = await db.DepositProducts.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (product is null) return NotFound();
@@ -201,6 +219,7 @@ public sealed class DepositProductsController(CredoraDbContext db, IOrganization
         product.MaturityInstruction = request.MaturityInstruction;
         product.AllowEarlyWithdrawal = request.AllowEarlyWithdrawal;
         product.EarlyWithdrawalPenaltyPercent = request.EarlyWithdrawalPenaltyPercent;
+        product.DepositLiabilityAccountId = request.DepositLiabilityAccountId;
         if (latestVersion is null || !latestVersion.Matches(product))
         {
             var now = DateTimeOffset.UtcNow;
@@ -261,6 +280,7 @@ public sealed class DepositProductsController(CredoraDbContext db, IOrganization
         product.MaturityInstruction,
         product.AllowEarlyWithdrawal,
         product.EarlyWithdrawalPenaltyPercent,
+        product.DepositLiabilityAccountId,
         product.CreatedAt);
 
     private static DepositProductPolicyVersionResponse ToPolicyVersionResponse(
@@ -282,4 +302,15 @@ public sealed class DepositProductsController(CredoraDbContext db, IOrganization
         version.EffectiveTo,
         version.CreatedAt,
         version.CreatedById);
+
+    private Task<bool> HasEligibleAccountAsync(
+        Guid accountId,
+        ChartAccountType accountType,
+        CancellationToken cancellationToken) =>
+        db.ChartOfAccounts.AnyAsync(
+            account => account.Id == accountId &&
+                       account.IsActive &&
+                       account.AllowDirectPosting &&
+                       account.AccountType == accountType,
+            cancellationToken);
 }

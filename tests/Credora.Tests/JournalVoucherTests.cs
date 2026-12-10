@@ -216,6 +216,108 @@ public sealed class JournalVoucherTests
     }
 
     [Fact]
+    public async Task ReversalCreatesOppositeDraftAndPostsWithoutChangingOriginal()
+    {
+        var fixture = await CreateFixtureAsync();
+        Guid originalVoucherId;
+        await using (var makerDb = CreateDbContext(fixture.Options, fixture.Context))
+        {
+            makerDb.AccountingPeriods.Add(new AccountingPeriod
+            {
+                OrganizationId = fixture.Context.OrganizationId!.Value,
+                Code = "FY26",
+                Name = "Financial year 2026",
+                StartDate = new DateOnly(2026, 1, 1),
+                EndDate = new DateOnly(2026, 12, 31)
+            });
+            var makerController = new JournalVouchersController(
+                makerDb,
+                fixture.Context,
+                fixture.Context);
+            var created = await makerController.Create(
+                CreateRequest(fixture.DebitAccountId, fixture.CreditAccountId, "25.10"),
+                CancellationToken.None);
+            originalVoucherId = Assert.IsType<JournalVoucherResponse>(
+                Assert.IsType<OkObjectResult>(created.Result).Value).Id;
+            await makerDb.SaveChangesAsync();
+
+            var checkerContext = new TestOrganizationContext(
+                fixture.Context.OrganizationId!.Value,
+                Guid.NewGuid());
+            await using var checkerDb = CreateDbContext(fixture.Options, checkerContext);
+            var postResult = await new JournalVouchersController(
+                checkerDb,
+                checkerContext,
+                checkerContext).Post(
+                originalVoucherId,
+                new PostJournalVoucherRequest(new DateOnly(2026, 2, 1), Guid.NewGuid()),
+                CancellationToken.None);
+            Assert.IsType<OkObjectResult>(postResult.Result);
+        }
+
+        Guid reversalVoucherId;
+        await using (var makerDb = CreateDbContext(fixture.Options, fixture.Context))
+        {
+            var reversalResult = await new JournalVouchersController(
+                makerDb,
+                fixture.Context,
+                fixture.Context).CreateReversal(
+                originalVoucherId,
+                new CreateJournalVoucherReversalRequest(
+                    new DateOnly(2026, 2, 2),
+                    "Incorrect opening entry"),
+                CancellationToken.None);
+            var reversal = Assert.IsType<JournalVoucherResponse>(
+                Assert.IsType<OkObjectResult>(reversalResult.Result).Value);
+            reversalVoucherId = reversal.Id;
+            Assert.Equal(JournalVoucherStatus.Draft, reversal.Status);
+            Assert.Equal("Incorrect opening entry", reversal.ReversalReason);
+            Assert.Equal(originalVoucherId, reversal.ReversalOfVoucherId);
+            Assert.Contains(reversal.Lines, line =>
+                line.ChartOfAccountId == fixture.DebitAccountId &&
+                line.Side == JournalEntrySide.Credit &&
+                line.Amount == "25.1");
+            Assert.Contains(reversal.Lines, line =>
+                line.ChartOfAccountId == fixture.CreditAccountId &&
+                line.Side == JournalEntrySide.Debit &&
+                line.Amount == "25.1");
+
+            var duplicate = await new JournalVouchersController(
+                makerDb,
+                fixture.Context,
+                fixture.Context).CreateReversal(
+                originalVoucherId,
+                new CreateJournalVoucherReversalRequest(
+                    new DateOnly(2026, 2, 2),
+                    "Duplicate reversal"),
+                CancellationToken.None);
+            Assert.IsType<ConflictObjectResult>(duplicate.Result);
+        }
+
+        var reversalCheckerContext = new TestOrganizationContext(
+            fixture.Context.OrganizationId!.Value,
+            Guid.NewGuid());
+        await using var reversalCheckerDb = CreateDbContext(fixture.Options, reversalCheckerContext);
+        var postedReversal = await new JournalVouchersController(
+            reversalCheckerDb,
+            reversalCheckerContext,
+            reversalCheckerContext).Post(
+            reversalVoucherId,
+            new PostJournalVoucherRequest(new DateOnly(2026, 2, 3), Guid.NewGuid()),
+            CancellationToken.None);
+        Assert.IsType<OkObjectResult>(postedReversal.Result);
+        Assert.Equal(
+            JournalVoucherStatus.Posted,
+            await reversalCheckerDb.JournalVouchers
+                .Where(x => x.Id == reversalVoucherId)
+                .Select(x => x.Status)
+                .SingleAsync());
+        Assert.Equal(
+            4,
+            await reversalCheckerDb.JournalLedgerEntries.CountAsync());
+    }
+
+    [Fact]
     public async Task PostRejectsTheVoucherMaker()
     {
         var fixture = await CreateFixtureAsync();

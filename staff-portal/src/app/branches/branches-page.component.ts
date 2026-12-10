@@ -7,6 +7,7 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
+import { ChartAccountType, ChartOfAccount, ChartOfAccountsApiService } from '../accounting/chart-of-accounts-api.service';
 import { Branch, BranchesApiService, CreateBranchPayload } from './branches-api.service';
 
 @Component({
@@ -17,6 +18,7 @@ import { Branch, BranchesApiService, CreateBranchPayload } from './branches-api.
 export class BranchesPageComponent {
   private readonly auth = inject(AuthService);
   private readonly api = inject(BranchesApiService);
+  private readonly accountsApi = inject(ChartOfAccountsApiService);
   private readonly router = inject(Router);
   protected readonly branches = signal<Branch[]>([]);
   protected readonly page = signal(1);
@@ -28,10 +30,19 @@ export class BranchesPageComponent {
   protected readonly canManage = signal(
     this.auth.hasActiveOrganizationPermission('branches.manage'),
   );
-  protected draft = { code: '', name: '', address: '', phone: '' };
+  protected readonly canConfigureCashAccounts = signal(
+    this.auth.hasActiveOrganizationPermission('branches.manage') &&
+      (this.auth.hasActiveOrganizationPermission('accounting.chart-of-accounts.read') ||
+        this.auth.hasActiveOrganizationPermission('accounting.chart-of-accounts.manage')),
+  );
+  protected readonly cashAccounts = signal<ChartOfAccount[]>([]);
+  protected readonly cashAccountDrafts: Record<string, string> = {};
+  protected readonly cashAccountSavingId = signal<string | null>(null);
+  protected draft = { code: '', name: '', address: '', phone: '', cashAccountId: '' };
 
   constructor() {
     this.load();
+    this.loadCashAccounts();
   }
 
   protected load(): void {
@@ -41,6 +52,9 @@ export class BranchesPageComponent {
       next: (result) => {
         this.branches.set(result.items);
         this.totalCount.set(result.totalCount);
+        for (const branch of result.items) {
+          this.cashAccountDrafts[branch.id] = branch.cashAccountId ?? '';
+        }
       },
       error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
     });
@@ -61,16 +75,40 @@ export class BranchesPageComponent {
       name: this.draft.name.trim(),
       address: this.optional(this.draft.address),
       phone: this.optional(this.draft.phone),
+      cashAccountId: this.draft.cashAccountId || null,
     };
     this.creating.set(true);
     this.errorMessage.set(null);
     this.api.create(payload).pipe(finalize(() => this.creating.set(false))).subscribe({
       next: (branch) => {
         this.branches.update((items) => [...items, branch].sort((a, b) => a.name.localeCompare(b.name)));
-        this.draft = { code: '', name: '', address: '', phone: '' };
+        this.draft = { code: '', name: '', address: '', phone: '', cashAccountId: '' };
         form.resetForm(this.draft);
         void this.router.navigateByUrl('/branches/index');
       },
+      error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
+    });
+  }
+
+  protected saveCashAccount(branch: Branch): void {
+    if (!this.canConfigureCashAccounts() || this.cashAccountSavingId()) return;
+    this.cashAccountSavingId.set(branch.id);
+    this.errorMessage.set(null);
+    this.api.setCashAccount(branch.id, this.cashAccountDrafts[branch.id] || null)
+      .pipe(finalize(() => this.cashAccountSavingId.set(null)))
+      .subscribe({
+        next: (updated) => {
+          this.branches.update((items) => items.map((item) => item.id === updated.id ? updated : item));
+        },
+        error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
+      });
+  }
+
+  private loadCashAccounts(): void {
+    if (!this.canConfigureCashAccounts()) return;
+    this.accountsApi.list().subscribe({
+      next: (accounts) => this.cashAccounts.set(accounts.filter((account) =>
+        account.accountType === ChartAccountType.Asset && account.allowDirectPosting && account.isActive)),
       error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
     });
   }

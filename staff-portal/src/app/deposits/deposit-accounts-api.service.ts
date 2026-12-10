@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { PagedResult } from '../shared/pagination';
+import { DepositProductType } from './deposit-products-api.service';
 
 export enum DepositAccountStatus {
   PendingApproval = 0,
@@ -27,9 +28,11 @@ export interface DepositAccount {
   customerName: string;
   depositProductId: string;
   depositProductName: string;
+  depositProductType: DepositProductType;
   accountReference: string;
   currencyCode: string;
   openingBalance: number;
+  currentBalance: number;
   depositProductPolicyVersionId: string;
   status: DepositAccountStatus;
   createdAt: string;

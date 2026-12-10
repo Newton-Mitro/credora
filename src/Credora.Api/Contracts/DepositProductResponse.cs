@@ -19,4 +19,5 @@ public sealed record DepositProductResponse(
     DepositMaturityInstruction? MaturityInstruction,
     bool? AllowEarlyWithdrawal,
     decimal? EarlyWithdrawalPenaltyPercent,
+    Guid? DepositLiabilityAccountId,
     DateTimeOffset CreatedAt);

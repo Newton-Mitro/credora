@@ -294,11 +294,74 @@ builder.Services.AddAuthorization(options =>
             .RequireAssertion(context => context.User.FindAll("permission")
                 .Any(claim => claim.Value is PermissionCodes.AccountingPeriodsRead or
                     PermissionCodes.AccountingPeriodsManage or PermissionCodes.AccountingPeriodsClose)));
+    options.AddPolicy(PermissionCodes.BranchBusinessDaysAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.BranchRead)
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.BranchBusinessDaysRead or
+                    PermissionCodes.BranchBusinessDaysOpen or PermissionCodes.BranchBusinessDaysClose)));
+    options.AddPolicy(PermissionCodes.TellerSessionsAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.BranchRead)
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.TellerSessionsRead or
+                    PermissionCodes.TellerSessionsOpen or PermissionCodes.TellerSessionsClose or
+                    PermissionCodes.TellerSessionsTransfer)));
+    options.AddPolicy(PermissionCodes.TellerSessionsTransferAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.BranchRead)
+            .RequireClaim("permission", PermissionCodes.TellerSessionsTransfer));
+    options.AddPolicy(PermissionCodes.TellerCashTransactionsAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.BranchRead)
+            .RequireClaim("permission", PermissionCodes.DepositAccountRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead)
+            .RequireAssertion(context => context.User.FindAll("permission")
+            .Any(claim => claim.Value is PermissionCodes.TellerCashTransactionsRecord or
+                PermissionCodes.TellerCashTransactionsApprove) &&
+            context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.TellerSessionsRead or
+                    PermissionCodes.TellerSessionsOpen)));
+    options.AddPolicy(PermissionCodes.TellerCashTransactionsRecordAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.BranchRead)
+            .RequireClaim("permission", PermissionCodes.TellerCashTransactionsRecord)
+            .RequireClaim("permission", PermissionCodes.TellerSessionsOpen)
+            .RequireClaim("permission", PermissionCodes.DepositAccountRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead)
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.DepositProductRead or
+                    PermissionCodes.DepositProductManage)));
+    options.AddPolicy(PermissionCodes.TellerCashTransactionsApproveAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.TellerCashTransactionsApprove)
+            .RequireClaim("permission", PermissionCodes.BranchRead)
+            .RequireClaim("permission", PermissionCodes.TellerSessionsRead)
+            .RequireClaim("permission", PermissionCodes.DepositAccountRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead)
+            .RequireClaim("permission", PermissionCodes.JournalVouchersPost)
+            .RequireClaim("permission", PermissionCodes.ChartOfAccountsRead)
+            .RequireClaim("permission", PermissionCodes.AccountingPeriodsRead));
 
     foreach (var permission in new[]
              {
                  PermissionCodes.BranchRead,
                  PermissionCodes.BranchManage,
+                 PermissionCodes.BranchBusinessDaysRead,
+                 PermissionCodes.BranchBusinessDaysOpen,
+                 PermissionCodes.BranchBusinessDaysClose,
+                 PermissionCodes.TellerSessionsRead,
+                 PermissionCodes.TellerSessionsOpen,
+                 PermissionCodes.TellerSessionsClose,
+                 PermissionCodes.TellerSessionsTransfer,
+                 PermissionCodes.TellerCashTransactionsRecord,
+                 PermissionCodes.TellerCashTransactionsApprove,
                  PermissionCodes.CustomerRead,
                  PermissionCodes.CustomerCreate,
                  PermissionCodes.CustomerVerify,

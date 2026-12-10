@@ -60,6 +60,12 @@
           @if (hasActiveOrganizationPermission('branches.read') || hasActiveOrganizationPermission('branches.manage')) {
             <a class="sidebar-link" routerLink="/branches/index" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Branches"><span class="sidebar-link-icon"><app-icon name="location" /></span><span class="min-w-0 truncate">Branches</span></a>
           }
+          @if (hasBranchBusinessDayAccess()) {
+            <a class="sidebar-link" routerLink="/branches/business-days" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Branch business days"><span class="sidebar-link-icon"><app-icon name="clock" /></span><span class="min-w-0 truncate">Business days</span></a>
+          }
+          @if (hasTellerSessionAccess()) {
+            <a class="sidebar-link" routerLink="/branches/teller-sessions" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Teller sessions"><span class="sidebar-link-icon"><app-icon name="users" /></span><span class="min-w-0 truncate">Teller sessions</span></a>
+          }
           @if (auth.currentUser()?.isPlatformAdministrator) {
             <a class="sidebar-link" routerLink="/admin/staff-access/index" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Staff &amp; access"><span class="sidebar-link-icon"><app-icon name="users" /></span><span class="min-w-0 truncate">Staff &amp; access</span></a>
           }
@@ -128,6 +134,9 @@
             @if (hasJournalVoucherAccess()) {
               <a class="sidebar-link" routerLink="/accounting/journal-vouchers" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Journal vouchers"><span class="sidebar-link-icon"><app-icon name="fileCheck" /></span><span class="min-w-0 truncate">Journal vouchers</span></a>
               <a class="sidebar-link" routerLink="/accounting/general-ledger" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="General ledger"><span class="sidebar-link-icon"><app-icon name="bookOpen" /></span><span class="min-w-0 truncate">General ledger</span></a>
+              <a class="sidebar-link" routerLink="/accounting/trial-balance" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Trial balance"><span class="sidebar-link-icon"><app-icon name="chartColumn" /></span><span class="min-w-0 truncate">Trial balance</span></a>
+              <a class="sidebar-link" routerLink="/accounting/financial-statements" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Financial statements"><span class="sidebar-link-icon"><app-icon name="chartColumn" /></span><span class="min-w-0 truncate">Financial statements</span></a>
+              <a class="sidebar-link" routerLink="/accounting/account-balances" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Account balances"><span class="sidebar-link-icon"><app-icon name="coins" /></span><span class="min-w-0 truncate">Account balances</span></a>
             }
             @if (hasAccountingPeriodAccess()) {
               <a class="sidebar-link" routerLink="/accounting/periods" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Accounting periods"><span class="sidebar-link-icon"><app-icon name="clock" /></span><span class="min-w-0 truncate">Accounting periods</span></a>

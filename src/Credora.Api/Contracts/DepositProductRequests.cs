@@ -17,7 +17,8 @@ public sealed record CreateDepositProductRequest(
     DepositMaturityInstruction? MaturityInstruction,
     bool? AllowEarlyWithdrawal,
     decimal? EarlyWithdrawalPenaltyPercent,
-    DateTimeOffset? PolicyEffectiveFrom);
+    DateTimeOffset? PolicyEffectiveFrom,
+    Guid? DepositLiabilityAccountId = null);
 
 public sealed record UpdateDepositProductRequest(
     [param: Required, StringLength(120, MinimumLength = 2)] string Name,
@@ -32,6 +33,7 @@ public sealed record UpdateDepositProductRequest(
     DepositMaturityInstruction? MaturityInstruction,
     bool? AllowEarlyWithdrawal,
     decimal? EarlyWithdrawalPenaltyPercent,
-    DateTimeOffset? PolicyEffectiveFrom);
+    DateTimeOffset? PolicyEffectiveFrom,
+    Guid? DepositLiabilityAccountId = null);
 
 public sealed record SetDepositProductActiveRequest(bool IsActive);

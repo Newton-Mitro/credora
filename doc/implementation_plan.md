@@ -474,9 +474,54 @@ triggers prevent edits/deletes to posted vouchers, postings, and ledger entries.
 Staff can browse posted entries in the general ledger, filtering by posting
 date, account, reference, or description, with debit/credit totals for the
 filtered result.
-The chart, draft-voucher, accounting-period, and posting schema migrations are
-generated but not applied. Reversals, account balances, trial balance, financial
-statements, and accounting-policy approval remain future work.
+Staff can request a reversal of a posted voucher as a new exact-opposite draft.
+Reversals keep the original posting and ledger entries immutable, require a
+separate reason, allow only one reversal request per posting, and require a
+different staff member plus an open accounting period before posting.
+The trial balance aggregates posted ledger entries for an inclusive
+posting-date range by account and reports gross debit/credit columns plus a
+balanced indicator. It remains a movement report rather than an opening-balance
+book; it only includes accounts with posted entries in the selected range.
+Financial statements now include an income statement for the selected posting
+period and a balance sheet cumulative through the selected end date. Assets,
+liabilities, equity, and current-period net income are derived from posted
+ledger entries; the response reports whether assets equal liabilities, equity,
+and net income.
+The chart, draft-voucher, accounting-period, posting, and reversal schema
+migrations have been applied to the configured development database. Account balances now provide opening,
+period debit/credit movement, and closing balances for active accounts using
+normal-balance orientation. Branch business-day tracking now allows one open
+day per active branch, requires later dates in sequence, and records the opener
+and closer. Closed days are immutable. Branch-day closure snapshots teller cash
+counts, expected totals, variance totals, and discrepant-session counts. A
+different authorized staff member must acknowledge any variance before closure.
+Branch-day and teller-session schema migrations have been applied to the
+configured development database.
+Teller sessions now open only against an open business day, capture an exact
+four-place opening cash float in organization currency, and permit one
+session per teller per business day. A teller can close only their own session
+by recording a cash count; expected cash includes accepted same-day, same-branch
+teller transfers and posted deposit/withdrawal transactions. Transfer requests reserve the sender's available cash, require
+acceptance by the receiving teller, and can be cancelled by the sender. Pending
+transfers block either session from closing, and completed transfers are
+immutable. The system records exact cash-count shortages or excesses, with an
+explanation required for any variance. Branch-day close snapshots the expected
+and counted totals, net variance, and number of discrepant teller sessions once
+all sessions are closed. Variances are reported but not required to be resolved
+before closure; if any teller session has a variance, a different authorized
+staff member must acknowledge it with a note before closing. The acknowledgement
+records review, not a cash adjustment. Teller cash deposits and withdrawals
+are recorded for active savings and special-deposit accounts. Branches map a
+posting-enabled asset account and deposit products map a posting-enabled
+liability account. A different authorized staff member must approve each
+transaction; approval atomically records the immutable account transaction and
+balanced journal posting in an open accounting period. Pending transactions do
+not affect balances and block teller-session or business-day close. Posted cash
+movement updates derived deposit-account balances and teller expected cash.
+Term-deposit and recurring-deposit handling, cash limits, and configurable
+approval thresholds remain future work. The deposit cash transaction migration
+is generated and requires application to the active database.
+Accounting-policy approval remains future work.
 
 **Acceptance gate:** every posted transaction has balanced entries; business-day
 close reconciles; reversals preserve audit history; no cross-organization ledger

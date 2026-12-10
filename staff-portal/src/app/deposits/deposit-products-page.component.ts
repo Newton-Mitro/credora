@@ -10,6 +10,11 @@ import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
 import { PolicyHistoryEntry } from '../shared/policy-history.component';
 import {
+  ChartAccountType,
+  ChartOfAccount,
+  ChartOfAccountsApiService,
+} from '../accounting/chart-of-accounts-api.service';
+import {
   CreateDepositProductPayload,
   DepositProduct,
   DepositProductPolicyVersion,
@@ -29,6 +34,7 @@ import {
 export class DepositProductsPageComponent {
   private readonly auth = inject(AuthService);
   private readonly api = inject(DepositProductsApiService);
+  private readonly accountsApi = inject(ChartOfAccountsApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private organizationGeneration = 0;
@@ -81,6 +87,12 @@ export class DepositProductsPageComponent {
   protected readonly actionError = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
   protected readonly policyHistoryEntries = signal<PolicyHistoryEntry[]>([]);
+  protected readonly liabilityAccounts = signal<ChartOfAccount[]>([]);
+  protected readonly canConfigureLedger = computed(() =>
+    this.canManage() &&
+      (this.auth.hasActiveOrganizationPermission('accounting.chart-of-accounts.read') ||
+        this.auth.hasActiveOrganizationPermission('accounting.chart-of-accounts.manage')),
+  );
   protected draft: CreateDepositProductPayload = this.emptyDraft();
   protected readonly editId = toSignal(
     this.route.paramMap.pipe(map((params) => params.get('id'))),
@@ -108,6 +120,7 @@ export class DepositProductsPageComponent {
       this.processingProductId.set(null);
 
       if (organizationId && canRead) this.loadProducts(generation, editId, 1);
+      if (organizationId && this.canConfigureLedger()) this.loadLiabilityAccounts(generation);
     });
   }
 
@@ -159,6 +172,7 @@ export class DepositProductsPageComponent {
       allowEarlyWithdrawal: this.draft.allowEarlyWithdrawal,
       earlyWithdrawalPenaltyPercent: this.draft.earlyWithdrawalPenaltyPercent,
       policyEffectiveFrom: policyEffectiveFrom?.toISOString() ?? null,
+      depositLiabilityAccountId: this.draft.depositLiabilityAccountId || null,
     };
     if (payload.name.length < 2 || payload.name.length > 120 || !this.productTypes.some((item) => item.value === payload.type)) {
       this.actionError.set('Enter a product name and select a valid product type.');
@@ -258,6 +272,7 @@ export class DepositProductsPageComponent {
             maturityInstruction: product.maturityInstruction,
             allowEarlyWithdrawal: product.allowEarlyWithdrawal,
             earlyWithdrawalPenaltyPercent: product.earlyWithdrawalPenaltyPercent,
+            depositLiabilityAccountId: product.depositLiabilityAccountId ?? '',
             policyEffectiveFrom: '',
           };
         },
@@ -320,8 +335,24 @@ export class DepositProductsPageComponent {
       maturityInstruction: null,
       allowEarlyWithdrawal: null,
       earlyWithdrawalPenaltyPercent: null,
+      depositLiabilityAccountId: '',
       policyEffectiveFrom: '',
     };
+  }
+
+  private loadLiabilityAccounts(generation: number): void {
+    this.accountsApi.list().subscribe({
+      next: (accounts) => {
+        if (generation !== this.organizationGeneration) return;
+        this.liabilityAccounts.set(accounts.filter((account) =>
+          account.accountType === ChartAccountType.Liability &&
+          account.allowDirectPosting &&
+          account.isActive));
+      },
+      error: (error: unknown) => {
+        if (generation === this.organizationGeneration) this.actionError.set(this.describeError(error));
+      },
+    });
   }
 
   private toPolicyHistoryEntry(version: DepositProductPolicyVersion): PolicyHistoryEntry {

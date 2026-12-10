@@ -70,6 +70,16 @@ export const routes: Routes = [
         path: 'branches',
         children: [
           { path: '', redirectTo: 'index', pathMatch: 'full' },
+          {
+            path: 'business-days',
+            loadComponent: () => import('./branches/branch-business-days-page.component')
+              .then((component) => component.BranchBusinessDaysPageComponent),
+          },
+          {
+            path: 'teller-sessions',
+            loadComponent: () => import('./branches/teller-sessions-page.component')
+              .then((component) => component.TellerSessionsPageComponent),
+          },
           { path: 'index', component: BranchesPageComponent },
           { path: 'create', component: BranchCreatePageComponent },
           { path: ':id', component: BranchesPageComponent },
@@ -210,6 +220,21 @@ export const routes: Routes = [
         path: 'accounting/general-ledger',
         loadComponent: () => import('./accounting/general-ledger-page.component')
           .then((component) => component.GeneralLedgerPageComponent),
+      },
+      {
+        path: 'accounting/trial-balance',
+        loadComponent: () => import('./accounting/trial-balance-page.component')
+          .then((component) => component.TrialBalancePageComponent),
+      },
+      {
+        path: 'accounting/financial-statements',
+        loadComponent: () => import('./accounting/financial-statements-page.component')
+          .then((component) => component.FinancialStatementsPageComponent),
+      },
+      {
+        path: 'accounting/account-balances',
+        loadComponent: () => import('./accounting/account-balances-page.component')
+          .then((component) => component.AccountBalancesPageComponent),
       },
       {
         path: 'accounting/periods',

@@ -1,4 +1,5 @@
 using Credora.Domain.Deposits;
+using Credora.Domain.Accounting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using OrganizationEntity = Credora.Domain.Organizations.Organization;
@@ -24,6 +25,10 @@ public sealed class DepositProductConfiguration : IEntityTypeConfiguration<Depos
         builder.Property(x => x.MaturityInstruction).HasConversion<string>().HasMaxLength(40);
         builder.Property(x => x.EarlyWithdrawalPenaltyPercent).HasPrecision(7, 4);
         builder.HasIndex(x => new { x.OrganizationId, x.Code }).IsUnique();
+        builder.HasOne<ChartOfAccount>().WithMany()
+            .HasForeignKey(x => new { x.DepositLiabilityAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<OrganizationEntity>().WithMany()
             .HasForeignKey(x => x.OrganizationId)
             .OnDelete(DeleteBehavior.Restrict);

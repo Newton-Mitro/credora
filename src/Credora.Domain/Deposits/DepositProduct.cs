@@ -8,6 +8,7 @@ public sealed class DepositProduct : OrganizationScopedEntity
     public string Name { get; set; } = string.Empty;
     public DepositProductType Type { get; set; }
     public string CurrencyCode { get; set; } = string.Empty;
+    public Guid? DepositLiabilityAccountId { get; set; }
     public bool IsActive { get; set; } = true;
     public decimal? AnnualInterestRatePercent { get; set; }
     public DepositInterestCalculationMethod? InterestCalculationMethod { get; set; }

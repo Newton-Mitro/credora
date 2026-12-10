@@ -1,0 +1,85 @@
+<section class="mb-6">
+  <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Accounting</p>
+  <div>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Trial balance</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Summarize posted ledger movement by account for a selected posting-date range.</p>
+  </div>
+</section>
+
+@if (errorMessage()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+}
+
+<section class="mb-5 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+  <form class="grid gap-4 md:grid-cols-4" (ngSubmit)="load()">
+    <label class="grid gap-1.5 text-sm">
+      <span class="font-medium">Posting date from</span>
+      <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="fromDate" [(ngModel)]="filters.fromDate" />
+    </label>
+    <label class="grid gap-1.5 text-sm">
+      <span class="font-medium">Posting date to</span>
+      <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="toDate" [(ngModel)]="filters.toDate" />
+    </label>
+    <label class="grid gap-1.5 text-sm md:col-span-2">
+      <span class="font-medium">Account code or name</span>
+      <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="search" maxlength="100" [(ngModel)]="filters.search" />
+    </label>
+    <div class="md:col-span-4">
+      <button type="submit" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground">Apply filters</button>
+    </div>
+  </form>
+</section>
+
+<section class="mb-5 grid gap-3 sm:grid-cols-3">
+  <div class="rounded-2xl border border-border bg-surface p-4">
+    <p class="m-0 text-xs font-medium uppercase tracking-wide text-muted">Total debits</p>
+    <p class="mb-0 mt-2 text-xl font-semibold">{{ totalDebits() }}</p>
+  </div>
+  <div class="rounded-2xl border border-border bg-surface p-4">
+    <p class="m-0 text-xs font-medium uppercase tracking-wide text-muted">Total credits</p>
+    <p class="mb-0 mt-2 text-xl font-semibold">{{ totalCredits() }}</p>
+  </div>
+  <div class="rounded-2xl border border-border bg-surface p-4" [class.border-success/40]="isBalanced()" [class.border-danger/40]="!isBalanced()">
+    <p class="m-0 text-xs font-medium uppercase tracking-wide text-muted">Status</p>
+    <p class="mb-0 mt-2 text-xl font-semibold" [class.text-success]="isBalanced()" [class.text-danger]="!isBalanced()">{{ isBalanced() ? 'Balanced' : 'Out of balance' }}</p>
+  </div>
+</section>
+
+<section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+  @if (loading()) {
+    <div class="grid min-h-48 place-items-center text-sm text-muted">Loading trial balance…</div>
+  } @else if (rows().length === 0) {
+    <div class="grid min-h-48 place-items-center px-5 text-center">
+      <div>
+        <p class="mb-1 text-sm font-medium">No posted ledger movement</p>
+        <p class="m-0 text-xs text-muted">Accounts with posted entries in this range will appear here.</p>
+      </div>
+    </div>
+  } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full border-collapse text-left text-sm">
+        <thead class="bg-background/70 text-xs text-muted">
+          <tr>
+            <th class="px-5 py-3 font-medium">Account</th>
+            <th class="px-5 py-3 font-medium">Type</th>
+            <th class="px-5 py-3 text-right font-medium">Debit balance</th>
+            <th class="px-5 py-3 text-right font-medium">Credit balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.accountId) {
+            <tr class="border-t border-border">
+              <td class="px-5 py-4">
+                <p class="m-0 font-medium">{{ row.accountCode }}</p>
+                <p class="mb-0 mt-1 text-xs text-muted">{{ row.accountName }}</p>
+              </td>
+              <td class="px-5 py-4">{{ accountTypeLabel(row.accountType) }}</td>
+              <td class="px-5 py-4 text-right font-medium">{{ row.debitBalance }}</td>
+              <td class="px-5 py-4 text-right font-medium">{{ row.creditBalance }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

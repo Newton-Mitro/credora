@@ -1,0 +1,152 @@
+<section class="mb-6">
+  <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Branch operations</p>
+  <div>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Business days</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Open one business day at a time for each branch, then close it before starting a later day.</p>
+  </div>
+</section>
+
+@if (errorMessage()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+}
+@if (successMessage()) {
+  <div class="mb-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success" role="status">{{ successMessage() }}</div>
+}
+
+<section class="mb-5 grid gap-5 lg:grid-cols-2">
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <h2 class="m-0 text-lg font-semibold">Open a business day</h2>
+    <p class="mb-4 mt-1 text-xs text-muted">The date must be later than the branch’s most recently recorded business day.</p>
+    <p class="mb-4 rounded-lg bg-primary/5 px-3 py-2 text-xs text-muted">Branch-day closure snapshots expected and counted teller cash, including net variance and the number of sessions with a discrepancy. A different authorized staff member must acknowledge discrepancies with a note before closing; the teller cannot acknowledge their own variance.</p>
+    @if (canOpen) {
+      <form class="grid gap-4 sm:grid-cols-2" #openForm="ngForm" (ngSubmit)="open(openForm)">
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Branch</span>
+          <select class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="branchId" [(ngModel)]="selectedBranchId" required>
+            <option value="">Choose a branch</option>
+            @for (branch of branches(); track branch.id) {
+              @if (branch.isActive) {
+                <option [value]="branch.id">{{ branch.code }} — {{ branch.name }}</option>
+              }
+            }
+          </select>
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Business date</span>
+          <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="businessDate" [(ngModel)]="businessDate" required />
+        </label>
+        <div class="sm:col-span-2">
+          <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+            {{ saving() ? 'Opening…' : 'Open business day' }}
+          </button>
+        </div>
+      </form>
+    } @else {
+      <p class="m-0 text-sm text-muted">You have read-only access to business-day history.</p>
+    }
+  </section>
+
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <h2 class="m-0 text-lg font-semibold">Filter history</h2>
+    <label class="mt-4 grid gap-1.5 text-sm">
+      <span class="font-medium">Branch</span>
+      <select class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="filterBranchId" [(ngModel)]="selectedBranchId" (ngModelChange)="changeBranch()">
+        <option value="">All branches</option>
+        @for (branch of branches(); track branch.id) {
+          <option [value]="branch.id">{{ branch.code }} — {{ branch.name }}</option>
+        }
+      </select>
+    </label>
+  </section>
+</section>
+
+<section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+  @if (loading()) {
+    <div class="grid min-h-48 place-items-center text-sm text-muted">Loading business-day history…</div>
+  } @else if (businessDays().length === 0) {
+    <div class="grid min-h-48 place-items-center px-5 text-center">
+      <div>
+        <p class="mb-1 text-sm font-medium">No business days recorded</p>
+        <p class="m-0 text-xs text-muted">Open a business day for an active branch to begin recording branch operations.</p>
+      </div>
+    </div>
+  } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full border-collapse text-left text-sm">
+        <thead class="bg-background/70 text-xs text-muted">
+          <tr>
+            <th class="px-5 py-3 font-medium">Business date</th>
+            <th class="px-5 py-3 font-medium">Branch</th>
+            <th class="px-5 py-3 font-medium">Opened</th>
+            <th class="px-5 py-3 font-medium">Cash reconciliation</th>
+            <th class="px-5 py-3 font-medium">Closed</th>
+            <th class="px-5 py-3 font-medium">Status</th>
+            @if (canClose) { <th class="px-5 py-3 font-medium">Action</th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (businessDay of businessDays(); track businessDay.id) {
+            <tr class="border-t border-border">
+              <td class="px-5 py-4 font-medium">{{ businessDay.businessDate }}</td>
+              <td class="px-5 py-4">
+                <p class="m-0 font-medium">{{ businessDay.branchName }}</p>
+                <p class="mb-0 mt-1 text-xs text-muted">{{ businessDay.branchCode }}</p>
+              </td>
+              <td class="px-5 py-4 text-xs text-muted">{{ businessDay.openedAt | date:'medium' }}</td>
+              <td class="px-5 py-4 text-xs">
+                <p class="m-0">Expected: {{ businessDay.expectedCashTotal }}</p>
+                <p class="mb-0 mt-1">Counted: {{ businessDay.countedCashTotal }}</p>
+                <p class="mb-0 mt-1" [class.text-danger]="businessDay.cashVarianceTotal !== '0'">
+                  Net variance: {{ businessDay.cashVarianceTotal }}
+                </p>
+                <p class="mb-0 mt-1 text-muted">
+                  {{ businessDay.tellerSessionCount - businessDay.openTellerSessionCount }}/{{ businessDay.tellerSessionCount }} sessions closed · {{ businessDay.cashVarianceCount }} discrepant
+                </p>
+                @if (businessDay.cashVarianceAcknowledgementReason) {
+                  <p class="mb-0 mt-1 text-muted">Acknowledged: {{ businessDay.cashVarianceAcknowledgementReason }}</p>
+                }
+              </td>
+              <td class="px-5 py-4 text-xs text-muted">
+                @if (businessDay.closedAt) {
+                  <p class="m-0">{{ businessDay.closedAt | date:'medium' }}</p>
+                  <p class="mb-0 mt-1">By {{ businessDay.closedById }}</p>
+                } @else {
+                  —
+                }
+              </td>
+              <td class="px-5 py-4"><span class="rounded-full border border-border px-2 py-1 text-[11px]" [class.text-success]="!businessDay.isClosed">{{ statusLabel(businessDay) }}</span></td>
+              @if (canClose) {
+                <td class="px-5 py-4">
+                  @if (!businessDay.isClosed) {
+                    @if (closeFormDayId() === businessDay.id) {
+                      <form class="min-w-52" #closeForm="ngForm" (ngSubmit)="close(businessDay, closeForm)">
+                        @if (businessDay.cashVarianceCount > 0) {
+                          <p class="mb-2 text-xs text-muted">Acknowledge {{ businessDay.cashVarianceCount }} teller variance(s).</p>
+                        }
+                        <label class="grid gap-1 text-xs">
+                          <span class="font-medium">Variance acknowledgement</span>
+                          <input class="rounded-lg border border-border bg-background px-2 py-1.5 text-xs" type="text" name="cashVarianceAcknowledgementReason-{{ businessDay.id }}" [(ngModel)]="cashVarianceAcknowledgementReason" [required]="businessDay.cashVarianceCount > 0" maxlength="500" />
+                        </label>
+                        <button type="submit" class="mt-2 rounded-lg border border-danger/40 px-3 py-1.5 text-xs font-medium text-danger disabled:opacity-50" [disabled]="closingId() !== null">
+                          {{ closingId() === businessDay.id ? 'Closing…' : 'Confirm close' }}
+                        </button>
+                        <button type="button" class="ml-2 mt-2 rounded-lg border border-border px-3 py-1.5 text-xs" (click)="closeFormDayId.set(null)">Cancel</button>
+                      </form>
+                    } @else {
+                      <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-danger disabled:opacity-50" [disabled]="closingId() !== null" (click)="beginClose(businessDay)">
+                        Close day
+                      </button>
+                    }
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  @if (!loading() && totalCount() > 0) {
+    <app-pagination [page]="page()" [pageSize]="pageSize" [totalCount]="totalCount()" (pageChange)="changePage($event)" />
+  }
+</section>

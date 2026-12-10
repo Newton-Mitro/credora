@@ -274,6 +274,8 @@ public sealed class JournalVouchersController(
                 .Include(x => x.Posting)
                 .Include(x => x.ReversalOfPosting)
                 .ThenInclude(x => x!.Entries)
+                .Include(x => x.ReversalOfPosting)
+                .ThenInclude(x => x!.ReversalVouchers)
                 .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
             if (voucher is null) return NotFound();
 

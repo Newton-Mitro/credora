@@ -51,9 +51,25 @@ public sealed class DepositAccountsController(
             .Skip((int)pagination.Offset)
             .Take(pagination.PageSize)
             .ToListAsync(cancellationToken);
+        var accountIds = accounts.Select(x => x.Id).ToArray();
+        var postedTransactions = await db.DepositCashTransactions
+            .Where(x => accountIds.Contains(x.DepositAccountId) &&
+                        x.Status == DepositCashTransactionStatus.Posted)
+            .GroupBy(x => x.DepositAccountId)
+            .Select(x => new
+            {
+                AccountId = x.Key,
+                BalanceChange = x.Sum(transaction =>
+                    transaction.Type == DepositCashTransactionType.Deposit
+                        ? transaction.Amount
+                        : -transaction.Amount)
+            })
+            .ToDictionaryAsync(x => x.AccountId, x => x.BalanceChange, cancellationToken);
 
         return Ok(new PagedResponse<DepositAccountResponse>(
-            accounts.Select(ToResponse).ToList(),
+            accounts.Select(account => ToResponse(
+                account,
+                account.OpeningBalance + postedTransactions.GetValueOrDefault(account.Id))).ToList(),
             pagination.Page,
             pagination.PageSize,
             totalCount));
@@ -194,7 +210,7 @@ public sealed class DepositAccountsController(
         return Ok(ToResponse(account));
     }
 
-    private static DepositAccountResponse ToResponse(DepositAccount account)
+    private static DepositAccountResponse ToResponse(DepositAccount account, decimal? currentBalance = null)
     {
         var customerName = account.Customer.CustomerType == CustomerType.Organization
             ? account.Customer.OrganizationName ?? string.Empty
@@ -214,9 +230,11 @@ public sealed class DepositAccountsController(
             customerName,
             account.DepositProductId,
             account.Product.Name,
+            account.Product.Type,
             account.AccountReference,
             account.CurrencyCode,
             account.OpeningBalance,
+            currentBalance ?? account.OpeningBalance,
             account.DepositProductPolicyVersionId,
             account.Status,
             account.CreatedAt,

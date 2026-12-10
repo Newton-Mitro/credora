@@ -27,7 +27,7 @@ public sealed class JournalVoucherConfiguration : IEntityTypeConfiguration<Journ
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.ReversalOfPosting).WithMany(x => x.ReversalVouchers)
             .HasForeignKey(x => new { x.ReversalOfPostingId, x.OrganizationId })
-            .HasPrincipalKey<JournalPosting>(x => new { x.Id, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<OrganizationEntity>().WithMany()
             .HasForeignKey(x => x.OrganizationId)

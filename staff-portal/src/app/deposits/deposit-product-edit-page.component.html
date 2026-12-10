@@ -17,6 +17,17 @@
         <p class="col-span-2 m-0 text-xs text-muted max-[650px]:col-span-1">Product code: <span class="font-mono font-semibold text-foreground">{{ draft.code }}</span></p>
         <app-text-field id="deposit-product-name" name="name" label="Product name" [(ngModel)]="draft.name" required minlength="2" maxlength="120" />
         <app-select-field id="deposit-product-type" name="type" label="Product category" [options]="productTypes" [(ngModel)]="draft.type" required />
+        @if (canConfigureLedger()) {
+          <label class="grid gap-1.5 text-sm">
+            <span class="font-medium">Deposit liability account <span class="text-muted">(required before cash transactions)</span></span>
+            <select class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="depositLiabilityAccountId" [(ngModel)]="draft.depositLiabilityAccountId">
+              <option value="">Not configured</option>
+              @for (account of liabilityAccounts(); track account.id) {
+                <option [value]="account.id">{{ account.code }} — {{ account.name }}</option>
+              }
+            </select>
+          </label>
+        }
         <p class="col-span-2 mb-0 text-sm font-semibold text-foreground max-[650px]:col-span-1">Optional policy terms</p>
         <app-text-field id="deposit-policy-effective-from" name="policyEffectiveFrom" label="Policy effective from (local time; blank means now)" type="datetime-local" [(ngModel)]="draft.policyEffectiveFrom" />
         <app-text-field id="deposit-annual-rate" name="annualInterestRatePercent" label="Annual interest rate (%)" type="number" [(ngModel)]="draft.annualInterestRatePercent" min="0" max="100" step="0.0001" />

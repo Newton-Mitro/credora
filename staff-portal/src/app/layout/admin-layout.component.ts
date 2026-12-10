@@ -104,6 +104,26 @@ export class AdminLayoutComponent {
       this.hasActiveOrganizationPermission('loan-applications.assess-restructuring-request');
   }
 
+  protected hasBranchBusinessDayAccess(): boolean {
+    return this.hasActiveOrganizationPermission('branches.read') &&
+      (
+        this.hasActiveOrganizationPermission('branches.business-days.read') ||
+        this.hasActiveOrganizationPermission('branches.business-days.open') ||
+        this.hasActiveOrganizationPermission('branches.business-days.close')
+      );
+  }
+
+  protected hasTellerSessionAccess(): boolean {
+    return this.hasActiveOrganizationPermission('branches.read') &&
+      (
+        this.hasActiveOrganizationPermission('branches.teller-sessions.read') ||
+        this.hasActiveOrganizationPermission('branches.teller-sessions.open') ||
+        this.hasActiveOrganizationPermission('branches.teller-sessions.close') ||
+        this.hasActiveOrganizationPermission('branches.teller-cash-transactions.record') ||
+        this.hasActiveOrganizationPermission('branches.teller-cash-transactions.approve')
+      );
+  }
+
   protected hasChartOfAccountsAccess(): boolean {
     return this.hasActiveOrganizationPermission('accounting.chart-of-accounts.read') ||
       this.hasActiveOrganizationPermission('accounting.chart-of-accounts.manage');
@@ -150,6 +170,8 @@ export class AdminLayoutComponent {
       { path: '/customers', title: 'Customers', createTitle: 'Create customer' },
       { path: '/membership-applications', title: 'Membership applications', createTitle: 'New membership application' },
       { path: '/members', title: 'Members' },
+      { path: '/branches/business-days', title: 'Business days' },
+      { path: '/branches/teller-sessions', title: 'Teller sessions' },
       { path: '/branches', title: 'Branches', createTitle: 'Create branch' },
       { path: '/share-products', title: 'Share products', createTitle: 'Create share product', editTitle: 'Edit share product' },
       { path: '/deposit-products', title: 'Deposit products', createTitle: 'Create deposit product', editTitle: 'Edit deposit product' },
@@ -159,6 +181,9 @@ export class AdminLayoutComponent {
       { path: '/accounting/chart-of-accounts', title: 'Chart of accounts' },
       { path: '/accounting/journal-vouchers', title: 'Journal vouchers' },
       { path: '/accounting/general-ledger', title: 'General ledger' },
+      { path: '/accounting/trial-balance', title: 'Trial balance' },
+      { path: '/accounting/financial-statements', title: 'Financial statements' },
+      { path: '/accounting/account-balances', title: 'Account balances' },
       { path: '/accounting/periods', title: 'Accounting periods' },
       { path: '/account/security', title: 'Security' },
       { path: '/admin/organizations', title: 'Organizations', createTitle: 'Create organization' },

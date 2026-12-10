@@ -26,6 +26,9 @@ public sealed class CredoraDbContext(
 {
     public DbSet<OrganizationEntity> Organizations => Set<OrganizationEntity>();
     public DbSet<Branch> Branches => Set<Branch>();
+    public DbSet<BranchBusinessDay> BranchBusinessDays => Set<BranchBusinessDay>();
+    public DbSet<TellerSession> TellerSessions => Set<TellerSession>();
+    public DbSet<TellerCashTransfer> TellerCashTransfers => Set<TellerCashTransfer>();
     public DbSet<ChartOfAccount> ChartOfAccounts => Set<ChartOfAccount>();
     public DbSet<AccountingPeriod> AccountingPeriods => Set<AccountingPeriod>();
     public DbSet<JournalVoucher> JournalVouchers => Set<JournalVoucher>();
@@ -39,6 +42,7 @@ public sealed class CredoraDbContext(
     public DbSet<DepositProduct> DepositProducts => Set<DepositProduct>();
     public DbSet<DepositProductPolicyVersion> DepositProductPolicyVersions => Set<DepositProductPolicyVersion>();
     public DbSet<DepositAccount> DepositAccounts => Set<DepositAccount>();
+    public DbSet<DepositCashTransaction> DepositCashTransactions => Set<DepositCashTransaction>();
     public DbSet<DepositAccountOpeningDecisionRecord> DepositAccountOpeningDecisionRecords => Set<DepositAccountOpeningDecisionRecord>();
     public DbSet<LoanProduct> LoanProducts => Set<LoanProduct>();
     public DbSet<LoanProductPolicyVersion> LoanProductPolicyVersions => Set<LoanProductPolicyVersion>();
@@ -82,6 +86,12 @@ public sealed class CredoraDbContext(
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CredoraDbContext).Assembly);
         modelBuilder.Entity<Branch>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<BranchBusinessDay>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<TellerSession>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<TellerCashTransfer>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<ChartOfAccount>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<AccountingPeriod>().HasQueryFilter(x =>
@@ -107,6 +117,8 @@ public sealed class CredoraDbContext(
         modelBuilder.Entity<DepositProductPolicyVersion>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<DepositAccount>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<DepositCashTransaction>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<DepositAccountOpeningDecisionRecord>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
@@ -200,6 +212,34 @@ public sealed class CredoraDbContext(
                 entry.Property(x => x.Status).OriginalValue != JournalVoucherStatus.Draft))
         {
             throw new InvalidOperationException("Posted journal vouchers are immutable.");
+        }
+
+        if (ChangeTracker.Entries<BranchBusinessDay>().Any(entry =>
+                (entry.State is EntityState.Modified or EntityState.Deleted) &&
+                entry.Property(x => x.IsClosed).OriginalValue))
+        {
+            throw new InvalidOperationException("Closed branch business days are immutable.");
+        }
+
+        if (ChangeTracker.Entries<TellerSession>().Any(entry =>
+                (entry.State is EntityState.Modified or EntityState.Deleted) &&
+                entry.Property(x => x.IsClosed).OriginalValue))
+        {
+            throw new InvalidOperationException("Closed teller sessions are immutable.");
+        }
+
+        if (ChangeTracker.Entries<TellerCashTransfer>().Any(entry =>
+                (entry.State is EntityState.Modified or EntityState.Deleted) &&
+                entry.Property(x => x.Status).OriginalValue != TellerCashTransferStatus.Pending))
+        {
+            throw new InvalidOperationException("Resolved teller cash transfers are immutable.");
+        }
+
+        if (ChangeTracker.Entries<DepositCashTransaction>().Any(entry =>
+                (entry.State is EntityState.Modified or EntityState.Deleted) &&
+                entry.Property(x => x.Status).OriginalValue != DepositCashTransactionStatus.PendingApproval))
+        {
+            throw new InvalidOperationException("Resolved deposit cash transactions are immutable.");
         }
 
         var utcNow = DateTimeOffset.UtcNow;

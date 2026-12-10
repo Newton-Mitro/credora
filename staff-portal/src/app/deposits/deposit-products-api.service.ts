@@ -36,6 +36,7 @@ export interface DepositProduct {
   name: string;
   type: DepositProductType;
   currencyCode: string;
+  depositLiabilityAccountId: string | null;
   isActive: boolean;
   annualInterestRatePercent: number | null;
   interestCalculationMethod: DepositInterestCalculationMethod | null;
@@ -84,6 +85,7 @@ export interface DepositProductPayload {
   allowEarlyWithdrawal: boolean | null;
   earlyWithdrawalPenaltyPercent: number | null;
   policyEffectiveFrom: string | null;
+  depositLiabilityAccountId: string | null;
 }
 
 export interface CreateDepositProductPayload extends DepositProductPayload {

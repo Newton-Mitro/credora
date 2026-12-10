@@ -1,0 +1,365 @@
+<section class="mb-6">
+  <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Branch operations</p>
+  <div>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Teller sessions</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Open a teller session against an open branch day and close your own session when finished.</p>
+  </div>
+</section>
+
+<div class="mb-5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-muted">
+  Cash deposits and withdrawals against active savings accounts require a different staff member to approve and post balanced ledger entries. Pending transactions must be resolved before closing a teller session.
+</div>
+@if (errorMessage()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+}
+@if (successMessage()) {
+  <div class="mb-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success" role="status">{{ successMessage() }}</div>
+}
+
+<section class="mb-5 grid gap-5 lg:grid-cols-2">
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <h2 class="m-0 text-lg font-semibold">Open a teller session</h2>
+    @if (canOpen) {
+      <form class="mt-4 grid gap-4" #sessionForm="ngForm" (ngSubmit)="open(sessionForm)">
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Open branch business day</span>
+          <select class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="businessDayId" [(ngModel)]="selectedBusinessDayId" required>
+            <option value="">Choose an open business day</option>
+            @for (day of openBusinessDays(); track day.id) {
+              <option [value]="day.id">{{ day.branchCode }} — {{ day.branchName }} · {{ day.businessDate }}</option>
+            }
+          </select>
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Opening cash</span>
+          <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="text" inputmode="decimal" name="openingCash" [(ngModel)]="openingCash" pattern="[0-9]+([.][0-9]{1,4})?" maxlength="19" required />
+        </label>
+        <div>
+          <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+            {{ saving() ? 'Opening…' : 'Open session' }}
+          </button>
+        </div>
+      </form>
+    } @else {
+      <p class="mb-0 mt-3 text-sm text-muted">You have read-only access to teller-session history.</p>
+    }
+  </section>
+
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <h2 class="m-0 text-lg font-semibold">Filter history</h2>
+    <label class="mt-4 grid gap-1.5 text-sm">
+      <span class="font-medium">Branch</span>
+      <select class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="filterBranchId" [(ngModel)]="selectedBranchId" (ngModelChange)="changeBranch()">
+        <option value="">All branches</option>
+        @for (branch of branches(); track branch.id) {
+          <option [value]="branch.id">{{ branch.code }} — {{ branch.name }}</option>
+        }
+      </select>
+    </label>
+  </section>
+</section>
+
+@if (canTransfer) {
+  <section class="mb-5 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <h2 class="m-0 text-lg font-semibold">Transfer cash between tellers</h2>
+    <p class="mb-0 mt-1 text-xs text-muted">Transfers are limited to open sessions on the same branch business day and currency. The receiving teller must accept a request before balances change.</p>
+    @if (sourceSessions().length === 0) {
+      <p class="mb-0 mt-4 text-sm text-muted">Open your teller session before requesting a cash transfer.</p>
+    } @else {
+      <form class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" #transferForm="ngForm" (ngSubmit)="createTransfer(transferForm)">
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">From your session</span>
+          <select class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="fromTellerSessionId" [(ngModel)]="fromTellerSessionId" (ngModelChange)="changeSourceSession()" required>
+            @for (session of sourceSessions(); track session.id) {
+              <option [value]="session.id">{{ session.branchCode }} · {{ session.businessDate }} · {{ session.expectedClosingCash }} {{ session.currencyCode }}</option>
+            }
+          </select>
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Receiving teller session</span>
+          <select class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="toTellerSessionId" [(ngModel)]="toTellerSessionId" required>
+            <option value="">Choose a teller</option>
+            @for (session of destinationSessions(); track session.id) {
+              <option [value]="session.id">{{ session.tellerUserId }} · {{ session.expectedClosingCash }} {{ session.currencyCode }}</option>
+            }
+          </select>
+          @if (destinationSessions().length === 0) {
+            <span class="text-xs text-muted">No other open session is available on this branch day.</span>
+          }
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Amount</span>
+          <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="text" inputmode="decimal" name="transferAmount" [(ngModel)]="transferAmount" pattern="[0-9]+([.][0-9]{1,4})?" maxlength="19" required />
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Reason</span>
+          <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="text" name="transferReason" [(ngModel)]="transferReason" maxlength="500" required />
+        </label>
+        <div class="sm:col-span-2 lg:col-span-4">
+          <button type="submit" [disabled]="saving() || destinationSessions().length === 0" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+            {{ saving() ? 'Requesting…' : 'Request transfer' }}
+          </button>
+        </div>
+      </form>
+    }
+  </section>
+}
+
+@if (canRecordCashTransaction) {
+  <section class="mb-5 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <h2 class="m-0 text-lg font-semibold">Record a cash deposit or withdrawal</h2>
+    <p class="mb-0 mt-1 text-xs text-muted">Only active savings and special-deposit accounts are currently eligible. A different authorized staff member must approve before balances or cash change.</p>
+    @if (sourceSessions().length === 0) {
+      <p class="mb-0 mt-4 text-sm text-muted">Open your teller session before recording a cash transaction.</p>
+    } @else {
+      <form class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" #cashTransactionForm="ngForm" (ngSubmit)="createCashTransaction(cashTransactionForm)">
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Your teller session</span>
+          <select class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="cashTellerSessionId" [(ngModel)]="fromTellerSessionId" required>
+            @for (session of sourceSessions(); track session.id) {
+              <option [value]="session.id">{{ session.branchCode }} · {{ session.businessDate }} · {{ session.expectedClosingCash }} {{ session.currencyCode }}</option>
+            }
+          </select>
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Transaction type</span>
+          <select class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="cashType" [(ngModel)]="cashTransactionType" required>
+            <option [ngValue]="DepositCashTransactionType.Deposit">Deposit</option>
+            <option [ngValue]="DepositCashTransactionType.Withdrawal">Withdrawal</option>
+          </select>
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Amount</span>
+          <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="text" inputmode="decimal" name="cashAmount" [(ngModel)]="cashTransactionAmount" pattern="[0-9]+([.][0-9]{1,4})?" maxlength="19" required />
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Account search</span>
+          <span class="flex gap-2">
+            <input class="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="search" name="depositAccountSearch" [(ngModel)]="depositAccountSearch" maxlength="100" />
+            <button type="button" class="rounded-xl border border-border px-3 py-2.5 text-sm" (click)="searchDepositAccounts()">Search</button>
+          </span>
+        </label>
+        <label class="grid gap-1.5 text-sm sm:col-span-2">
+          <span class="font-medium">Active deposit account</span>
+          <select class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="depositAccountId" [(ngModel)]="selectedDepositAccountId" required>
+            <option value="">Choose account</option>
+            @for (account of depositAccounts(); track account.id) {
+              <option [value]="account.id">{{ account.accountReference }} · {{ account.customerName }} · {{ account.currentBalance }} {{ account.currencyCode }}</option>
+            }
+          </select>
+          @if (depositAccounts().length === 0) {
+            <span class="text-xs text-muted">No matching active savings accounts. Search by customer or account reference.</span>
+          }
+        </label>
+        <label class="grid gap-1.5 text-sm sm:col-span-2">
+          <span class="font-medium">Notes</span>
+          <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="text" name="cashTransactionNotes" [(ngModel)]="cashTransactionNotes" maxlength="500" />
+        </label>
+        <div class="sm:col-span-2 lg:col-span-4">
+          <button type="submit" [disabled]="saving() || depositAccounts().length === 0" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+            {{ saving() ? 'Submitting…' : 'Submit for approval' }}
+          </button>
+        </div>
+      </form>
+    }
+  </section>
+}
+
+<section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+  @if (loading()) {
+    <div class="grid min-h-48 place-items-center text-sm text-muted">Loading teller sessions…</div>
+  } @else if (sessions().length === 0) {
+    <div class="grid min-h-48 place-items-center px-5 text-center">
+      <div>
+        <p class="mb-1 text-sm font-medium">No teller sessions</p>
+        <p class="m-0 text-xs text-muted">Sessions opened during branch business days will appear here.</p>
+      </div>
+    </div>
+  } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full border-collapse text-left text-sm">
+        <thead class="bg-background/70 text-xs text-muted">
+          <tr>
+            <th class="px-5 py-3 font-medium">Business date / branch</th>
+            <th class="px-5 py-3 font-medium">Teller</th>
+            <th class="px-5 py-3 font-medium">Opening / expected</th>
+            <th class="px-5 py-3 font-medium">Closing reconciliation</th>
+            <th class="px-5 py-3 font-medium">Opened / closed</th>
+            <th class="px-5 py-3 font-medium">Status</th>
+            @if (canClose) { <th class="px-5 py-3 font-medium">Action</th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (session of sessions(); track session.id) {
+            <tr class="border-t border-border">
+              <td class="px-5 py-4">
+                <p class="m-0 font-medium">{{ session.businessDate }}</p>
+                <p class="mb-0 mt-1 text-xs text-muted">{{ session.branchCode }} — {{ session.branchName }}</p>
+              </td>
+              <td class="px-5 py-4 font-mono text-xs">{{ session.tellerUserId }}</td>
+              <td class="px-5 py-4">
+                <p class="m-0 font-medium">{{ session.openingCash }} {{ session.currencyCode }}</p>
+                <p class="mb-0 mt-1 text-xs text-muted">Expected: {{ session.expectedClosingCash }} {{ session.currencyCode }}</p>
+              </td>
+              <td class="px-5 py-4">
+                @if (session.isClosed) {
+                  <p class="m-0 font-medium">{{ session.closingCash }} {{ session.currencyCode }}</p>
+                  <p class="mb-0 mt-1 text-xs" [class.text-danger]="session.cashVariance !== '0'" [class.text-muted]="session.cashVariance === '0'">
+                    Difference: {{ session.cashVariance }} {{ session.currencyCode }}
+                  </p>
+                  @if (session.varianceReason) {
+                    <p class="mb-0 mt-1 text-xs text-muted">{{ session.varianceReason }}</p>
+                  }
+                } @else {
+                  <span class="text-xs text-muted">Pending count</span>
+                }
+              </td>
+              <td class="px-5 py-4 text-xs text-muted">
+                <p class="m-0">{{ session.openedAt | date:'medium' }}</p>
+                <p class="mb-0 mt-1">{{ session.closedAt ? (session.closedAt | date:'medium') : 'Not closed' }}</p>
+              </td>
+              <td class="px-5 py-4"><span class="rounded-full border border-border px-2 py-1 text-[11px]" [class.text-success]="!session.isClosed">{{ session.isClosed ? 'Closed' : 'Open' }}</span></td>
+              @if (canClose) {
+                <td class="px-5 py-4">
+                  @if (!session.isClosed && session.tellerUserId === currentUserId) {
+                    @if (closeFormSessionId() === session.id) {
+                      <div class="min-w-52">
+                        <label class="grid gap-1 text-xs">
+                          <span class="font-medium">Counted cash</span>
+                          <input class="rounded-lg border border-border bg-background px-2 py-1.5 text-xs" type="text" inputmode="decimal" name="closingCash-{{ session.id }}" [(ngModel)]="closingCash" pattern="[0-9]+([.][0-9]{1,4})?" maxlength="19" required />
+                        </label>
+                        <label class="mt-2 grid gap-1 text-xs">
+                          <span class="font-medium">Shortage / excess explanation</span>
+                          <input class="rounded-lg border border-border bg-background px-2 py-1.5 text-xs" type="text" name="varianceReason-{{ session.id }}" [(ngModel)]="varianceReason" maxlength="500" />
+                        </label>
+                        <button type="button" class="mt-2 rounded-lg border border-danger/40 px-3 py-1.5 text-xs font-medium text-danger disabled:opacity-50" [disabled]="closingId() !== null" (click)="close(session)">
+                          {{ closingId() === session.id ? 'Closing…' : 'Confirm close' }}
+                        </button>
+                      </div>
+                    } @else {
+                      <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-danger disabled:opacity-50" [disabled]="closingId() !== null" (click)="beginClose(session)">
+                        Close session
+                      </button>
+                    }
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  @if (!loading() && totalCount() > 0) {
+    <app-pagination [page]="page()" [pageSize]="pageSize" [totalCount]="totalCount()" (pageChange)="changePage($event)" />
+  }
+</section>
+
+@if (canRecordCashTransaction || canApproveCashTransactions) {
+  <section class="mt-5 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+    <div class="border-b border-border px-5 py-4">
+      <h2 class="m-0 text-lg font-semibold">Cash deposits and withdrawals</h2>
+    </div>
+    @if (cashTransactions().length === 0) {
+      <div class="grid min-h-32 place-items-center px-5 text-sm text-muted">No cash transactions recorded.</div>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left text-sm">
+          <thead class="bg-background/70 text-xs text-muted">
+            <tr>
+              <th class="px-5 py-3 font-medium">Branch / date</th>
+              <th class="px-5 py-3 font-medium">Account / customer</th>
+              <th class="px-5 py-3 font-medium">Type / amount</th>
+              <th class="px-5 py-3 font-medium">Reference / status</th>
+              <th class="px-5 py-3 font-medium">Recorded</th>
+              @if (canApproveCashTransactions) { <th class="px-5 py-3 font-medium">Action</th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (transaction of cashTransactions(); track transaction.id) {
+              <tr class="border-t border-border">
+                <td class="px-5 py-4"><p class="m-0 font-medium">{{ transaction.branchCode }} — {{ transaction.branchName }}</p><p class="mb-0 mt-1 text-xs text-muted">{{ transaction.businessDate }}</p></td>
+                <td class="px-5 py-4"><p class="m-0 font-medium">{{ transaction.accountReference }}</p><p class="mb-0 mt-1 text-xs text-muted">{{ transaction.customerName }} · {{ transaction.productName }}</p></td>
+                <td class="px-5 py-4"><p class="m-0 font-medium">{{ transactionTypeLabel(transaction.type) }}</p><p class="mb-0 mt-1 text-xs text-muted">{{ transaction.amount }} {{ transaction.currencyCode }}</p></td>
+                <td class="px-5 py-4"><p class="m-0 font-mono text-xs">{{ transaction.reference }}</p><p class="mb-0 mt-1 text-xs" [class.text-success]="transaction.status === DepositCashTransactionStatus.Posted" [class.text-muted]="transaction.status !== DepositCashTransactionStatus.Posted">{{ transactionStatusLabel(transaction.status) }}</p>@if (transaction.rejectionReason) { <p class="mb-0 mt-1 text-xs text-danger">{{ transaction.rejectionReason }}</p> }</td>
+                <td class="px-5 py-4"><p class="m-0 text-xs">{{ transaction.recordedAt | date:'medium' }}</p><p class="mb-0 mt-1 font-mono text-[10px] text-muted">{{ transaction.recordedById }}</p></td>
+                @if (canApproveCashTransactions) {
+                  <td class="px-5 py-4">
+                    @if (transaction.status === DepositCashTransactionStatus.PendingApproval && transaction.recordedById !== currentUserId) {
+                      <div class="flex gap-2">
+                        <button type="button" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50" [disabled]="cashTransactionActionId() !== null" (click)="resolveCashTransaction(transaction, 'approve')">{{ cashTransactionActionId() === transaction.id ? 'Saving…' : 'Approve' }}</button>
+                        <button type="button" class="rounded-lg border border-danger/40 px-3 py-1.5 text-xs font-medium text-danger disabled:opacity-50" [disabled]="cashTransactionActionId() !== null" (click)="resolveCashTransaction(transaction, 'reject')">Reject</button>
+                      </div>
+                    } @else if (transaction.journalPostingId) {
+                      <span class="text-xs text-muted">Posted</span>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (cashTransactionTotalCount() > 0) {
+      <app-pagination [page]="cashTransactionPage()" [pageSize]="cashTransactionPageSize" [totalCount]="cashTransactionTotalCount()" (pageChange)="changeCashTransactionPage($event)" />
+    }
+  </section>
+}
+
+<section class="mt-5 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+  <div class="border-b border-border px-5 py-4">
+    <h2 class="m-0 text-lg font-semibold">Teller cash transfers</h2>
+  </div>
+  @if (transfers().length === 0) {
+    <div class="grid min-h-32 place-items-center px-5 text-sm text-muted">No teller cash transfers recorded.</div>
+  } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full border-collapse text-left text-sm">
+        <thead class="bg-background/70 text-xs text-muted">
+          <tr>
+            <th class="px-5 py-3 font-medium">Branch / date</th>
+            <th class="px-5 py-3 font-medium">From → To</th>
+            <th class="px-5 py-3 font-medium">Amount</th>
+            <th class="px-5 py-3 font-medium">Reason / requested</th>
+            <th class="px-5 py-3 font-medium">Status</th>
+            @if (canTransfer) { <th class="px-5 py-3 font-medium">Action</th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (transfer of transfers(); track transfer.id) {
+            <tr class="border-t border-border">
+              <td class="px-5 py-4">
+                <p class="m-0 font-medium">{{ transfer.branchCode }} — {{ transfer.branchName }}</p>
+                <p class="mb-0 mt-1 text-xs text-muted">{{ transfer.businessDate }}</p>
+              </td>
+              <td class="px-5 py-4 text-xs">{{ transfer.fromTellerUserId }} → {{ transfer.toTellerUserId }}</td>
+              <td class="px-5 py-4 font-medium">{{ transfer.amount }} {{ transfer.currencyCode }}</td>
+              <td class="px-5 py-4">
+                <p class="m-0">{{ transfer.reason }}</p>
+                <p class="mb-0 mt-1 text-xs text-muted">{{ transfer.requestedAt | date:'medium' }}</p>
+              </td>
+              <td class="px-5 py-4"><span class="rounded-full border border-border px-2 py-1 text-[11px]" [class.text-success]="transfer.status === 'Accepted'">{{ transfer.status }}</span></td>
+              @if (canTransfer) {
+                <td class="px-5 py-4">
+                  @if (transfer.status === 'Pending' && transfer.toTellerUserId === currentUserId) {
+                    <button type="button" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50" [disabled]="transferActionId() !== null" (click)="resolveTransfer(transfer, 'accept')">
+                      {{ transferActionId() === transfer.id ? 'Saving…' : 'Accept' }}
+                    </button>
+                  } @else if (transfer.status === 'Pending' && transfer.fromTellerUserId === currentUserId) {
+                    <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-danger disabled:opacity-50" [disabled]="transferActionId() !== null" (click)="resolveTransfer(transfer, 'cancel')">
+                      {{ transferActionId() === transfer.id ? 'Saving…' : 'Cancel' }}
+                    </button>
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  @if (transferTotalCount() > 0) {
+    <app-pagination [page]="transferPage()" [pageSize]="transferPageSize" [totalCount]="transferTotalCount()" (pageChange)="changeTransferPage($event)" />
+  }
+</section>

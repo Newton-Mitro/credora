@@ -1,0 +1,102 @@
+<section class="mb-6">
+  <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Accounting</p>
+  <div>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Financial statements</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Review income and expenses for a period and the balance sheet position through the selected end date.</p>
+  </div>
+</section>
+
+@if (errorMessage()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+}
+
+<section class="mb-5 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+  <form class="grid gap-4 md:grid-cols-3" (ngSubmit)="load()">
+    <label class="grid gap-1.5 text-sm">
+      <span class="font-medium">Period from</span>
+      <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="fromDate" [(ngModel)]="filters.fromDate" />
+    </label>
+    <label class="grid gap-1.5 text-sm">
+      <span class="font-medium">Period / balance sheet through</span>
+      <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="toDate" [(ngModel)]="filters.toDate" />
+    </label>
+    <div class="flex items-end">
+      <button type="submit" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground">Apply filters</button>
+    </div>
+  </form>
+</section>
+
+@if (!loading() && incomeStatement(); as income) {
+  <div class="grid gap-5 xl:grid-cols-2">
+    <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+      <div class="border-b border-border px-5 py-4">
+        <h2 class="m-0 text-lg font-semibold">Income statement</h2>
+      </div>
+      <div class="p-5">
+        <p class="m-0 mb-2 text-xs font-medium uppercase tracking-wide text-muted">Income</p>
+        @for (line of income.income; track line.accountId) {
+          <div class="flex justify-between gap-4 border-b border-border/60 py-2 text-sm">
+            <span>{{ line.accountCode }} — {{ line.accountName }}</span>
+            <span class="font-medium">{{ line.amount }}</span>
+          </div>
+        }
+        <div class="flex justify-between gap-4 py-2 text-sm font-semibold">
+          <span>Total income</span><span>{{ income.totalIncome }}</span>
+        </div>
+
+        <p class="m-0 mb-2 mt-5 text-xs font-medium uppercase tracking-wide text-muted">Expenses</p>
+        @for (line of income.expenses; track line.accountId) {
+          <div class="flex justify-between gap-4 border-b border-border/60 py-2 text-sm">
+            <span>{{ line.accountCode }} — {{ line.accountName }}</span>
+            <span class="font-medium">{{ line.amount }}</span>
+          </div>
+        }
+        <div class="flex justify-between gap-4 py-2 text-sm font-semibold">
+          <span>Total expenses</span><span>{{ income.totalExpenses }}</span>
+        </div>
+        <div class="mt-3 flex justify-between gap-4 rounded-xl bg-primary/10 px-4 py-3 text-sm font-semibold">
+          <span>Net income</span><span>{{ income.netIncome }}</span>
+        </div>
+      </div>
+    </section>
+
+    @if (balanceSheet(); as balance) {
+      <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+        <div class="border-b border-border px-5 py-4">
+          <h2 class="m-0 text-lg font-semibold">Balance sheet</h2>
+        </div>
+        <div class="p-5">
+          <p class="m-0 mb-2 text-xs font-medium uppercase tracking-wide text-muted">Assets</p>
+          @for (line of balance.assets; track line.accountId) {
+            <div class="flex justify-between gap-4 border-b border-border/60 py-2 text-sm">
+              <span>{{ line.accountCode }} — {{ line.accountName }}</span><span class="font-medium">{{ line.amount }}</span>
+            </div>
+          }
+          <div class="flex justify-between gap-4 py-2 text-sm font-semibold"><span>Total assets</span><span>{{ balance.totalAssets }}</span></div>
+
+          <p class="m-0 mb-2 mt-5 text-xs font-medium uppercase tracking-wide text-muted">Liabilities</p>
+          @for (line of balance.liabilities; track line.accountId) {
+            <div class="flex justify-between gap-4 border-b border-border/60 py-2 text-sm">
+              <span>{{ line.accountCode }} — {{ line.accountName }}</span><span class="font-medium">{{ line.amount }}</span>
+            </div>
+          }
+          <div class="flex justify-between gap-4 py-2 text-sm font-semibold"><span>Total liabilities</span><span>{{ balance.totalLiabilities }}</span></div>
+
+          <p class="m-0 mb-2 mt-5 text-xs font-medium uppercase tracking-wide text-muted">Equity</p>
+          @for (line of balance.equity; track line.accountId) {
+            <div class="flex justify-between gap-4 border-b border-border/60 py-2 text-sm">
+              <span>{{ line.accountCode }} — {{ line.accountName }}</span><span class="font-medium">{{ line.amount }}</span>
+            </div>
+          }
+          <div class="flex justify-between gap-4 py-2 text-sm">
+            <span>Current period net income</span><span class="font-medium">{{ balance.currentPeriodNetIncome }}</span>
+          </div>
+          <div class="mt-3 flex justify-between gap-4 rounded-xl px-4 py-3 text-sm font-semibold" [class.bg-success/10]="balance.isBalanced" [class.bg-danger/10]="!balance.isBalanced">
+            <span>{{ balance.isBalanced ? 'Balanced' : 'Out of balance' }}</span>
+            <span>{{ balance.totalEquity }}</span>
+          </div>
+        </div>
+      </section>
+    }
+  </div>
+}

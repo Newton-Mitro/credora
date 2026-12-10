@@ -1,6 +1,7 @@
 using Credora.Api.Contracts;
 using Credora.Api.Authorization;
 using Credora.Application.Abstractions;
+using Credora.Domain.Accounting;
 using Credora.Domain.Organizations;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
@@ -48,11 +49,18 @@ public sealed class BranchesController(CredoraDbContext db, IOrganizationContext
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
 
+        if (request.CashAccountId.HasValue &&
+            !await HasEligibleAccountAsync(request.CashAccountId.Value, ChartAccountType.Asset, cancellationToken))
+        {
+            return BadRequest("The branch cash account must be an active, posting-enabled asset account in this organization.");
+        }
+
         var branch = new Branch
         {
             OrganizationId = organization.OrganizationId.Value,
             Code = request.Code.Trim().ToUpperInvariant(),
             Name = request.Name.Trim(),
+            CashAccountId = request.CashAccountId,
             Address = request.Address?.Trim(),
             Phone = request.Phone?.Trim()
         };
@@ -61,4 +69,36 @@ public sealed class BranchesController(CredoraDbContext db, IOrganizationContext
         await db.SaveChangesAsync(cancellationToken);
         return Ok(branch);
     }
+
+    [HttpPut("{id:guid}/cash-account")]
+    [Authorize(Policy = PermissionCodes.BranchManage)]
+    public async Task<ActionResult<Branch>> SetCashAccount(
+        Guid id,
+        SetBranchCashAccountRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (request.CashAccountId.HasValue &&
+            !await HasEligibleAccountAsync(request.CashAccountId.Value, ChartAccountType.Asset, cancellationToken))
+        {
+            return BadRequest("The branch cash account must be an active, posting-enabled asset account in this organization.");
+        }
+
+        var branch = await db.Branches.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (branch is null) return NotFound();
+        branch.CashAccountId = request.CashAccountId;
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(branch);
+    }
+
+    private Task<bool> HasEligibleAccountAsync(
+        Guid accountId,
+        ChartAccountType accountType,
+        CancellationToken cancellationToken) =>
+        db.ChartOfAccounts.AnyAsync(
+            account => account.Id == accountId &&
+                       account.IsActive &&
+                       account.AllowDirectPosting &&
+                       account.AccountType == accountType,
+            cancellationToken);
 }

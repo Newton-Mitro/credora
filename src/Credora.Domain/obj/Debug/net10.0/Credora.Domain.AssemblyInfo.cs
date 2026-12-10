@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Credora.Domain")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ab131e57f9f6af31da1f8eeff51cdea859a40c89")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+9256779478638caf23d64b541c032bdb82b32a39")]
 [assembly: System.Reflection.AssemblyProductAttribute("Credora.Domain")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Credora.Domain")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
