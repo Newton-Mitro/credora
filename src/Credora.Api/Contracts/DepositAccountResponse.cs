@@ -1,0 +1,24 @@
+using Credora.Domain.Deposits;
+
+namespace Credora.Api.Contracts;
+
+public sealed record DepositAccountOpeningDecisionResponse(
+    DepositAccountDecision Decision,
+    Guid ApproverUserId,
+    DateTimeOffset DecidedAt,
+    string Notes);
+
+public sealed record DepositAccountResponse(
+    Guid Id,
+    Guid CustomerId,
+    string CustomerName,
+    Guid DepositProductId,
+    string DepositProductName,
+    string AccountReference,
+    string CurrencyCode,
+    decimal OpeningBalance,
+    Guid DepositProductPolicyVersionId,
+    DepositAccountStatus Status,
+    DateTimeOffset CreatedAt,
+    Guid? CreatedById,
+    DepositAccountOpeningDecisionResponse? OpeningDecision);

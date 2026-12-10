@@ -1,0 +1,28 @@
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Organization · Branches</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Create branch</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Add a branch or service location to this organization.</p>
+  </div>
+  <a routerLink="/branches/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to branches</a>
+</section>
+
+@if (!canManage()) {
+  <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted" role="status">Branch management permission is required to create a branch.</section>
+} @else {
+  @if (errorMessage()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+  }
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <form #branchForm="ngForm" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="create(branchForm)">
+      <app-text-field id="branch-code" name="code" label="Code" [uppercase]="true" required minlength="2" maxlength="30" [(ngModel)]="draft.code" />
+      <app-text-field id="branch-name" name="name" label="Name" required minlength="2" maxlength="120" [(ngModel)]="draft.name" />
+      <app-text-field id="branch-address" name="address" label="Address" maxlength="300" [(ngModel)]="draft.address" />
+      <app-text-field id="branch-phone" name="phone" label="Phone" type="tel" maxlength="50" [(ngModel)]="draft.phone" />
+      <div class="flex justify-end gap-2 border-t border-border pt-4 sm:col-span-2">
+        <a routerLink="/branches/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+        <button type="submit" [disabled]="branchForm.invalid || creating()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50">{{ creating() ? 'Creating…' : 'Create branch' }}</button>
+      </div>
+    </form>
+  </section>
+}

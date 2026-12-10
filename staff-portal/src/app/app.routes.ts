@@ -1,0 +1,228 @@
+import { Routes } from '@angular/router';
+import { AdminShellComponent } from './admin-shell.component';
+import { authGuard, guestGuard } from './auth/auth.guard';
+import { LoginPageComponent } from './auth/login-page.component';
+import { CustomerIndexPageComponent } from './customers/customer-index-page.component';
+import { CustomerCreatePageComponent } from './customers/customer-create-page.component';
+import { CustomerProfilePageComponent } from './customers/customer-profile-page.component';
+import { DashboardPageComponent } from './dashboard/dashboard-page.component';
+import { AcceptInvitationPageComponent } from './invitations/accept-invitation-page.component';
+import { MembershipApplicationCreatePageComponent } from './memberships/membership-application-create-page.component';
+import { MembershipApplicationsPageComponent } from './memberships/membership-applications-page.component';
+import { BranchCreatePageComponent } from './branches/branch-create-page.component';
+import { BranchesPageComponent } from './branches/branches-page.component';
+import { MembersPageComponent } from './memberships/members-page.component';
+import { OrganizationCreatePageComponent } from './administration/organization-create-page.component';
+import { OrganizationsPageComponent } from './administration/organizations-page.component';
+import { RoleCreatePageComponent } from './administration/role-create-page.component';
+import { StaffAccessPageComponent } from './administration/staff-access-page.component';
+
+export const routes: Routes = [
+  { path: 'login', component: LoginPageComponent, canActivate: [guestGuard] },
+  { path: 'accept-invitation', component: AcceptInvitationPageComponent },
+  {
+    path: '',
+    component: AdminShellComponent,
+    canActivate: [authGuard],
+    children: [
+      { path: '', component: DashboardPageComponent },
+      {
+        path: 'account/security',
+        loadComponent: () => import('./auth/mfa-security-page.component')
+          .then((component) => component.MfaSecurityPageComponent),
+      },
+      {
+        path: 'customers',
+        children: [
+          { path: '', redirectTo: 'index', pathMatch: 'full' },
+          { path: 'index', component: CustomerIndexPageComponent },
+          { path: 'create', component: CustomerCreatePageComponent },
+          { path: ':id', component: CustomerProfilePageComponent },
+          { path: ':id/edit', component: CustomerProfilePageComponent },
+        ],
+      },
+      {
+        path: 'membership-applications',
+        children: [
+          { path: '', redirectTo: 'index', pathMatch: 'full' },
+          { path: 'index', component: MembershipApplicationsPageComponent },
+          { path: 'create', component: MembershipApplicationCreatePageComponent },
+          { path: ':id', component: MembershipApplicationsPageComponent },
+          { path: ':id/edit', component: MembershipApplicationsPageComponent },
+        ],
+      },
+      {
+        path: 'members',
+        children: [
+          { path: '', redirectTo: 'index', pathMatch: 'full' },
+          { path: 'index', component: MembersPageComponent },
+          { path: 'create', component: MembersPageComponent },
+          {
+            path: ':id/certificate',
+            loadComponent: () => import('./memberships/member-certificate-page.component')
+              .then((component) => component.MemberCertificatePageComponent),
+          },
+          { path: ':id', component: MembersPageComponent },
+          { path: ':id/edit', component: MembersPageComponent },
+        ],
+      },
+      {
+        path: 'branches',
+        children: [
+          { path: '', redirectTo: 'index', pathMatch: 'full' },
+          { path: 'index', component: BranchesPageComponent },
+          { path: 'create', component: BranchCreatePageComponent },
+          { path: ':id', component: BranchesPageComponent },
+          { path: ':id/edit', component: BranchesPageComponent },
+        ],
+      },
+      {
+        path: 'share-products',
+        children: [
+          { path: '', redirectTo: 'index', pathMatch: 'full' },
+          {
+            path: 'index',
+            loadComponent: () => import('./shares/share-products-page.component')
+              .then((component) => component.ShareProductsPageComponent),
+          },
+          {
+            path: 'create',
+            loadComponent: () => import('./shares/share-product-create-page.component')
+              .then((component) => component.ShareProductCreatePageComponent),
+          },
+          {
+            path: ':id',
+            loadComponent: () => import('./shares/share-products-page.component')
+              .then((component) => component.ShareProductsPageComponent),
+          },
+          {
+            path: ':id/edit',
+            loadComponent: () => import('./shares/share-product-edit-page.component')
+              .then((component) => component.ShareProductEditPageComponent),
+          },
+        ],
+      },
+      {
+        path: 'deposit-products',
+        children: [
+          { path: '', redirectTo: 'index', pathMatch: 'full' },
+          {
+            path: 'index',
+            loadComponent: () => import('./deposits/deposit-products-page.component')
+              .then((component) => component.DepositProductsPageComponent),
+          },
+          {
+            path: 'create',
+            loadComponent: () => import('./deposits/deposit-product-create-page.component')
+              .then((component) => component.DepositProductCreatePageComponent),
+          },
+          {
+            path: ':id',
+            loadComponent: () => import('./deposits/deposit-products-page.component')
+              .then((component) => component.DepositProductsPageComponent),
+          },
+          {
+            path: ':id/edit',
+            loadComponent: () => import('./deposits/deposit-product-edit-page.component')
+              .then((component) => component.DepositProductEditPageComponent),
+          },
+        ],
+      },
+      {
+        path: 'deposit-accounts',
+        children: [
+          { path: '', redirectTo: 'index', pathMatch: 'full' },
+          {
+            path: 'index',
+            loadComponent: () => import('./deposits/deposit-accounts-page.component')
+              .then((component) => component.DepositAccountsPageComponent),
+          },
+          {
+            path: 'create',
+            loadComponent: () => import('./deposits/deposit-account-create-page.component')
+              .then((component) => component.DepositAccountCreatePageComponent),
+          },
+        ],
+      },
+      {
+        path: 'loan-products',
+        children: [
+          { path: '', redirectTo: 'index', pathMatch: 'full' },
+          {
+            path: 'index',
+            loadComponent: () => import('./loans/loan-products-page.component')
+              .then((component) => component.LoanProductsPageComponent),
+          },
+          {
+            path: 'create',
+            loadComponent: () => import('./loans/loan-product-create-page.component')
+              .then((component) => component.LoanProductCreatePageComponent),
+          },
+          {
+            path: ':id',
+            loadComponent: () => import('./loans/loan-products-page.component')
+              .then((component) => component.LoanProductsPageComponent),
+          },
+          {
+            path: ':id/edit',
+            loadComponent: () => import('./loans/loan-product-edit-page.component')
+              .then((component) => component.LoanProductEditPageComponent),
+          },
+        ],
+      },
+      {
+        path: 'loan-applications',
+        children: [
+          { path: '', redirectTo: 'index', pathMatch: 'full' },
+          {
+            path: 'index',
+            loadComponent: () => import('./loans/loan-applications-page.component')
+              .then((component) => component.LoanApplicationsPageComponent),
+          },
+          {
+            path: 'create',
+            loadComponent: () => import('./loans/loan-application-create-page.component')
+              .then((component) => component.LoanApplicationCreatePageComponent),
+          },
+          {
+            path: ':id',
+            loadComponent: () => import('./loans/loan-applications-page.component')
+              .then((component) => component.LoanApplicationsPageComponent),
+          },
+          {
+            path: ':id/edit',
+            loadComponent: () => import('./loans/loan-application-edit-page.component')
+              .then((component) => component.LoanApplicationEditPageComponent),
+          },
+        ],
+      },
+      {
+        path: 'accounting/chart-of-accounts',
+        loadComponent: () => import('./accounting/chart-of-accounts-page.component')
+          .then((component) => component.ChartOfAccountsPageComponent),
+      },
+      {
+        path: 'admin/organizations',
+        children: [
+          { path: '', redirectTo: 'index', pathMatch: 'full' },
+          { path: 'index', component: OrganizationsPageComponent },
+          { path: 'create', component: OrganizationCreatePageComponent },
+          { path: ':id', component: OrganizationsPageComponent },
+          { path: ':id/edit', component: OrganizationsPageComponent },
+        ],
+      },
+      {
+        path: 'admin/staff-access',
+        children: [
+          { path: '', redirectTo: 'index', pathMatch: 'full' },
+          { path: 'index', component: StaffAccessPageComponent },
+          { path: 'create', component: RoleCreatePageComponent },
+          { path: ':id', component: StaffAccessPageComponent },
+          { path: ':id/edit', component: StaffAccessPageComponent },
+        ],
+      },
+      { path: 'admin/invitations', redirectTo: 'admin/staff-access/index', pathMatch: 'full' },
+    ],
+  },
+  { path: '**', redirectTo: '' },
+];

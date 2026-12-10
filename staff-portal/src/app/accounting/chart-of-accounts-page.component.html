@@ -1,0 +1,146 @@
+<section class="mb-6">
+  <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Accounting setup</p>
+  <div>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Chart of accounts</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Configure the organization’s account hierarchy and posting eligibility.</p>
+  </div>
+</section>
+
+<div class="mb-5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-muted">
+  This is setup only. It does not create balances, journal entries, or financial transactions.
+</div>
+
+@if (errorMessage()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+}
+@if (successMessage()) {
+  <div class="mb-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success" role="status">{{ successMessage() }}</div>
+}
+
+@if (canManage()) {
+  <section class="mb-6 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <div class="mb-4">
+      <h2 class="m-0 text-lg font-semibold">{{ editingId() ? 'Edit account' : 'Add account' }}</h2>
+      <p class="mb-0 mt-1 text-xs text-muted">Account codes are organization-scoped and remain unchanged after creation.</p>
+    </div>
+    <form #accountForm="ngForm" (ngSubmit)="save(accountForm)" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <label class="grid gap-1.5 text-sm">
+        <span class="font-medium">Account code</span>
+        <input
+          class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+          name="code"
+          [(ngModel)]="draft.code"
+          required
+          minlength="2"
+          maxlength="30"
+          [disabled]="!!editingId()"
+        />
+      </label>
+      <label class="grid gap-1.5 text-sm">
+        <span class="font-medium">Account name</span>
+        <input
+          class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+          name="name"
+          [(ngModel)]="draft.name"
+          required
+          minlength="2"
+          maxlength="150"
+        />
+      </label>
+      <app-select-field
+        id="chart-account-type"
+        name="accountType"
+        label="Account type"
+        [options]="accountTypeOptions"
+        [(ngModel)]="draft.accountType"
+        (ngModelChange)="changeAccountType($event)"
+        [searchable]="false"
+      />
+      <app-select-field
+        id="chart-account-normal-balance"
+        name="normalBalance"
+        label="Normal balance"
+        [options]="normalBalanceOptions"
+        [(ngModel)]="draft.normalBalance"
+        [searchable]="false"
+      />
+      <app-select-field
+        id="chart-account-parent"
+        name="parentAccountId"
+        label="Parent account"
+        [options]="parentAccountOptions()"
+        [(ngModel)]="draft.parentAccountId"
+      />
+      <label class="flex items-center gap-2 self-end rounded-xl border border-border px-3 py-2.5 text-sm">
+        <input type="checkbox" name="allowDirectPosting" [(ngModel)]="draft.allowDirectPosting" />
+        <span>Allow direct posting</span>
+      </label>
+      @if (editingId()) {
+        <label class="flex items-center gap-2 self-end rounded-xl border border-border px-3 py-2.5 text-sm">
+          <input type="checkbox" name="isActive" [(ngModel)]="draft.isActive" />
+          <span>Account is active</span>
+        </label>
+      }
+      <div class="flex flex-wrap items-end gap-2 xl:col-span-3">
+        <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+          {{ saving() ? 'Saving…' : editingId() ? 'Save changes' : 'Add account' }}
+        </button>
+        @if (editingId()) {
+          <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium" (click)="resetEditor(accountForm)">Cancel</button>
+        }
+      </div>
+    </form>
+  </section>
+}
+
+<section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+  @if (loading()) {
+    <div class="grid min-h-48 place-items-center text-sm text-muted">Loading chart of accounts…</div>
+  } @else if (accounts().length === 0) {
+    <div class="grid min-h-48 place-items-center px-5 text-center">
+      <div>
+        <p class="mb-1 text-sm font-medium">No accounts configured</p>
+        <p class="m-0 text-xs text-muted">Add organization-approved accounts to begin configuring the chart.</p>
+      </div>
+    </div>
+  } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full border-collapse text-left text-sm">
+        <thead class="bg-background/70 text-xs text-muted">
+          <tr>
+            <th class="px-5 py-3 font-medium">Code</th>
+            <th class="px-5 py-3 font-medium">Account</th>
+            <th class="px-5 py-3 font-medium">Type / balance</th>
+            <th class="px-5 py-3 font-medium">Parent</th>
+            <th class="px-5 py-3 font-medium">Posting</th>
+            <th class="px-5 py-3 font-medium">Status</th>
+            @if (canManage()) { <th class="px-5 py-3 font-medium">Action</th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (account of accounts(); track account.id) {
+            <tr class="border-t border-border">
+              <td class="px-5 py-4 font-mono text-xs">{{ account.code }}</td>
+              <td class="px-5 py-4 font-medium">{{ account.name }}</td>
+              <td class="px-5 py-4 text-muted">{{ accountTypeLabel(account.accountType) }} · {{ normalBalanceLabel(account.normalBalance) }}</td>
+              <td class="px-5 py-4 text-muted">{{ account.parentAccountName || '—' }}</td>
+              <td class="px-5 py-4">{{ account.allowDirectPosting ? 'Allowed' : 'Disabled' }}</td>
+              <td class="px-5 py-4">
+                <span class="rounded-full border border-border px-2 py-1 text-[11px]" [class.text-success]="account.isActive">
+                  {{ account.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              @if (canManage()) {
+                <td class="px-5 py-4">
+                  <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium" (click)="edit(account)">
+                    Edit
+                  </button>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

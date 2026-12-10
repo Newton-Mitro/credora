@@ -1,0 +1,17 @@
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/obj/Debug/net10.0/Credora.Infrastructure.csproj.AssemblyReference.cache
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/obj/Debug/net10.0/Credora.Infrastructure.GeneratedMSBuildEditorConfig.editorconfig
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/obj/Debug/net10.0/Credora.Infrastructure.AssemblyInfoInputs.cache
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/obj/Debug/net10.0/Credora.Infrastructure.AssemblyInfo.cs
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/obj/Debug/net10.0/Credora.Infrastructure.csproj.CoreCompileInputs.cache
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/bin/Debug/net10.0/Credora.Infrastructure.deps.json
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/bin/Debug/net10.0/Credora.Infrastructure.dll
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/bin/Debug/net10.0/Credora.Infrastructure.pdb
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/bin/Debug/net10.0/Credora.Application.dll
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/bin/Debug/net10.0/Credora.Domain.dll
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/bin/Debug/net10.0/Credora.Application.pdb
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/bin/Debug/net10.0/Credora.Domain.pdb
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/obj/Debug/net10.0/Credora..204889BC.Up2Date
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/obj/Debug/net10.0/Credora.Infrastructure.dll
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/obj/Debug/net10.0/refint/Credora.Infrastructure.dll
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/obj/Debug/net10.0/Credora.Infrastructure.pdb
+/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/obj/Debug/net10.0/ref/Credora.Infrastructure.dll

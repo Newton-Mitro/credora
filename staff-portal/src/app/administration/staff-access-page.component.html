@@ -1,0 +1,33 @@
+@if (!isAdministrator()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status"><h1 class="m-0 text-xl font-semibold">Administrator access required</h1></section>
+} @else {
+  <section class="mb-6">
+    <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Platform administration</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Staff &amp; access</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Create organization roles and invite users by email.</p>
+  </section>
+
+  @if (pageError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ pageError() }}</div> }
+  @if (successMessage()) { <div class="mb-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm" role="status">{{ successMessage() }}</div> }
+
+  @if (loadingOrganizations()) {
+    <section class="grid min-h-40 place-items-center rounded-2xl border border-border bg-surface text-sm text-muted">Loading organizations…</section>
+  } @else if (organizations().length === 0) {
+    <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted">No organizations are available. Create an organization first.</section>
+  } @else {
+    <section class="mb-5 max-w-4xl rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div class="mb-4 flex items-center justify-between gap-3">
+        <h2 class="m-0 text-base font-semibold">Invite staff</h2>
+        <a routerLink="/admin/staff-access/create" class="rounded-xl border border-border px-3 py-2 text-xs font-semibold">Create role</a>
+      </div>
+      <form #invitationForm="ngForm" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="createInvitation(invitationForm)">
+        <app-select-field id="invite-organization" name="organizationId" label="Organization" [options]="organizationOptions()" [ngModel]="selectedOrganizationId" (ngModelChange)="changeOrganization($event)" required />
+        <app-select-field id="invite-role" name="roleId" label="Organization role" [options]="roleOptions()" [placeholder]="loadingRoles() ? 'Loading roles…' : 'Choose a role'" [(ngModel)]="selectedRoleId" [disabled]="loadingRoles() || roles().length === 0" required />
+        <app-text-field id="invite-name" name="displayName" label="Invitee name" required minlength="2" maxlength="100" autocomplete="name" [(ngModel)]="displayName" />
+        <app-text-field id="invite-email" name="email" label="Work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="email" />
+        <div class="flex justify-end border-t border-border pt-4 sm:col-span-2"><button type="submit" [disabled]="invitationForm.invalid || submittingInvitation() || roles().length === 0" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50">{{ submittingInvitation() ? 'Sending invitation…' : 'Send invitation' }}</button></div>
+      </form>
+    </section>
+
+  }
+}

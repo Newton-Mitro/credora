@@ -1,0 +1,19 @@
+<label class="flex min-w-0 items-start gap-2.5 text-sm text-foreground">
+  <input
+    [id]="id"
+    [name]="name"
+    type="checkbox"
+    [checked]="checked"
+    [required]="required"
+    [disabled]="isDisabled"
+    class="credora-field-checkbox mt-0.5 size-4 shrink-0 rounded border-border"
+    (change)="updateValue($event)"
+    (blur)="markTouched()"
+  >
+  <span class="min-w-0">
+    <span class="font-medium">{{ label }}</span>
+    @if (hint) {
+      <span class="credora-field-hint mt-0.5">{{ hint }}</span>
+    }
+  </span>
+</label>

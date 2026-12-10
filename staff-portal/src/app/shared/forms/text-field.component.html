@@ -1,0 +1,39 @@
+<div class="credora-field">
+  @if (label) {
+    <label [for]="id" [class]="'credora-field-label ' + labelClass">
+      {{ label }}
+      @if (required) { <span aria-hidden="true" class="text-primary">*</span> }
+    </label>
+  }
+  <span class="relative block">
+    <ng-content select="[field-leading]" />
+    <input
+      [id]="id"
+      [name]="name"
+      [type]="type"
+      [value]="value"
+      [placeholder]="placeholder"
+      [attr.autocomplete]="autocomplete || null"
+      [attr.inputmode]="inputMode || null"
+      [attr.min]="min"
+      [attr.max]="max"
+      [attr.minlength]="minlength"
+      [attr.maxlength]="maxlength"
+      [attr.pattern]="pattern || null"
+      [attr.step]="step"
+      [required]="required"
+      [disabled]="isDisabled"
+      [class]="('credora-field-control ' + controlClass).trim()"
+      [class.uppercase]="uppercase"
+      [attr.aria-label]="ariaLabel || null"
+      [attr.aria-invalid]="invalid ? 'true' : null"
+      [attr.aria-describedby]="describedByIds"
+      (input)="updateValue($event)"
+      (blur)="markTouched()"
+    >
+    <ng-content select="[field-trailing]" />
+  </span>
+  @if (hint) {
+    <span [id]="id + '-hint'" class="credora-field-hint">{{ hint }}</span>
+  }
+</div>

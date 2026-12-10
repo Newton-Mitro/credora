@@ -1,0 +1,80 @@
+@if (!hasActiveOrganization()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
+    <h1 class="m-0 text-xl font-semibold">Choose an organization</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Select an assigned organization to edit a loan application draft.</p>
+  </section>
+} @else if (!canCreateDraft()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+    <h1 class="m-0 text-xl font-semibold">Loan draft edit access unavailable</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Loan-application create and read, customer read, and loan-product read or manage permissions are required.</p>
+  </section>
+} @else {
+  <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Membership &amp; credit</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Edit loan application draft</h1>
+      <p class="mb-0 mt-2 text-sm text-muted">Only draft applications can be changed.</p>
+    </div>
+    <a routerLink="/loan-applications/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to applications</a>
+  </section>
+
+  @if (customerError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ customerError() }}</div> }
+  @if (productError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ productError() }}</div> }
+  @if (pageError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ pageError() }}</div> }
+  @if (actionError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ actionError() }}</div> }
+
+  @if (isLoadingApplications()) {
+    <section class="grid min-h-40 place-items-center rounded-2xl border border-border bg-surface text-sm text-muted">Loading application draft…</section>
+  } @else if (editingApplicationId()) {
+    <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <form #applicationForm="ngForm" class="grid grid-cols-2 gap-4 max-[650px]:grid-cols-1" (ngSubmit)="saveApplication(applicationForm)">
+        <app-select-field
+          id="loan-applicant"
+          name="customerId"
+          label="Applicant"
+          [options]="applicantOptions()"
+          [placeholder]="isLoadingCustomers() ? 'Loading customers…' : 'Choose a customer'"
+          [(ngModel)]="draft.customerId"
+          required
+          [disabled]="isLoadingCustomers() || isSaving() || customers().length === 0"
+        />
+        <app-select-field
+          id="loan-product"
+          name="loanProductId"
+          label="Loan product"
+          [options]="selectableProductOptions()"
+          [placeholder]="isLoadingProducts() ? 'Loading products…' : 'Choose a product'"
+          [(ngModel)]="draft.loanProductId"
+          required
+          [disabled]="isLoadingProducts() || isSaving()"
+        />
+        <app-text-field
+          id="loan-requested-amount"
+          name="requestedAmount"
+          label="Requested amount"
+          type="number"
+          [(ngModel)]="draft.requestedAmount"
+          required
+          min="0.0001"
+          max="99999999999999.9999"
+          step="0.0001"
+        />
+        <app-textarea-field
+          id="loan-purpose"
+          name="purpose"
+          label="Purpose (optional)"
+          [(ngModel)]="draft.purpose"
+          maxlength="1000"
+          [rows]="3"
+          placeholder="Optional notes about the request"
+        />
+        <div class="col-span-2 flex flex-wrap justify-end gap-3 max-[650px]:col-span-1">
+          <a routerLink="/loan-applications/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+          <button type="submit" [disabled]="isSaving() || isLoadingCustomers() || isLoadingProducts()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">{{ isSaving() ? 'Saving…' : 'Save draft' }}</button>
+        </div>
+      </form>
+    </section>
+  } @else if (!pageError()) {
+    <section class="grid min-h-40 place-items-center rounded-2xl border border-border bg-surface text-sm text-muted">Loading application draft…</section>
+  }
+}

@@ -1,0 +1,61 @@
+@if (!hasActiveOrganization()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
+    <h1 class="m-0 text-xl font-semibold">Choose an organization</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Select an assigned organization to view its member certificate.</p>
+  </section>
+} @else {
+  <div class="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
+    <a routerLink="/members/index" class="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground">Back to members</a>
+    <button
+      type="button"
+      class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:opacity-90"
+      [disabled]="!certificate()"
+      (click)="printCertificate()"
+    >Print / save as PDF</button>
+  </div>
+
+  @if (loading()) {
+    <section class="grid min-h-48 place-items-center rounded-2xl border border-border bg-surface text-sm text-muted">Loading certificate…</section>
+  } @else if (errorMessage()) {
+    <section class="rounded-2xl border border-secondary/40 bg-secondary/15 p-5 text-sm" role="alert">{{ errorMessage() }}</section>
+  } @else if (certificate(); as item) {
+    <article class="certificate-shell mx-auto max-w-4xl rounded-2xl border border-border bg-surface p-8 shadow-sm sm:p-12">
+      <header class="border-b border-border pb-6 text-center">
+        <p class="mb-2 text-xs font-semibold uppercase tracking-[.18em] text-primary">{{ item.organizationCode }}</p>
+        <h1 class="m-0 text-2xl font-semibold tracking-tight sm:text-3xl">{{ item.organizationName }}</h1>
+        @if (item.organizationRegistrationNumber) {
+          <p class="mb-0 mt-2 text-sm text-muted">Registration no. {{ item.organizationRegistrationNumber }}</p>
+        }
+        @if (item.organizationAddress) {
+          <p class="mb-0 mt-2 text-sm text-muted">{{ item.organizationAddress }}</p>
+        }
+      </header>
+
+      <section class="py-10 text-center sm:py-14">
+        <p class="mb-3 text-xs font-semibold uppercase tracking-[.2em] text-primary">Membership certificate</p>
+        <h2 class="m-0 text-3xl font-semibold sm:text-4xl">{{ item.memberName }}</h2>
+        <p class="mx-auto mb-0 mt-5 max-w-2xl text-base leading-7 text-muted">
+          This certificate records that the person named above is listed as an active member of {{ item.organizationName }}.
+        </p>
+      </section>
+
+      <dl class="mx-auto grid max-w-2xl gap-5 border-y border-border py-6 sm:grid-cols-2">
+        <div>
+          <dt class="text-xs font-medium uppercase tracking-wide text-muted">Member number</dt>
+          <dd class="mb-0 mt-1 font-mono text-lg font-semibold">{{ item.memberNumber }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs font-medium uppercase tracking-wide text-muted">Membership activated</dt>
+          <dd class="mb-0 mt-1 text-lg font-semibold">{{ item.membershipActivatedAt ? (item.membershipActivatedAt | date:'longDate') : 'Date not recorded' }}</dd>
+        </div>
+      </dl>
+
+      <footer class="mt-8 flex flex-wrap items-end justify-between gap-4 text-xs text-muted">
+        <p class="m-0">Generated from the organization member register on {{ item.generatedAt | date:'medium' }}.</p>
+        <p class="m-0">Verify current status with {{ item.organizationName }}.</p>
+      </footer>
+    </article>
+  } @else {
+    <section class="rounded-2xl border border-border bg-surface p-5 text-sm text-muted">Member certificate unavailable.</section>
+  }
+}

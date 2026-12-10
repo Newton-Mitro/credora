@@ -1,0 +1,27 @@
+<div class="credora-field">
+  @if (label) {
+    <label [for]="id" class="credora-field-label">{{ label }}</label>
+  }
+  <input
+    #fileInput
+    [id]="id"
+    [name]="name"
+    type="file"
+    [accept]="accept"
+    [disabled]="isDisabled"
+    [attr.aria-label]="ariaLabel || null"
+    [attr.aria-describedby]="hint ? id + '-hint' : null"
+    class="credora-file-control"
+    (change)="updateValue($event)"
+    (blur)="markTouched()"
+  >
+  @if (hint) {
+    <span [id]="id + '-hint'" class="credora-field-hint">{{ hint }}</span>
+  }
+  @if (value) {
+    <div class="mt-2 flex items-center justify-between gap-3 text-xs">
+      <span class="min-w-0 truncate text-muted">{{ value.name }}</span>
+      <button type="button" class="shrink-0 font-medium text-primary hover:underline" [disabled]="isDisabled" (click)="clearValue()">Remove file</button>
+    </div>
+  }
+</div>

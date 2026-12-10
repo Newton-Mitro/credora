@@ -1,0 +1,6 @@
+@Credora.Api_HostAddress = http://localhost:5285
+
+GET {{Credora.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

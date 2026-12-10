@@ -1,0 +1,207 @@
+<div class="grid min-h-screen grid-cols-[272px_minmax(0,1fr)] bg-background text-foreground max-[900px]:grid-cols-1">
+  <aside
+    id="admin-sidebar"
+    class="sticky top-0 flex h-screen flex-col border-r border-white/10 bg-sidebar-background px-4 py-6 text-sidebar-foreground shadow-[8px_0_30px_rgb(0_0_0_/_5%)] max-[900px]:fixed max-[900px]:inset-y-0 max-[900px]:left-0 max-[900px]:z-40 max-[900px]:w-[272px] max-[900px]:shadow-2xl max-[900px]:transition-transform max-[900px]:translate-x-[var(--drawer-offset)]"
+    [style.--drawer-offset]="mobileMenuOpen() ? '0px' : '-100%'"
+  >
+    <div class="mb-7 flex items-center gap-3 px-1">
+      <div class="grid size-11 place-items-center rounded-2xl border border-white/15 bg-gradient-to-br from-secondary to-secondary/75 text-lg font-extrabold text-sidebar-background shadow-lg shadow-black/15">C</div>
+      <div>
+        <p class="m-0 text-lg font-bold tracking-tight">{{ title }}</p>
+        <p class="m-0 text-[11px] tracking-wide text-sidebar-foreground/60">CO-OPERATIVE PLATFORM</p>
+      </div>
+      <button
+        type="button"
+        class="ml-auto grid size-9 place-items-center rounded-xl border border-white/10 bg-white/5 text-lg text-sidebar-foreground transition hover:bg-white/10 min-[901px]:hidden"
+        aria-label="Close sidebar drawer"
+        (click)="closeMobileMenu()"
+      >
+        <app-icon name="close" class="text-lg" />
+      </button>
+    </div>
+
+    <div class="mb-7 rounded-2xl border border-white/10 bg-gradient-to-br from-white/[.09] to-white/[.03] p-3.5 shadow-inner shadow-white/[.02]">
+      <div class="mb-2 flex items-center justify-between">
+        <label for="active-organization" class="m-0 text-[10px] font-semibold uppercase tracking-[.14em] text-sidebar-foreground/55">Active workspace</label>
+        <span class="flex items-center gap-1.5 rounded-full border border-success/20 bg-success/10 px-2 py-1 text-[9px] font-semibold uppercase tracking-wide text-sidebar-foreground/80"><span class="size-1.5 rounded-full bg-success"></span>Live</span>
+      </div>
+      @if (auth.currentUser()?.organizations?.length) {
+        <app-select-field
+          id="active-organization"
+          name="activeOrganization"
+          label=""
+          [options]="organizationOptions()"
+          [ngModel]="auth.activeOrganizationId() ?? ''"
+          [searchable]="false"
+          controlClass="min-h-0 truncate border-0 bg-transparent p-0 text-sm font-semibold tracking-tight text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+          (ngModelChange)="changeOrganization($event)"
+        />
+      } @else {
+        <p class="m-0 truncate text-sm font-semibold tracking-tight">{{ activeOrganizationName() }}</p>
+      }
+      <p class="mb-0 mt-1 text-[11px] text-sidebar-foreground/55">Organization dashboard</p>
+    </div>
+
+    <nav class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1" aria-label="Primary navigation" (click)="closeMobileMenu()">
+      <div>
+        <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Overview</p>
+        <a class="sidebar-link" routerLink="/" routerLinkActive="sidebar-link-active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">
+          <span class="sidebar-link-icon"><app-icon name="house" /></span>
+          <span class="min-w-0 truncate">Dashboard</span>
+        </a>
+      </div>
+
+      <div>
+        <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Organization</p>
+        <div class="space-y-0.5">
+          @if (auth.currentUser()?.isPlatformAdministrator) {
+            <a class="sidebar-link" routerLink="/admin/organizations/index" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Organizations"><span class="sidebar-link-icon"><app-icon name="building" /></span><span class="min-w-0 truncate">Organizations</span></a>
+          }
+          @if (hasActiveOrganizationPermission('branches.read') || hasActiveOrganizationPermission('branches.manage')) {
+            <a class="sidebar-link" routerLink="/branches/index" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Branches"><span class="sidebar-link-icon"><app-icon name="location" /></span><span class="min-w-0 truncate">Branches</span></a>
+          }
+          @if (auth.currentUser()?.isPlatformAdministrator) {
+            <a class="sidebar-link" routerLink="/admin/staff-access/index" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Staff &amp; access"><span class="sidebar-link-icon"><app-icon name="users" /></span><span class="min-w-0 truncate">Staff &amp; access</span></a>
+          }
+        </div>
+      </div>
+
+      <div>
+        <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">People &amp; membership</p>
+        <div class="space-y-0.5">
+          @if (hasActiveOrganizationPermission('customers.read')) {
+            <a class="sidebar-link" routerLink="/customers" routerLinkActive="sidebar-link-active" [routerLinkActiveOptions]="{ exact: false }" ariaCurrentWhenActive="page" title="Customers"><span class="sidebar-link-icon"><app-icon name="addressCard" /></span><span class="min-w-0 truncate">Customers</span></a>
+          }
+          @if (hasMembershipApplicationAccess()) {
+            <a class="sidebar-link" routerLink="/membership-applications/index" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Membership applications"><span class="sidebar-link-icon"><app-icon name="fileCheck" /></span><span class="min-w-0 truncate">Membership applications</span></a>
+          }
+          @if (hasMemberAccess()) {
+            <a class="sidebar-link" routerLink="/members/index" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Members"><span class="sidebar-link-icon"><app-icon name="userCheck" /></span><span class="min-w-0 truncate">Members</span></a>
+          }
+        </div>
+      </div>
+
+      @if (hasShareProductAccess() || hasDepositProductAccess()) {
+        <div>
+          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Products</p>
+          <div class="space-y-0.5">
+            @if (hasShareProductAccess()) {
+                <a class="sidebar-link" routerLink="/share-products/index" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Share products"><span class="sidebar-link-icon"><app-icon name="coins" /></span><span class="min-w-0 truncate">Share products</span></a>
+            }
+            @if (hasDepositProductAccess()) {
+                <a class="sidebar-link" routerLink="/deposit-products/index" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Deposit products"><span class="sidebar-link-icon"><app-icon name="coins" /></span><span class="min-w-0 truncate">Deposit products</span></a>
+            }
+          </div>
+        </div>
+      }
+
+      @if (hasDepositAccountAccess()) {
+        <div>
+          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Accounts</p>
+          <div class="space-y-0.5">
+            <a class="sidebar-link" routerLink="/deposit-accounts/index" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Deposit accounts"><span class="sidebar-link-icon"><app-icon name="coins" /></span><span class="min-w-0 truncate">Deposit accounts</span></a>
+          </div>
+        </div>
+      }
+
+      @if (hasLoanProductAccess() || hasLoanApplicationAccess()) {
+        <div>
+          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Lending</p>
+          <div class="space-y-0.5">
+            @if (hasLoanProductAccess()) {
+                <a class="sidebar-link" routerLink="/loan-products/index" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Loan products"><span class="sidebar-link-icon"><app-icon name="coins" /></span><span class="min-w-0 truncate">Loan products</span></a>
+            }
+            @if (hasLoanApplicationAccess()) {
+                <a class="sidebar-link" routerLink="/loan-applications/index" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Loan applications"><span class="sidebar-link-icon"><app-icon name="fileCheck" /></span><span class="min-w-0 truncate">Loan applications</span></a>
+            }
+          </div>
+        </div>
+      }
+
+      <div>
+        <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Operations</p>
+        <div class="space-y-0.5">
+          @if (hasChartOfAccountsAccess()) {
+            <a class="sidebar-link" routerLink="/accounting/chart-of-accounts" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Chart of accounts"><span class="sidebar-link-icon"><app-icon name="coins" /></span><span class="min-w-0 truncate">Chart of accounts</span></a>
+          } @else {
+            <span class="flex cursor-not-allowed items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground/40" aria-disabled="true"><span class="sidebar-link-icon opacity-60"><app-icon name="coins" /></span><span class="min-w-0 truncate">Accounting</span><span class="ml-auto rounded-full border border-white/10 px-2 py-0.5 text-[8px] uppercase tracking-wide text-sidebar-foreground/50">Soon</span></span>
+          }
+          <span class="flex cursor-not-allowed items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground/40" aria-disabled="true"><span class="sidebar-link-icon opacity-60"><app-icon name="chartColumn" /></span><span class="min-w-0 truncate">Reports</span><span class="ml-auto rounded-full border border-white/10 px-2 py-0.5 text-[8px] uppercase tracking-wide text-sidebar-foreground/50">Soon</span></span>
+        </div>
+      </div>
+
+      <div>
+        <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Account</p>
+        <a class="sidebar-link" routerLink="/account/security" routerLinkActive="sidebar-link-active" ariaCurrentWhenActive="page" title="Security">
+          <span class="sidebar-link-icon"><app-icon name="lock" /></span>
+          <span class="min-w-0 truncate">Security</span>
+        </a>
+      </div>
+    </nav>
+
+    <div class="mt-6 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[.05] p-3">
+      <div class="grid size-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-accent text-sm font-bold text-primary shadow-sm">{{ userInitials() }}</div>
+      <div class="min-w-0 flex-1">
+        <p class="m-0 truncate text-sm font-semibold">{{ auth.currentUser()?.displayName }}</p>
+        <p class="m-0 truncate text-[11px] capitalize text-sidebar-foreground/55">{{ activeRoleName() }}</p>
+      </div>
+      <span class="size-2 rounded-full bg-success ring-4 ring-success/10" aria-label="Signed in"></span>
+    </div>
+  </aside>
+
+  @if (mobileMenuOpen()) {
+    <div class="fixed inset-0 z-30 bg-black/55 min-[901px]:hidden" role="presentation" (click)="closeMobileMenu()"></div>
+  }
+
+  <main class="min-w-0 px-8 py-6 max-[1100px]:px-6 max-[900px]:px-4">
+    <header class="sticky top-0 z-20 -mx-8 -mt-6 mb-8 flex min-h-16 items-center justify-between gap-5 border-b border-border/80 bg-background/85 px-8 py-3 backdrop-blur-xl max-[1100px]:-mx-6 max-[1100px]:px-6 max-[900px]:-mx-4 max-[900px]:-mt-6 max-[900px]:px-4 max-[600px]:flex-wrap max-[600px]:gap-3">
+      <div class="flex min-w-0 items-center gap-3.5">
+        <button
+          id="mobile-menu-trigger"
+          type="button"
+          class="grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-surface text-lg text-foreground shadow-sm transition hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary min-[901px]:hidden"
+          [attr.aria-label]="mobileMenuOpen() ? 'Close navigation menu' : 'Open navigation menu'"
+          aria-controls="admin-sidebar"
+          [attr.aria-expanded]="mobileMenuOpen()"
+          (click)="openMobileMenu()"
+        >
+          <app-icon [name]="mobileMenuOpen() ? 'close' : 'bars'" />
+        </button>
+        <div class="min-w-0">
+          <p class="m-0 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.15em] text-muted"><span class="size-1.5 rounded-full bg-primary"></span>Workspace<span class="opacity-40">/</span><span class="truncate text-primary">{{ pageTitle() }}</span></p>
+        </div>
+      </div>
+      <div class="flex shrink-0 items-center gap-2.5 max-[600px]:ml-auto">
+        <button
+          id="appearance-trigger"
+          type="button"
+          class="flex size-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface text-sm font-medium text-foreground shadow-sm transition hover:border-primary hover:bg-accent/50 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto sm:px-3.5"
+          aria-haspopup="dialog"
+          aria-controls="appearance-popup"
+          [attr.aria-expanded]="theme.appearanceOpen()"
+          (click)="theme.openAppearance()"
+        >
+          <app-icon name="palette" class="text-primary" />
+          <span class="hidden sm:inline">Theme &amp; colors</span>
+        </button>
+        <div class="hidden items-center gap-2.5 border-l border-border pl-3 md:flex">
+          <div class="grid size-10 place-items-center rounded-xl border border-border bg-accent text-xs font-bold text-primary">{{ userInitials() }}</div>
+          <div class="max-w-36">
+            <p class="m-0 truncate text-xs font-semibold">{{ auth.currentUser()?.displayName }}</p>
+            <p class="m-0 truncate text-[10px] capitalize text-muted">{{ activeRoleName() }}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="inline-flex size-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-medium text-foreground shadow-sm transition hover:border-secondary hover:bg-secondary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:size-auto sm:px-3.5 sm:py-2.5"
+          (click)="signOut()"
+        >
+          <app-icon name="signOut" class="text-muted" />
+          <span class="hidden sm:inline">Sign out</span>
+        </button>
+      </div>
+    </header>
+
+    <ng-content />
+  </main>
+</div>

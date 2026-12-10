@@ -1,0 +1,38 @@
+@if (!hasActiveOrganization()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm"><h1 class="m-0 text-xl font-semibold">Choose an organization</h1></section>
+} @else if (!canManage()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status"><h1 class="m-0 text-xl font-semibold">Share product management access required</h1></section>
+} @else {
+  <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div><p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Membership &amp; shares</p><h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Edit share product</h1></div>
+    <a routerLink="/share-products/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to products</a>
+  </section>
+  @if (pageError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ pageError() }}</div> }
+  @if (actionError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ actionError() }}</div> }
+  @if (isLoading()) {
+    <section class="grid min-h-40 place-items-center rounded-2xl border border-border bg-surface text-sm text-muted">Loading product…</section>
+  } @else if (editingProductId()) {
+    <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <form #productForm="ngForm" class="grid grid-cols-2 gap-4 max-[650px]:grid-cols-1" (ngSubmit)="saveProduct(productForm)">
+        <p class="col-span-2 m-0 text-xs text-muted max-[650px]:col-span-1">Product code: <span class="font-mono font-semibold text-foreground">{{ draft.code }}</span></p>
+        <app-text-field id="share-product-name" name="name" label="Product name" [(ngModel)]="draft.name" required minlength="2" maxlength="120" />
+        <app-text-field id="share-class" name="shareClass" label="Share class" [(ngModel)]="draft.shareClass" required minlength="2" maxlength="50" />
+        <app-text-field id="share-unit-value" name="unitValue" label="Unit denomination" type="number" [(ngModel)]="draft.unitValue" required min="0.0001" max="99999999999999.9999" step="0.0001" />
+        <p class="col-span-2 mb-0 text-sm font-semibold text-foreground max-[650px]:col-span-1">Optional policy terms</p>
+        <app-text-field id="share-policy-effective-from" name="policyEffectiveFrom" label="Policy effective from (local time; blank means now)" type="datetime-local" [(ngModel)]="draft.policyEffectiveFrom" />
+        <app-text-field id="share-min-subscription" name="minimumSubscriptionUnits" label="Minimum subscription (units)" type="number" [(ngModel)]="draft.minimumSubscriptionUnits" min="0.0001" max="99999999999999.9999" step="0.0001" />
+        <app-text-field id="share-max-subscription" name="maximumSubscriptionUnits" label="Maximum subscription (units)" type="number" [(ngModel)]="draft.maximumSubscriptionUnits" min="0.0001" max="99999999999999.9999" step="0.0001" />
+        <app-select-field id="share-transfer-allowed" name="transferAllowed" label="Share transfers" [options]="booleanOptions" [(ngModel)]="draft.transferAllowed" placeholder="Choose a policy" />
+        <app-select-field id="share-redemption-allowed" name="redemptionAllowed" label="Share redemption" [options]="booleanOptions" [(ngModel)]="draft.redemptionAllowed" placeholder="Choose a policy" />
+        <app-text-field id="share-min-holding-days" name="minimumHoldingPeriodDays" label="Minimum holding period (days)" type="number" [(ngModel)]="draft.minimumHoldingPeriodDays" min="0" step="1" />
+        <app-select-field id="share-dividend-method" name="dividendMethod" label="Dividend method" [options]="dividendMethods" [(ngModel)]="draft.dividendMethod" placeholder="Choose a method" />
+        <app-text-field id="share-dividend-rate" name="dividendRatePercent" label="Dividend rate (%)" type="number" [(ngModel)]="draft.dividendRatePercent" min="0" max="100" step="0.0001" />
+        <div class="col-span-2 flex justify-end gap-3 max-[650px]:col-span-1">
+          <a routerLink="/share-products/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+          <button type="submit" [disabled]="isSaving()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">{{ isSaving() ? 'Saving…' : 'Save changes' }}</button>
+        </div>
+      </form>
+    </section>
+    <app-policy-history [entries]="policyHistoryEntries()" />
+  }
+}

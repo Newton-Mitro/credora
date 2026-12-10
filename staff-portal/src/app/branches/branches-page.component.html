@@ -1,0 +1,38 @@
+<section class="mb-6">
+  <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Organization</p>
+  <div class="flex items-end justify-between gap-4">
+    <div>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Branches</h1>
+      <p class="mb-0 mt-2 text-sm text-muted">Manage organization branches and service locations.</p>
+    </div>
+    @if (canManage()) {
+      <a routerLink="/branches/create" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground">New branch</a>
+    }
+  </div>
+</section>
+
+@if (errorMessage()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+}
+
+<section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+  @if (loading()) {
+    <div class="grid min-h-48 place-items-center text-sm text-muted">Loading branches…</div>
+  } @else if (branches().length === 0) {
+    <div class="grid min-h-48 place-items-center px-5 text-center"><div><p class="mb-1 text-sm font-medium">No branches yet</p><p class="m-0 text-xs text-muted">Create the first branch for this organization.</p></div></div>
+  } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full border-collapse text-left text-sm">
+        <thead class="bg-background/70 text-xs text-muted"><tr><th class="px-5 py-3 font-medium">Branch</th><th class="px-5 py-3 font-medium">Code</th><th class="px-5 py-3 font-medium">Contact</th><th class="px-5 py-3 font-medium">Status</th></tr></thead>
+        <tbody>
+          @for (branch of branches(); track branch.id) {
+            <tr class="border-t border-border"><td class="px-5 py-4"><p class="m-0 font-medium">{{ branch.name }}</p><p class="mb-0 mt-1 text-xs text-muted">{{ branch.address || 'No address' }}</p></td><td class="px-5 py-4 font-mono text-xs">{{ branch.code }}</td><td class="px-5 py-4 text-muted">{{ branch.phone || '—' }}</td><td class="px-5 py-4"><span class="rounded-full border border-border px-2 py-1 text-[11px]" [class.text-success]="branch.isActive">{{ branch.isActive ? 'Active' : 'Inactive' }}</span></td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  @if (!loading() && totalCount() > 0) {
+    <app-pagination [page]="page()" [pageSize]="pageSize" [totalCount]="totalCount()" (pageChange)="changePage($event)" />
+  }
+</section>

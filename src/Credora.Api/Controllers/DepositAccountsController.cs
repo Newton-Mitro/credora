@@ -1,0 +1,233 @@
+using Credora.Api.Authorization;
+using Credora.Api.Contracts;
+using Credora.Application.Abstractions;
+using Credora.Domain.Customers;
+using Credora.Domain.Deposits;
+using Credora.Infrastructure.Data;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Credora.Api.Controllers;
+
+[ApiController]
+[Route("api/v1/deposit-accounts")]
+public sealed class DepositAccountsController(
+    CredoraDbContext db,
+    IOrganizationContext organization,
+    ICurrentActorContext actor) : ControllerBase
+{
+    [HttpGet("paged")]
+    [Authorize(Policy = PermissionCodes.DepositAccountAccess)]
+    public async Task<ActionResult<PagedResponse<DepositAccountResponse>>> GetPaged(
+        [FromQuery] PaginationQuery pagination,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!pagination.IsValid) return BadRequest(PaginationQuery.InvalidMessage);
+
+        var query = db.DepositAccounts.AsNoTracking()
+            .Include(x => x.Customer)
+            .Include(x => x.Product)
+            .Include(x => x.OpeningDecision)
+            .AsQueryable();
+        var search = pagination.Search?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(search))
+        {
+            query = query.Where(account =>
+                account.AccountReference.ToLower().Contains(search) ||
+                (account.Customer.OrganizationName != null &&
+                 account.Customer.OrganizationName.ToLower().Contains(search)) ||
+                (account.Customer.FirstName != null && account.Customer.FirstName.ToLower().Contains(search)) ||
+                (account.Customer.LastName != null && account.Customer.LastName.ToLower().Contains(search)) ||
+                account.Product.Name.ToLower().Contains(search));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var accounts = await query
+            .OrderByDescending(x => x.CreatedAt)
+            .ThenBy(x => x.Id)
+            .Skip((int)pagination.Offset)
+            .Take(pagination.PageSize)
+            .ToListAsync(cancellationToken);
+
+        return Ok(new PagedResponse<DepositAccountResponse>(
+            accounts.Select(ToResponse).ToList(),
+            pagination.Page,
+            pagination.PageSize,
+            totalCount));
+    }
+
+    [HttpPost]
+    [Authorize(Policy = PermissionCodes.DepositAccountOpenAccess)]
+    public async Task<ActionResult<DepositAccountResponse>> Open(
+        CreateDepositAccountRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!actor.UserId.HasValue) return Unauthorized();
+        if (request.CustomerId == Guid.Empty || request.DepositProductId == Guid.Empty)
+        {
+            return BadRequest("Select a customer and deposit product.");
+        }
+
+        var customer = await db.Customers.SingleOrDefaultAsync(
+            x => x.Id == request.CustomerId,
+            cancellationToken);
+        if (customer is null) return NotFound("Customer was not found in the active organization.");
+        if (customer.Status != CustomerStatus.Verified)
+        {
+            return Conflict("Only KYC-verified customers can request a deposit account.");
+        }
+
+        var product = await db.DepositProducts.SingleOrDefaultAsync(
+            x => x.Id == request.DepositProductId,
+            cancellationToken);
+        if (product is null) return NotFound("Deposit product was not found in the active organization.");
+        if (!product.IsActive)
+        {
+            return Conflict("Only active deposit products can be used to open an account.");
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var policyVersion = await db.DepositProductPolicyVersions
+            .Where(x => x.DepositProductId == product.Id &&
+                        x.EffectiveFrom <= now &&
+                        (x.EffectiveTo == null || x.EffectiveTo > now))
+            .OrderByDescending(x => x.EffectiveFrom)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (policyVersion is null)
+        {
+            return Conflict("No deposit policy version is effective for this product.");
+        }
+
+        var accountId = Guid.NewGuid();
+        var account = new DepositAccount
+        {
+            Id = accountId,
+            OrganizationId = organization.OrganizationId.Value,
+            CustomerId = customer.Id,
+            DepositProductId = product.Id,
+            DepositProductPolicyVersionId = policyVersion.Id,
+            AccountReference = $"DA-{accountId:N}".ToUpperInvariant(),
+            CurrencyCode = product.CurrencyCode,
+            OpeningBalance = 0m
+        };
+        db.DepositAccounts.Add(account);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception, "IX_deposit_accounts_OrganizationId_AccountReference"))
+        {
+            return Conflict("The account reference could not be reserved. Try opening the account again.");
+        }
+
+        account.Customer = customer;
+        account.Product = product;
+        account.PolicyVersion = policyVersion;
+        return Ok(ToResponse(account));
+    }
+
+    [HttpPost("{id:guid}/opening-decision")]
+    [Authorize(Policy = PermissionCodes.DepositAccountApprovalAccess)]
+    public async Task<ActionResult<DepositAccountResponse>> RecordOpeningDecision(
+        Guid id,
+        DepositAccountOpeningDecisionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!actor.UserId.HasValue) return Unauthorized();
+        if (request.Decision is not { } decision || !Enum.IsDefined(decision))
+        {
+            return BadRequest("Select a valid account-opening decision.");
+        }
+        if (string.IsNullOrWhiteSpace(request.Notes) || request.Notes.Trim().Length > 1000)
+        {
+            return BadRequest("Decision notes are required and cannot exceed 1000 characters.");
+        }
+
+        var account = await db.DepositAccounts
+            .Include(x => x.Customer)
+            .Include(x => x.Product)
+            .Include(x => x.PolicyVersion)
+            .Include(x => x.OpeningDecision)
+            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (account is null) return NotFound();
+
+        if (decision == DepositAccountDecision.Approved)
+        {
+            if (account.Customer.Status != CustomerStatus.Verified)
+            {
+                return Conflict("The customer must remain KYC-verified when the account is approved.");
+            }
+            if (!account.Product.IsActive)
+            {
+                return Conflict("The deposit product must remain active when the account is approved.");
+            }
+        }
+
+        try
+        {
+            account.RecordOpeningDecision(decision, actor.UserId.Value, DateTimeOffset.UtcNow, request.Notes);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(exception.Message);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The account opening was decided by another user. Reload the account queue.");
+        }
+        catch (DbUpdateException exception) when (
+            IsUniqueViolation(exception, "UX_deposit_account_opening_decision"))
+        {
+            return Conflict("The account opening was decided by another user. Reload the account queue.");
+        }
+
+        return Ok(ToResponse(account));
+    }
+
+    private static DepositAccountResponse ToResponse(DepositAccount account)
+    {
+        var customerName = account.Customer.CustomerType == CustomerType.Organization
+            ? account.Customer.OrganizationName ?? string.Empty
+            : string.Join(' ', new[] { account.Customer.FirstName, account.Customer.LastName }
+                .Where(x => !string.IsNullOrWhiteSpace(x)));
+        var decision = account.OpeningDecision is null
+            ? null
+            : new DepositAccountOpeningDecisionResponse(
+                account.OpeningDecision.Decision,
+                account.OpeningDecision.ApproverUserId,
+                account.OpeningDecision.DecidedAt,
+                account.OpeningDecision.Notes);
+
+        return new DepositAccountResponse(
+            account.Id,
+            account.CustomerId,
+            customerName,
+            account.DepositProductId,
+            account.Product.Name,
+            account.AccountReference,
+            account.CurrencyCode,
+            account.OpeningBalance,
+            account.DepositProductPolicyVersionId,
+            account.Status,
+            account.CreatedAt,
+            account.CreatedById,
+            decision);
+    }
+
+    private static bool IsUniqueViolation(DbUpdateException exception, string constraintName) =>
+        exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: var name
+        } && name == constraintName;
+}

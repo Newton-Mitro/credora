@@ -1,0 +1,210 @@
+using Credora.Domain.Common;
+using Credora.Domain.Accounting;
+using Credora.Domain.Customers;
+using Credora.Domain.Deposits;
+using Credora.Domain.Memberships;
+using Credora.Domain.Loans;
+using Credora.Domain.Organizations;
+using Credora.Domain.Shares;
+using Credora.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
+using Credora.Application.Abstractions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using OrganizationEntity = Credora.Domain.Organizations.Organization;
+
+namespace Credora.Infrastructure.Data;
+
+public sealed class CredoraDbContext(
+    DbContextOptions<CredoraDbContext> options,
+    IOrganizationContext organizationContext,
+    ICurrentActorContext actorContext,
+    IDataProtectionProvider dataProtectionProvider)
+    : IdentityDbContext<CredoraUser, IdentityRole<Guid>, Guid>(options)
+{
+    public DbSet<OrganizationEntity> Organizations => Set<OrganizationEntity>();
+    public DbSet<Branch> Branches => Set<Branch>();
+    public DbSet<ChartOfAccount> ChartOfAccounts => Set<ChartOfAccount>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerActivity> CustomerActivities => Set<CustomerActivity>();
+    public DbSet<ShareProduct> ShareProducts => Set<ShareProduct>();
+    public DbSet<ShareProductPolicyVersion> ShareProductPolicyVersions => Set<ShareProductPolicyVersion>();
+    public DbSet<DepositProduct> DepositProducts => Set<DepositProduct>();
+    public DbSet<DepositProductPolicyVersion> DepositProductPolicyVersions => Set<DepositProductPolicyVersion>();
+    public DbSet<DepositAccount> DepositAccounts => Set<DepositAccount>();
+    public DbSet<DepositAccountOpeningDecisionRecord> DepositAccountOpeningDecisionRecords => Set<DepositAccountOpeningDecisionRecord>();
+    public DbSet<LoanProduct> LoanProducts => Set<LoanProduct>();
+    public DbSet<LoanProductPolicyVersion> LoanProductPolicyVersions => Set<LoanProductPolicyVersion>();
+    public DbSet<LoanApplication> LoanApplications => Set<LoanApplication>();
+    public DbSet<LoanEligibilityAssessment> LoanEligibilityAssessments => Set<LoanEligibilityAssessment>();
+    public DbSet<LoanApplicationApproval> LoanApplicationApprovals => Set<LoanApplicationApproval>();
+    public DbSet<LoanApplicationGuarantor> LoanApplicationGuarantors => Set<LoanApplicationGuarantor>();
+    public DbSet<LoanApplicationCollateral> LoanApplicationCollateral => Set<LoanApplicationCollateral>();
+    public DbSet<LoanApplicationSanction> LoanApplicationSanctions => Set<LoanApplicationSanction>();
+    public DbSet<LoanApplicationDisbursementRecord> LoanApplicationDisbursementRecords => Set<LoanApplicationDisbursementRecord>();
+    public DbSet<LoanApplicationRepaymentSchedule> LoanApplicationRepaymentSchedules => Set<LoanApplicationRepaymentSchedule>();
+    public DbSet<LoanApplicationRepaymentInstallment> LoanApplicationRepaymentInstallments => Set<LoanApplicationRepaymentInstallment>();
+    public DbSet<LoanApplicationRepaymentEntry> LoanApplicationRepaymentEntries => Set<LoanApplicationRepaymentEntry>();
+    public DbSet<LoanApplicationRepaymentReceiptConfirmation> LoanApplicationRepaymentReceiptConfirmations => Set<LoanApplicationRepaymentReceiptConfirmation>();
+    public DbSet<LoanApplicationRestructuringRequest> LoanApplicationRestructuringRequests => Set<LoanApplicationRestructuringRequest>();
+    public DbSet<LoanApplicationRestructuringAssessment> LoanApplicationRestructuringAssessments => Set<LoanApplicationRestructuringAssessment>();
+    public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
+    public DbSet<CustomerKycReview> CustomerKycReviews => Set<CustomerKycReview>();
+    public DbSet<CustomerDocument> CustomerDocuments => Set<CustomerDocument>();
+    public DbSet<CustomerRelatedParty> CustomerRelatedParties => Set<CustomerRelatedParty>();
+    public DbSet<Member> Members => Set<Member>();
+    public DbSet<MembershipApplication> MembershipApplications => Set<MembershipApplication>();
+    public DbSet<ShareSubscription> ShareSubscriptions => Set<ShareSubscription>();
+    public DbSet<ShareSubscriptionDecisionRecord> ShareSubscriptionDecisionRecords => Set<ShareSubscriptionDecisionRecord>();
+    public DbSet<OrganizationRole> OrganizationRoles => Set<OrganizationRole>();
+    public DbSet<OrganizationRolePermission> OrganizationRolePermissions => Set<OrganizationRolePermission>();
+    public DbSet<OrganizationUserAssignment> OrganizationUserAssignments => Set<OrganizationUserAssignment>();
+    public DbSet<OrganizationInvitation> OrganizationInvitations => Set<OrganizationInvitation>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<MfaEmailOtpChallenge> MfaEmailOtpChallenges => Set<MfaEmailOtpChallenge>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        var authenticatorKeyProtector = dataProtectionProvider.CreateProtector("Credora.Identity.AuthenticatorKey.v1");
+        modelBuilder.Entity<IdentityUserToken<Guid>>()
+            .Property(x => x.Value)
+            .HasConversion(new ValueConverter<string?, string?>(
+                value => value == null ? null : authenticatorKeyProtector.Protect(value),
+                value => value == null ? null : authenticatorKeyProtector.Unprotect(value)));
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(CredoraDbContext).Assembly);
+        modelBuilder.Entity<Branch>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<ChartOfAccount>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<Customer>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<CustomerActivity>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<ShareProduct>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<ShareProductPolicyVersion>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<DepositProduct>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<DepositProductPolicyVersion>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<DepositAccount>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<DepositAccountOpeningDecisionRecord>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanProduct>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanProductPolicyVersion>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanApplication>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanEligibilityAssessment>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanApplicationApproval>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanApplicationGuarantor>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanApplicationCollateral>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanApplicationSanction>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanApplicationDisbursementRecord>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanApplicationRepaymentSchedule>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanApplicationRepaymentInstallment>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanApplicationRepaymentEntry>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanApplicationRepaymentReceiptConfirmation>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanApplicationRestructuringRequest>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanApplicationRestructuringAssessment>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<CustomerAddress>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<CustomerKycReview>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<CustomerDocument>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<CustomerRelatedParty>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<Member>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<MembershipApplication>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<ShareSubscription>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<ShareSubscriptionDecisionRecord>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<OrganizationRole>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<OrganizationRolePermission>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<OrganizationUserAssignment>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<OrganizationInvitation>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        var utcNow = DateTimeOffset.UtcNow;
+        foreach (var entry in ChangeTracker.Entries<AuditableEntity>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.Entity.CreatedAt = utcNow;
+                entry.Entity.CreatedById ??= actorContext.UserId;
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                entry.Entity.UpdatedAt = utcNow;
+                entry.Entity.UpdatedById ??= actorContext.UserId;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<OrganizationScopedEntity>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified)
+            {
+                EnsureActiveOrganization(entry.Entity.OrganizationId);
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<OrganizationUserAssignment>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified)
+            {
+                EnsureActiveOrganization(entry.Entity.OrganizationId);
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<OrganizationRolePermission>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified)
+            {
+                EnsureActiveOrganization(entry.Entity.OrganizationId);
+            }
+        }
+
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void EnsureActiveOrganization(Guid entityOrganizationId)
+    {
+        if (!organizationContext.OrganizationId.HasValue)
+        {
+            throw new InvalidOperationException("An organization context is required for organization-owned records.");
+        }
+
+        if (entityOrganizationId != organizationContext.OrganizationId.Value)
+        {
+            throw new InvalidOperationException("The organization-owned record does not match the active organization.");
+        }
+    }
+}

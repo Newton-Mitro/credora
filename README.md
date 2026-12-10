@@ -1,0 +1,191 @@
+# Credora
+
+Credora is a multi-organization co-operative credit-union management platform.
+
+## Projects
+
+- `src/Credora.Api` - ASP.NET Core Web API
+- `src/Credora.Application` - use cases and application contracts
+- `src/Credora.Domain` - organization, customer, membership, share, and shared domain models
+- `src/Credora.Infrastructure` - EF Core/PostgreSQL persistence
+- `staff-portal` - Angular 22 staff portal styled with Tailwind CSS 4 utilities
+- `tests/Credora.Tests` - automated tests
+
+## Local development
+
+Requirements: .NET 10 SDK, Node.js 22+, npm, and native PostgreSQL.
+
+```bash
+dotnet build Credora.slnx
+dotnet run --project src/Credora.Api
+cd staff-portal && npm start
+```
+
+Configure the PostgreSQL connection in `src/Credora.Api/appsettings.Development.json`
+or through the `ConnectionStrings__Credora` environment variable.
+
+In Development, outgoing email is written to `src/Credora.Api/Logs/emails.log`
+instead of being sent. This covers organization invitations and MFA sign-in
+codes. The log contains sensitive invitation links and temporary login codes;
+do not use this delivery mode with real recipient data. Outside Development,
+the API uses SMTP configuration.
+
+EF Core migrations are under `src/Credora.Infrastructure/Migrations`. Apply them only
+to an explicitly prepared database:
+
+```bash
+dotnet ef database update \
+  --project src/Credora.Infrastructure/Credora.Infrastructure.csproj \
+  --startup-project src/Credora.Api/Credora.Api.csproj
+```
+
+Organization-scoped API requests must include `X-Organization-Id`. Public organization
+registration remains closed in this foundation phase.
+
+Index endpoints use `/paged?page=1&pageSize=25` and return `items`, `page`,
+`pageSize`, `totalCount`, and `totalPages`. Page sizes are limited to 100;
+customer pages also accept a server-side `search` query. Existing unpaged list
+endpoints remain available for workflows that need complete selector data.
+
+### Authenticator MFA
+
+MFA is an optional account-level security feature managed centrally by the
+authentication API at `/api/v1/auth/mfa`. It is independent of organization,
+branch, and application access, so the same TOTP setup can be used across
+Credora clients. TOTP follows RFC 6238 and does not depend on a vendor-specific
+authenticator integration. The six-digit, 30-second codes work with apps such
+as Google Authenticator, Microsoft Authenticator, 2FAS, and Proton
+Authenticator. The staff portal's **Account → Security** page supports
+recovery codes and account-level disablement. It generates the standard
+`otpauth://` QR code locally in the browser and retains a manual setup-key
+option. At sign-in, enrolled users provide a current authenticator code or an
+unused recovery code after their password. They may separately opt in to email
+OTP as a lower-security fallback, sent only to their verified account email.
+Email codes are single-use, expire after 10 minutes, and are limited to five
+sends per hour with a 60-second resend delay. Setup and fallback changes
+require password and second-factor confirmation; MFA changes revoke refresh
+sessions.
+Access tokens distinguish password-only sessions (`amr=pwd`) from
+TOTP/recovery-verified sessions (`amr=mfa`) and email-fallback sessions
+(`amr=email_otp`). Sensitive API policies can require `amr=mfa` to reject the
+lower-assurance email fallback.
+
+Authenticator secrets are protected in the Identity token store using ASP.NET
+Core Data Protection. Keep the Data Protection key ring stable and private
+across restarts and API instances. Configure a persistent key directory through
+`Authentication__DataProtectionKeysPath`; all instances that need to read
+stored authenticator secrets must share the same protected key ring.
+
+### Customer document storage
+
+Customer documents are stored outside the web root on the local filesystem. The API
+accepts PDF, JPEG, and PNG files up to 3 MiB and requires ClamAV (`clamd`) to be
+reachable for both upload and download. Scanning is fail-closed: if the scanner is
+unavailable, uploads are not stored and downloads are not served. Keep `clamd` on a
+trusted local/private interface; its TCP protocol is not authenticated or encrypted.
+
+Configure storage and scanner settings through environment variables:
+
+```text
+CustomerDocuments__Local__RootPath=/var/lib/credora/customer-documents
+CustomerDocuments__ClamAv__Host=127.0.0.1
+CustomerDocuments__ClamAv__Port=3310
+CustomerDocuments__ClamAv__TimeoutSeconds=15
+```
+
+The default storage path is under the current user's local application data
+directory. Back up this directory alongside the PostgreSQL database; the database
+stores document metadata, while file contents remain on the API host.
+
+### Customer activity history
+
+The customer profile shows the latest 100 organization-scoped events, including
+profile creation, address and related-person changes, KYC decisions, document
+uploads/downloads, and membership application lifecycle decisions. Events record
+the acting staff account and timestamp where available. History starts when the
+activity migration is applied; earlier actions are not backfilled.
+
+### Share product catalog
+
+Share products are configured per organization with a unique code, name, share
+class, and positive unit denomination (up to four decimal places). The currency
+is captured from the organization when the product is created. A product can be
+edited or deactivated; inactive products remain in the catalog.
+
+Minimum subscription amounts, purchases, share accounts, and membership
+activation are not implemented. Define the applicable share terms before adding
+those workflows.
+
+### Deposit product catalog
+
+The organization-scoped catalog supports savings, special, fixed-deposit,
+recurring-deposit, monthly-savings, and double-deposit product categories. Products have a
+unique organization code, name, category, captured organization currency, and
+active status. Interest rates, terms, fees, account opening, and deposit
+transactions are not implemented; these require approved product rules.
+
+### Loan product catalog
+
+The organization-scoped catalog supports general, personal, SME, education,
+emergency, and business loan categories. Products have a unique organization
+code, name, category, captured organization currency, and active status.
+Interest, limits, collateral requirements, actual disbursements, and collections
+are not implemented pending approved lending rules. Staff can record a single
+manual disbursement entry and a manually entered principal-only repayment
+schedule for tracking; neither operation transfers funds, calculates interest
+or fees, collects payments, or posts to the ledger. Staff can also record
+manual installment repayment entries for tracking, but those entries do not
+confirm receipt, process funds, or post to the ledger.
+
+Loan application intake currently creates editable drafts for existing
+organization customers against active loan products. Drafts record a positive
+requested amount (up to four decimal places), product currency, and optional
+purpose. Submitted applications support a manual eligibility decision of
+Eligible, Not eligible, or More information required. Review notes and reviewer
+attribution are retained in an append-only history; the creator and submitter
+cannot assess the application. More-information requests can be reassessed.
+An eligible application can receive one manual approve/decline decision with
+required notes. The approver must differ from the creator, submitter, and every
+eligibility reviewer. Approval records no amount or lending terms and does not
+itself sanction or disburse the loan. A separately authorized staff member can
+record one manual sanction after approval, with a positive amount no greater
+than the requested amount in the application currency and required notes. The
+creator, submitter, eligibility reviewers, and approver cannot sanction. No
+interest or fees are recorded or calculated. After
+sanction, a separate staff member can record one positive amount no greater
+than the sanction, with required notes. This append-only entry is for tracking
+only: it does not transfer funds, confirm payment, or post to the ledger. The
+creator, submitter, eligibility reviewers, approver, and sanctioner cannot
+record it. No automated KYC or lending criteria are enforced. While an
+application is eligible and before the approval decision,
+staff can record guarantors linked to other organization customers and
+descriptive collateral details with an optional organization-customer owner.
+These records do not establish a guarantee, valuation, ownership, enforceability,
+eligibility, or security interest.
+After a disbursement entry, a separate staff member can record one immutable
+principal-only schedule. Installment dates must be chronological, amounts
+positive, and their total must equal the recorded amount; this does not create
+interest, fees, payment collection, or ledger activity.
+Separate staff can record multiple partial repayment entries against a
+scheduled installment, capped at its remaining principal. Entries require a
+payment date and notes, are idempotent on retry, and do not confirm receipt or
+collect or post funds. The recorder must be distinct from the prior application
+workflow actors. Installment due dates and unconfirmed tracking entries remain
+visible for review, but unconfirmed entries do not reduce confirmed receipts
+or determine overdue status.
+Another separately authorized staff member can add an immutable receipt
+confirmation to a tracking entry with required evidence notes; the entry
+recorder and prior application workflow actors cannot confirm it. An
+unconfirmed tracking entry does not reduce the confirmed receipt balance.
+Installments become overdue on the calendar day after their due date when
+confirmed receipts do not cover the scheduled principal (zero-day grace
+period, compared with the staff portal's local calendar date). These manual
+confirmations are staff attestations; no external payment source is connected.
+They do not process or transfer funds or post to the ledger. Penalties are not
+applied.
+After a repayment schedule exists, separately authorized staff can record
+multiple restructuring requests with required notes. Another staff member can
+add one required-note assessment to each request. Request and assessment
+histories are append-only and idempotent where applicable; they do not approve
+a restructuring, replace the schedule, change balances or loan status, or
+calculate interest or fees. Operational restructuring is not implemented.

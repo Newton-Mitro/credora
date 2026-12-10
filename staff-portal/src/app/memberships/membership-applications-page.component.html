@@ -1,0 +1,334 @@
+@if (!hasActiveOrganization()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
+    <span class="mx-auto mb-4 grid size-12 place-items-center rounded-2xl border border-border bg-accent text-xl text-primary"><app-icon name="location" /></span>
+    <h1 class="m-0 text-xl font-semibold">Choose an organization</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Select an assigned organization to manage membership applications.</p>
+  </section>
+} @else if (!canAccessPage()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+    <span class="mx-auto mb-4 grid size-12 place-items-center rounded-2xl border border-border bg-accent text-xl text-primary"><app-icon name="userGroup" /></span>
+    <h1 class="m-0 text-xl font-semibold">Membership access unavailable</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Your role does not include permission to read or apply for membership.</p>
+  </section>
+} @else {
+  <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">People &amp; membership</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Membership applications</h1>
+      <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">Review eligibility, track policy-based share subscriptions, then make the final membership decision.</p>
+    </div>
+    @if (canStartApplication()) {
+      <a
+        routerLink="/membership-applications/create"
+        class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <app-icon name="plus" />
+        New application
+      </a>
+    }
+  </section>
+
+  @if (pageError()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">
+      {{ pageError() }}
+    </div>
+  }
+
+  @if (successMessage()) {
+    <div class="mb-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-foreground" role="status">
+      {{ successMessage() }}
+    </div>
+  }
+
+  @if (actionError()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">
+      {{ actionError() }}
+    </div>
+  }
+
+  @if (canApply() && (!canReadApplications() || !canReadCustomers())) {
+    <div class="mb-5 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted" role="status">
+      Creating and tracking applications requires membership-read and customer-read permissions in addition to membership-apply. Contact an administrator to enable the complete workflow.
+    </div>
+  }
+
+  @if (canReviewApplications() && !canReadApplications()) {
+    <div class="mb-5 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted" role="status">
+      Reviewing applications also requires membership-read permission so the review queue is visible. Contact an administrator to enable it.
+    </div>
+  }
+
+  @if (canReadApplications()) {
+    <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
+        <div>
+          <h2 class="m-0 text-sm font-semibold">Application queue</h2>
+          <p class="mb-0 mt-1 text-xs text-muted">{{ totalCount() }} applications</p>
+        </div>
+        <span class="rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-medium text-muted">Organization scoped</span>
+      </div>
+
+      @if (isLoadingApplications()) {
+        <div class="grid min-h-44 place-items-center px-4 text-sm text-muted">Loading applications…</div>
+      } @else if (applications().length === 0) {
+        <div class="grid min-h-52 place-items-center px-6 text-center">
+          <div>
+            <span class="mx-auto mb-3 grid size-11 place-items-center rounded-xl border border-border bg-accent text-lg text-primary"><app-icon name="fileCheck" /></span>
+            <p class="mb-1 text-sm font-medium">No membership applications yet</p>
+            <p class="m-0 text-xs leading-5 text-muted">Create a draft from a verified customer to begin.</p>
+          </div>
+        </div>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[820px] border-collapse text-left text-sm">
+            <thead class="bg-background text-xs text-muted">
+              <tr>
+                <th scope="col" class="px-4 py-3 font-medium">Application</th>
+                <th scope="col" class="px-4 py-3 font-medium">Customer</th>
+                <th scope="col" class="px-4 py-3 font-medium">Created</th>
+                <th scope="col" class="px-4 py-3 font-medium">Status</th>
+                <th scope="col" class="px-4 py-3 text-right font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (application of applications(); track application.id) {
+                <tr class="border-t border-border">
+                  <td class="px-4 py-3 font-medium">{{ application.applicationNumber }}</td>
+                  <td class="max-w-56 truncate px-4 py-3" [title]="customerName(application.customerId)">{{ customerName(application.customerId) }}</td>
+                  <td class="whitespace-nowrap px-4 py-3 text-muted">{{ application.createdAt | date:'mediumDate' }}</td>
+                  <td class="px-4 py-3">
+                    <span [class]="'inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ' + statusClasses(application.status)">
+                      {{ statusLabel(application.status) }}
+                    </span>
+                    @if (application.reviewedAt) {
+                      <p class="mb-0 mt-1 text-xs text-muted">Eligibility reviewed {{ application.reviewedAt | date:'mediumDate' }}</p>
+                    }
+                    @if (application.reviewedByUserId) {
+                      <p class="mb-0 mt-1 text-xs text-muted">Eligibility reviewer recorded</p>
+                    }
+                    @if (application.reviewNotes) {
+                      <p class="mb-0 mt-1 max-w-48 whitespace-pre-wrap break-words text-xs text-muted">{{ application.reviewNotes }}</p>
+                    }
+                    @if (application.finalReviewedAt) {
+                      <p class="mb-0 mt-1 text-xs text-muted">Final decision {{ application.finalReviewedAt | date:'mediumDate' }}</p>
+                    }
+                    @if (application.finalReviewNotes) {
+                      <p class="mb-0 mt-1 max-w-48 whitespace-pre-wrap break-words text-xs text-muted">{{ application.finalReviewNotes }}</p>
+                    }
+                  </td>
+                  <td class="px-4 py-3 text-right">
+                    @if (application.status === MembershipApplicationStatus.Draft && canApply()) {
+                      <button
+                        type="button"
+                        class="rounded-lg border border-primary/30 bg-accent px-3 py-2 text-xs font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                        [disabled]="!!submittingApplicationId()"
+                        (click)="submitApplication(application)"
+                      >
+                        {{ submittingApplicationId() === application.id ? 'Submitting…' : 'Submit for review' }}
+                      </button>
+                    } @else if (
+                      application.status === MembershipApplicationStatus.Submitted ||
+                      application.status === MembershipApplicationStatus.MoreInformationRequired
+                    ) {
+                      @if (canReviewApplications()) {
+                        <div class="grid min-w-64 gap-2 text-left">
+                          <app-textarea-field
+                            [id]="'membership-review-notes-' + application.id"
+                            [name]="'review-notes-' + application.id"
+                            label="Eligibility review notes (optional)"
+                            [ariaLabel]="'Eligibility review notes for ' + application.applicationNumber"
+                            [rows]="2"
+                            maxlength="1000"
+                            [ngModel]="reviewNotesByApplication()[application.id] ?? ''"
+                            [ngModelOptions]="{ standalone: true }"
+                            (ngModelChange)="updateReviewNotes(application.id, $event)"
+                          />
+                          <div class="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              class="rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-xs font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                              [disabled]="!!reviewingApplicationId() || !!submittingApplicationId()"
+                              (click)="reviewApplication(application, MembershipEligibilityDecision.NotEligible)"
+                            >
+                              {{ reviewingApplicationId() === application.id ? 'Saving…' : 'Not eligible' }}
+                            </button>
+                            <button
+                              type="button"
+                              class="rounded-lg border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                              [disabled]="!!reviewingApplicationId() || !!submittingApplicationId()"
+                              (click)="reviewApplication(application, MembershipEligibilityDecision.MoreInformationRequired)"
+                            >
+                              {{ reviewingApplicationId() === application.id ? 'Saving…' : 'Needs information' }}
+                            </button>
+                            <button
+                              type="button"
+                              class="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs font-semibold text-success disabled:cursor-not-allowed disabled:opacity-50"
+                              [disabled]="!!reviewingApplicationId() || !!submittingApplicationId()"
+                              (click)="reviewApplication(application, MembershipEligibilityDecision.Eligible)"
+                            >
+                              {{ reviewingApplicationId() === application.id ? 'Saving…' : 'Mark eligible' }}
+                            </button>
+                          </div>
+                        </div>
+                      } @else {
+                        <span class="text-xs text-muted">Awaiting authorized review</span>
+                      }
+                    } @else if (application.status === MembershipApplicationStatus.Eligible) {
+                      <div class="grid min-w-[22rem] gap-3 text-left">
+                        <div>
+                          <p class="mb-1 text-xs font-semibold">Share subscriptions</p>
+                          @if (application.shareSubscriptions.length === 0) {
+                            <p class="m-0 text-xs text-muted">No subscription recorded yet. Product unit limits are applied from the effective policy.</p>
+                          }
+                          @for (subscription of application.shareSubscriptions; track subscription.id) {
+                            <div class="mt-2 rounded-lg border border-border bg-background p-3">
+                              <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-medium">{{ subscription.shareProductCode }} · {{ subscription.shareClass }}</span>
+                                <span class="text-xs text-muted">{{ subscriptionStatusLabel(subscription.status) }}</span>
+                              </div>
+                              <p class="mb-0 mt-1 text-xs text-muted">
+                                {{ subscription.units }} units × {{ subscription.unitValue | number:'1.2-4' }}
+                                = {{ subscription.totalValue | number:'1.2-4' }} {{ subscription.currencyCode }}
+                              </p>
+                              @if (subscription.decisionNotes) {
+                                <p class="mb-0 mt-1 whitespace-pre-wrap text-xs text-muted">{{ subscription.decisionNotes }}</p>
+                              }
+                              @if (subscription.status === ShareSubscriptionStatus.PendingApproval && canApproveShareSubscriptions()) {
+                                <app-textarea-field
+                                  [id]="'subscription-notes-' + subscription.id"
+                                  [name]="'subscription-notes-' + subscription.id"
+                                  label="Decision notes (required)"
+                                  [ariaLabel]="'Decision notes for subscription ' + subscription.shareProductCode"
+                                  [rows]="2"
+                                  maxlength="1000"
+                                  [ngModel]="subscriptionNotesById()[subscription.id] ?? ''"
+                                  [ngModelOptions]="{ standalone: true }"
+                                  (ngModelChange)="updateSubscriptionNotes(subscription.id, $event)"
+                                />
+                                <div class="mt-2 flex justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    class="rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-xs font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                                    [disabled]="!!decidingSubscriptionId() || !(subscriptionNotesById()[subscription.id]?.trim())"
+                                    (click)="decideShareSubscription(application, subscription, ShareSubscriptionDecision.Rejected)"
+                                  >Reject</button>
+                                  <button
+                                    type="button"
+                                    class="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs font-semibold text-success disabled:cursor-not-allowed disabled:opacity-50"
+                                    [disabled]="!!decidingSubscriptionId() || !(subscriptionNotesById()[subscription.id]?.trim())"
+                                    (click)="decideShareSubscription(application, subscription, ShareSubscriptionDecision.Approved)"
+                                  >Approve subscription</button>
+                                </div>
+                              }
+                            </div>
+                          }
+                        </div>
+
+                        @if (canRecordShareSubscriptions()) {
+                          <div class="grid gap-2 rounded-lg border border-border bg-background p-3">
+                            <label class="grid gap-1 text-xs font-medium" [for]="'share-product-' + application.id">
+                              Share product
+                              <select
+                                [id]="'share-product-' + application.id"
+                                class="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+                                [ngModel]="shareProductByApplication()[application.id] ?? ''"
+                                [ngModelOptions]="{ standalone: true }"
+                                (ngModelChange)="updateShareProduct(application.id, $event)"
+                              >
+                                <option value="">Choose a product</option>
+                                @for (product of shareProducts(); track product.id) {
+                                  <option [value]="product.id">
+                                    {{ product.code }} · {{ product.name }} ({{ product.currencyCode }})
+                                  </option>
+                                }
+                              </select>
+                            </label>
+                            @if (shareProducts().length === 0) {
+                              <p class="m-0 text-xs text-muted">No active share products are available.</p>
+                            }
+                            <label class="grid gap-1 text-xs font-medium" [for]="'share-units-' + application.id">
+                              Subscription units
+                              <input
+                                [id]="'share-units-' + application.id"
+                                type="number"
+                                min="0.0001"
+                                step="0.0001"
+                                class="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+                                [ngModel]="shareUnitsByApplication()[application.id] ?? ''"
+                                [ngModelOptions]="{ standalone: true }"
+                                (ngModelChange)="updateShareUnits(application.id, $event)"
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              class="justify-self-end rounded-lg border border-primary/30 bg-accent px-3 py-2 text-xs font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                              [disabled]="recordingSubscriptionApplicationId() === application.id || !shareProductByApplication()[application.id] || !hasPositiveUnits(shareUnitsByApplication()[application.id])"
+                              (click)="createShareSubscription(application)"
+                            >
+                              {{ recordingSubscriptionApplicationId() === application.id ? 'Recording…' : 'Record subscription' }}
+                            </button>
+                          </div>
+                        }
+
+                        @if (canFinalizeApplications()) {
+                          <div class="grid gap-2 border-t border-border pt-3">
+                            <app-textarea-field
+                              [id]="'membership-final-notes-' + application.id"
+                              [name]="'membership-final-notes-' + application.id"
+                              label="Final decision notes (optional)"
+                              [ariaLabel]="'Final decision notes for ' + application.applicationNumber"
+                              [rows]="2"
+                              maxlength="1000"
+                              [ngModel]="finalNotesByApplication()[application.id] ?? ''"
+                              [ngModelOptions]="{ standalone: true }"
+                              (ngModelChange)="updateFinalNotes(application.id, $event)"
+                            />
+                            <div class="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                class="rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-xs font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                                [disabled]="!!finalizingApplicationId()"
+                                (click)="finalizeMembership(application, MembershipApplicationDecision.Rejected)"
+                              >Final reject</button>
+                              <button
+                                type="button"
+                                class="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs font-semibold text-success disabled:cursor-not-allowed disabled:opacity-50"
+                                [disabled]="!!finalizingApplicationId() || !hasApprovedSubscription(application)"
+                                (click)="finalizeMembership(application, MembershipApplicationDecision.Approved)"
+                              >Approve &amp; activate</button>
+                            </div>
+                            @if (!hasApprovedSubscription(application)) {
+                              <p class="m-0 text-right text-xs text-muted">An approved share subscription is required before final approval.</p>
+                            }
+                          </div>
+                        }
+                      </div>
+                    } @else if (application.status === MembershipApplicationStatus.Approved) {
+                      <span class="text-xs text-muted">Final membership decision recorded</span>
+                    } @else if (
+                      application.status === MembershipApplicationStatus.Rejected ||
+                      application.status === MembershipApplicationStatus.EligibilityRejected
+                    ) {
+                      <span class="text-xs text-muted">Decision recorded</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @if (isIndexPage && !isLoadingApplications() && totalCount() > 0) {
+        <app-pagination [page]="page()" [pageSize]="pageSize" [totalCount]="totalCount()" (pageChange)="changePage($event)" />
+      }
+    </section>
+  } @else {
+    <section class="rounded-2xl border border-border bg-surface p-5 text-sm leading-6 text-muted">
+      Your role does not include permission to view the organization-wide application queue.
+    </section>
+  }
+
+  <p class="mt-4 rounded-xl border border-border bg-surface px-4 py-3 text-xs leading-5 text-muted">
+    Subscription approval is manual tracking only: it does not collect money, transfer funds, post to the ledger, or allocate shares. Final membership approval creates an active member with an opaque generated member number.
+  </p>
+}

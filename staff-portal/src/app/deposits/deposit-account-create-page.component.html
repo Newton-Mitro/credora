@@ -1,0 +1,77 @@
+@if (!hasActiveOrganization()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
+    <h1 class="m-0 text-xl font-semibold">Choose an organization</h1>
+  </section>
+} @else if (!canAccessPage()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+    <h1 class="m-0 text-xl font-semibold">Deposit account access unavailable</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Your role needs deposit-account read permission to open an account and return to the queue.</p>
+  </section>
+} @else if (!canOpenAccounts()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+    <h1 class="m-0 text-xl font-semibold">Account opening permission required</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Opening accounts also requires customer-read and deposit-product access.</p>
+  </section>
+} @else {
+  <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Membership &amp; savings</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Open deposit account</h1>
+      <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">Requests require a KYC-verified customer and active product, then a different staff member must approve them. No funds are collected here.</p>
+    </div>
+    <a routerLink="/deposit-accounts/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to accounts</a>
+  </section>
+
+  @if (optionsError()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ optionsError() }}</div>
+  }
+  @if (actionError()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ actionError() }}</div>
+  }
+  @if (isLoadingOptions()) {
+    <section class="grid min-h-40 place-items-center rounded-2xl border border-border bg-surface text-sm text-muted" role="status">Loading verified customers and products…</section>
+  } @else {
+    <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <form #accountForm="ngForm" class="grid max-w-2xl gap-4" (ngSubmit)="openAccount(accountForm)">
+        @if (customerOptions().length === 0) {
+          <p class="m-0 rounded-xl border border-border bg-background px-4 py-3 text-sm text-muted">There are no KYC-verified customers available in this organization.</p>
+        } @else {
+          <app-select-field
+            id="deposit-account-customer"
+            name="customerId"
+            label="KYC-verified customer"
+            [options]="customerOptions()"
+            [(ngModel)]="customerIdDraft"
+            placeholder="Choose a customer"
+            required
+          />
+        }
+        @if (productOptions().length === 0) {
+          <p class="m-0 rounded-xl border border-border bg-background px-4 py-3 text-sm text-muted">There are no active deposit products available.</p>
+        } @else {
+          <app-select-field
+            id="deposit-account-product"
+            name="depositProductId"
+            label="Active deposit product"
+            [options]="productOptions()"
+            [(ngModel)]="depositProductIdDraft"
+            placeholder="Choose a product"
+            required
+          />
+        }
+        @if (selectedProduct(); as product) {
+          <div class="rounded-xl border border-border bg-background px-4 py-3 text-sm">
+            <p class="m-0 font-medium">Opening balance: {{ product.currencyCode }} 0.00</p>
+            <p class="mb-0 mt-1 text-xs text-muted">The account will remain pending until a different authorized staff member approves it.</p>
+          </div>
+        }
+        <div class="flex justify-end gap-3">
+          <a routerLink="/deposit-accounts/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+          <button type="submit" [disabled]="isOpening() || customerOptions().length === 0 || productOptions().length === 0" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+            {{ isOpening() ? 'Submitting…' : 'Submit for approval' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+}

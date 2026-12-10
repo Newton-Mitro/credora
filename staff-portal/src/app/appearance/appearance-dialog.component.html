@@ -1,0 +1,96 @@
+@if (theme.appearanceOpen()) {
+  <div class="fixed inset-0 z-20 grid place-items-center bg-black/60 p-4" role="presentation" (click)="theme.closeAppearance()">
+    <section
+      id="appearance-popup"
+      class="theme-scrollbar max-h-[calc(100dvh-32px)] w-full max-w-[760px] overflow-auto rounded-xl border border-border bg-surface p-6 text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_28%)] max-[520px]:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="theme-title"
+      tabindex="-1"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="flex items-start justify-between gap-5 max-[520px]:flex-col">
+        <div>
+          <p class="mb-1 text-xs uppercase tracking-[.12em] text-muted">Personalize your workspace</p>
+          <h2 id="theme-title" class="m-0 text-xl font-semibold">Appearance</h2>
+          <p class="mb-0 text-muted">Choose a display mode and adjust the colors used across the portal.</p>
+        </div>
+        <div class="flex items-center gap-2.5 max-[520px]:w-full max-[520px]:justify-between">
+          <button type="button" class="rounded-lg border border-border bg-surface px-3.5 py-2.5 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" (click)="theme.resetColors()">Reset colors</button>
+          <button
+            id="appearance-close"
+            type="button"
+            class="grid size-[38px] place-items-center rounded-lg border border-border bg-surface text-2xl leading-none text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            aria-label="Close appearance settings"
+            autofocus
+            (click)="theme.closeAppearance()"
+          >
+            <app-icon name="close" />
+          </button>
+        </div>
+      </div>
+
+      <fieldset class="mt-6 min-w-0 border-0 p-0">
+        <legend class="mb-2.5 text-sm font-semibold">Theme mode</legend>
+        <div class="flex flex-wrap gap-2.5">
+          <button type="button" class="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" [class.border-primary]="theme.mode() === 'light'" [class.ring-1]="theme.mode() === 'light'" [attr.aria-pressed]="theme.mode() === 'light'" (click)="setMode('light')">
+            <app-icon name="sun" class="text-primary" /> Light
+          </button>
+          <button type="button" class="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" [class.border-primary]="theme.mode() === 'dark'" [class.ring-1]="theme.mode() === 'dark'" [attr.aria-pressed]="theme.mode() === 'dark'" (click)="setMode('dark')">
+            <app-icon name="moon" class="text-primary" /> Dark
+          </button>
+          <button type="button" class="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" [class.border-primary]="theme.mode() === 'system'" [class.ring-1]="theme.mode() === 'system'" [attr.aria-pressed]="theme.mode() === 'system'" (click)="setMode('system')">
+            <app-icon name="halfCircle" class="text-primary" /> System
+          </button>
+        </div>
+      </fieldset>
+
+      <fieldset class="mt-6 min-w-0 border-0 p-0">
+        <legend class="mb-2.5 text-sm font-semibold">Color scheme</legend>
+        <div class="flex flex-wrap gap-2.5">
+          @for (scheme of theme.schemes; track scheme.id) {
+            <button
+              type="button"
+              class="grid min-w-28 gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-left text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              [class.border-primary]="theme.selectedScheme() === scheme.id"
+              [class.ring-1]="theme.selectedScheme() === scheme.id"
+              [attr.aria-pressed]="theme.selectedScheme() === scheme.id"
+              (click)="theme.selectScheme(scheme.id)"
+            >
+              <span class="flex" aria-hidden="true">
+                <i class="size-5 rounded-full border-2 border-surface" [style.background-color]="scheme.light.primary"></i>
+                <i class="-ml-1.5 size-5 rounded-full border-2 border-surface" [style.background-color]="scheme.light.secondary"></i>
+                <i class="-ml-1.5 size-5 rounded-full border-2 border-surface" [style.background-color]="scheme.light.accent"></i>
+              </span>
+              {{ scheme.name }}
+            </button>
+          }
+        </div>
+      </fieldset>
+
+      <fieldset class="mt-6 min-w-0 border-0 p-0">
+        <legend class="mb-2.5 text-sm font-semibold">Customize colors</legend>
+        <div class="grid grid-cols-3 gap-2.5 max-[1000px]:grid-cols-2 max-[520px]:grid-cols-1">
+          @for (color of theme.colorLabels; track color.key) {
+            <div class="flex items-center justify-between gap-3 rounded-lg border border-border p-2.5 text-[13px]">
+              <span>{{ color.label }}</span>
+              <span class="flex items-center gap-2">
+                <app-text-field
+                  [id]="'theme-color-' + color.key"
+                  label=""
+                  [ariaLabel]="color.label + ' color'"
+                  type="color"
+                  controlClass="size-7 min-h-0 cursor-pointer border-0 bg-transparent p-0"
+                  [ngModel]="theme.colors()[color.key]"
+                  [ngModelOptions]="{ standalone: true }"
+                  (inputEvent)="updateColor(color.key, $event)"
+                />
+                <code class="text-[11px] text-muted">{{ theme.colors()[color.key] }}</code>
+              </span>
+            </div>
+          }
+        </div>
+      </fieldset>
+    </section>
+  </div>
+}

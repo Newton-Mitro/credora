@@ -1,0 +1,12 @@
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .certificate-shell {
+    max-width: none !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+}

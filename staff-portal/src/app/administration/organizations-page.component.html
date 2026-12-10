@@ -1,0 +1,35 @@
+@if (!isAdministrator()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+    <h1 class="m-0 text-xl font-semibold">Administrator access required</h1>
+  </section>
+} @else {
+  <section class="mb-6">
+    <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Platform administration</p>
+    <div class="flex items-end justify-between gap-4">
+      <div>
+        <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Organizations</h1>
+        <p class="mb-0 mt-2 text-sm text-muted">Provision organizations and review the active organization catalog.</p>
+      </div>
+      <a routerLink="/admin/organizations/create" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground">New organization</a>
+    </div>
+  </section>
+
+  @if (errorMessage()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div> }
+  @if (successMessage()) { <div class="mb-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm" role="status">{{ successMessage() }}</div> }
+
+  <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+    @if (loading()) {
+      <div class="grid min-h-48 place-items-center text-sm text-muted">Loading organizations…</div>
+    } @else if (organizations().length === 0) {
+      <div class="grid min-h-48 place-items-center text-sm text-muted">No organizations are available yet.</div>
+    } @else {
+      <table class="w-full border-collapse text-left text-sm">
+        <thead class="bg-background/70 text-xs text-muted"><tr><th class="px-5 py-3 font-medium">Organization</th><th class="px-5 py-3 font-medium">Code</th></tr></thead>
+        <tbody>@for (organization of organizations(); track organization.id) { <tr class="border-t border-border"><td class="px-5 py-4 font-medium">{{ organization.name }}</td><td class="px-5 py-4 font-mono text-xs text-muted">{{ organization.code }}</td></tr> }</tbody>
+      </table>
+    }
+    @if (!loading() && totalCount() > 0) {
+      <app-pagination [page]="page()" [pageSize]="pageSize" [totalCount]="totalCount()" (pageChange)="changePage($event)" />
+    }
+  </section>
+}

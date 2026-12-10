@@ -1,0 +1,48 @@
+@if (!hasActiveOrganization()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
+    <h1 class="m-0 text-xl font-semibold">Choose an organization</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Select an assigned organization to create customer profiles.</p>
+  </section>
+} @else if (!canReadCustomers() || !canCreateCustomers()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+    <h1 class="m-0 text-xl font-semibold">Customer creation access unavailable</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Customer read and create permissions are required for this workflow.</p>
+  </section>
+} @else {
+  <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">People &amp; identity</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Create customer</h1>
+      <p class="mb-0 mt-2 text-sm text-muted">Start a profile with the basic information needed for customer and KYC workflows.</p>
+    </div>
+    <a routerLink="/customers/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to customers</a>
+  </section>
+
+  @if (pageError()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ pageError() }}</div>
+  }
+  @if (createError()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ createError() }}</div>
+  }
+
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <form #profileForm="ngForm" class="grid grid-cols-2 gap-4 max-[650px]:grid-cols-1" (ngSubmit)="createCustomer(profileForm)">
+      <app-select-field id="customer-type" name="customerType" label="Customer type" [options]="customerTypeOptions" [(ngModel)]="customerDraft.customerType" />
+
+      @if (customerDraft.customerType === CustomerType.Individual) {
+        <app-text-field id="customer-first-name" name="firstName" label="First name" required maxlength="100" autocomplete="given-name" [(ngModel)]="customerDraft.firstName" />
+        <app-text-field id="customer-last-name" name="lastName" label="Last name" required maxlength="100" autocomplete="family-name" [(ngModel)]="customerDraft.lastName" />
+      } @else {
+        <app-text-field class="col-span-2 max-[650px]:col-span-1" id="customer-organization-name" name="organizationName" label="Organization name" required maxlength="200" autocomplete="organization" [(ngModel)]="customerDraft.organizationName" />
+      }
+
+      <app-text-field id="customer-email" name="email" label="Email (optional)" type="email" maxlength="256" autocomplete="email" [(ngModel)]="customerDraft.email" />
+      <app-text-field id="customer-phone" name="phone" label="Phone (optional)" type="tel" maxlength="40" autocomplete="tel" [(ngModel)]="customerDraft.phone" />
+
+      <div class="col-span-2 flex justify-end gap-2 border-t border-border pt-4 max-[650px]:col-span-1">
+        <a routerLink="/customers/index" class="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+        <button type="submit" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50" [disabled]="profileForm.invalid || isCreatingCustomer()">{{ isCreatingCustomer() ? 'Creating…' : 'Create profile' }}</button>
+      </div>
+    </form>
+  </section>
+}

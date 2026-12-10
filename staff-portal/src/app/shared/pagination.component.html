@@ -1,0 +1,10 @@
+<nav class="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3" aria-label="Pagination">
+  <p class="m-0 text-xs text-muted" aria-live="polite">
+    Showing {{ firstItem }}–{{ lastItem }} of {{ totalCount }}
+  </p>
+  <div class="flex items-center gap-2">
+    <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:cursor-not-allowed disabled:opacity-50" [disabled]="page <= 1" (click)="previous()">Previous</button>
+    <span class="min-w-20 text-center text-xs text-muted">Page {{ page }} of {{ totalPages }}</span>
+    <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:cursor-not-allowed disabled:opacity-50" [disabled]="page >= totalPages" (click)="next()">Next</button>
+  </div>
+</nav>

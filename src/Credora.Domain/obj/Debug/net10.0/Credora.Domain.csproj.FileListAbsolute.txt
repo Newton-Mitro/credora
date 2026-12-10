@@ -1,0 +1,11 @@
+/home/newton/Documents/workspace/personal/credora/src/Credora.Domain/bin/Debug/net10.0/Credora.Domain.deps.json
+/home/newton/Documents/workspace/personal/credora/src/Credora.Domain/bin/Debug/net10.0/Credora.Domain.dll
+/home/newton/Documents/workspace/personal/credora/src/Credora.Domain/bin/Debug/net10.0/Credora.Domain.pdb
+/home/newton/Documents/workspace/personal/credora/src/Credora.Domain/obj/Debug/net10.0/Credora.Domain.GeneratedMSBuildEditorConfig.editorconfig
+/home/newton/Documents/workspace/personal/credora/src/Credora.Domain/obj/Debug/net10.0/Credora.Domain.AssemblyInfoInputs.cache
+/home/newton/Documents/workspace/personal/credora/src/Credora.Domain/obj/Debug/net10.0/Credora.Domain.AssemblyInfo.cs
+/home/newton/Documents/workspace/personal/credora/src/Credora.Domain/obj/Debug/net10.0/Credora.Domain.csproj.CoreCompileInputs.cache
+/home/newton/Documents/workspace/personal/credora/src/Credora.Domain/obj/Debug/net10.0/Credora.Domain.dll
+/home/newton/Documents/workspace/personal/credora/src/Credora.Domain/obj/Debug/net10.0/refint/Credora.Domain.dll
+/home/newton/Documents/workspace/personal/credora/src/Credora.Domain/obj/Debug/net10.0/Credora.Domain.pdb
+/home/newton/Documents/workspace/personal/credora/src/Credora.Domain/obj/Debug/net10.0/ref/Credora.Domain.dll

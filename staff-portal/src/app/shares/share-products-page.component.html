@@ -1,0 +1,86 @@
+@if (!hasActiveOrganization()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
+    <span class="mx-auto mb-4 grid size-12 place-items-center rounded-2xl border border-border bg-accent text-xl text-primary"><app-icon name="coins" /></span>
+    <h1 class="m-0 text-xl font-semibold">Choose an organization</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Select an assigned organization from the workspace header to manage share products.</p>
+  </section>
+} @else if (!canRead()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+    <span class="mx-auto mb-4 grid size-12 place-items-center rounded-2xl border border-border bg-accent text-xl text-primary"><app-icon name="coins" /></span>
+    <h1 class="m-0 text-xl font-semibold">Share product access unavailable</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Your role does not include permission to read or manage share products in this organization.</p>
+  </section>
+} @else {
+  <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Membership &amp; shares</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Share products</h1>
+      <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">Configure share classes and unit denominations in your organization’s currency. No minimum subscription or transactions are configured here.</p>
+    </div>
+    @if (canManage()) {
+      <a
+        routerLink="/share-products/create"
+        class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <app-icon name="plus" />
+        New share product
+      </a>
+    }
+  </section>
+
+  @if (pageError()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ pageError() }}</div>
+  }
+  @if (actionError()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ actionError() }}</div>
+  }
+  @if (successMessage()) {
+    <div class="mb-5 rounded-xl border border-primary/30 bg-accent px-4 py-3 text-sm text-foreground" role="status">{{ successMessage() }}</div>
+  }
+
+  <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+    <div class="flex items-center justify-between border-b border-border px-5 py-4">
+      <div>
+        <h2 class="m-0 text-base font-semibold">Product catalog</h2>
+        <p class="mb-0 mt-1 text-xs text-muted">{{ totalCount() }} configured product{{ totalCount() === 1 ? '' : 's' }}</p>
+      </div>
+    </div>
+    @if (isLoading()) {
+      <p class="px-5 py-8 text-center text-sm text-muted" role="status">Loading share products…</p>
+    } @else if (products().length === 0) {
+      <div class="px-5 py-10 text-center">
+        <p class="mb-1 text-sm font-medium">No share products yet</p>
+        <p class="m-0 text-sm text-muted">Create a product to configure its share class and denomination.</p>
+      </div>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[700px] text-left text-sm">
+          <thead class="bg-background text-xs uppercase tracking-wide text-muted">
+            <tr><th class="px-5 py-3 font-medium">Product</th><th class="px-5 py-3 font-medium">Share class</th><th class="px-5 py-3 font-medium">Unit denomination</th><th class="px-5 py-3 font-medium">Status</th>@if (canManage()) { <th class="px-5 py-3 text-right font-medium">Actions</th> }</tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            @for (product of products(); track product.id) {
+              <tr>
+                <td class="px-5 py-4"><p class="m-0 font-medium">{{ product.name }}</p><p class="mb-0 mt-1 text-xs text-muted">{{ product.code }}</p></td>
+                <td class="px-5 py-4">{{ product.shareClass }}</td>
+                <td class="px-5 py-4 tabular-nums">{{ formatValue(product) }}</td>
+                <td class="px-5 py-4"><span class="rounded-full px-2.5 py-1 text-xs font-medium" [class]="product.isActive ? 'bg-primary/10 text-primary' : 'bg-muted/15 text-muted'">{{ product.isActive ? 'Active' : 'Inactive' }}</span></td>
+                @if (canManage()) {
+                  <td class="px-5 py-4 text-right">
+                    <div class="inline-flex gap-2">
+                      <button type="button" (click)="editProduct(product)" [disabled]="isSaving() || processingProductId() !== null" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:opacity-50">Edit</button>
+                      <button type="button" (click)="toggleActive(product)" [disabled]="processingProductId() !== null || isSaving()" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:opacity-50">{{ processingProductId() === product.id ? 'Saving…' : product.isActive ? 'Deactivate' : 'Activate' }}</button>
+                    </div>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (!isLoading() && totalCount() > 0) {
+      <app-pagination [page]="page()" [pageSize]="pageSize" [totalCount]="totalCount()" (pageChange)="changePage($event)" />
+    }
+  </section>
+}

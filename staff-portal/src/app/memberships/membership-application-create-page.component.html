@@ -1,0 +1,46 @@
+@if (!hasActiveOrganization()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
+    <h1 class="m-0 text-xl font-semibold">Choose an organization</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Select an assigned organization to start a membership application.</p>
+  </section>
+} @else if (!canStartApplication()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+    <h1 class="m-0 text-xl font-semibold">Membership application access unavailable</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Membership read, membership apply, and customer read permissions are required.</p>
+  </section>
+} @else {
+  <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">People &amp; membership</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">New membership application</h1>
+      <p class="mb-0 mt-2 text-sm text-muted">Start a draft for a verified customer who does not already have an application.</p>
+    </div>
+    <a routerLink="/membership-applications/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to applications</a>
+  </section>
+
+  @if (pageError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ pageError() }}</div> }
+  @if (actionError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ actionError() }}</div> }
+  @if (customerError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ customerError() }}</div> }
+
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <form #applicationForm="ngForm" class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]" (ngSubmit)="createApplication(applicationForm)">
+      <app-select-field
+        id="membership-customer"
+        name="customerId"
+        label="Verified customer"
+        [options]="verifiedCustomerOptions()"
+        [placeholder]="isLoadingCustomers() ? 'Loading customers…' : 'Choose a customer'"
+        [(ngModel)]="customerIdDraft"
+        required
+        [disabled]="isLoadingCustomers() || isCreating() || availableCustomers().length === 0"
+      />
+      <div class="flex items-end gap-2">
+        <a routerLink="/membership-applications/index" class="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+        <button type="submit" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50" [disabled]="applicationForm.invalid || isCreating() || isLoadingCustomers() || availableCustomers().length === 0">{{ isCreating() ? 'Creating…' : 'Create draft' }}</button>
+      </div>
+      @if (availableCustomers().length === 0 && !isLoadingCustomers()) {
+        <p class="m-0 text-xs text-muted sm:col-span-2">There are no verified customers available for a new application.</p>
+      }
+    </form>
+  </section>
+}

@@ -1,0 +1,83 @@
+<div class="credora-field">
+  @if (label) {
+    <label [for]="id" class="credora-field-label">
+      {{ label }}
+      @if (required) { <span aria-hidden="true" class="text-primary">*</span> }
+    </label>
+  }
+  <div class="relative">
+    <button
+      #trigger
+      [id]="id"
+      type="button"
+      role="combobox"
+      aria-haspopup="listbox"
+      [attr.aria-expanded]="isOpen"
+      [attr.aria-controls]="id + '-listbox'"
+      [attr.aria-activedescendant]="!showSearch && isOpen ? activeOptionId : null"
+      [attr.aria-describedby]="hint ? id + '-hint' : null"
+      [attr.aria-required]="required"
+      [attr.aria-label]="label ? null : id"
+      [class]="('credora-field-control flex items-center justify-between gap-3 text-left ' + controlClass).trim()"
+      [disabled]="isDisabled"
+      (click)="toggleDropdown()"
+      (keydown)="handleTriggerKeydown($event)"
+    >
+      <span [class]="selectedIndex === '' ? 'text-muted' : ''">
+        {{ selectedIndex === '' ? placeholder : selectedOptionLabel }}
+      </span>
+      <svg aria-hidden="true" class="size-4 shrink-0 text-muted transition-transform" [class.rotate-180]="isOpen" viewBox="0 0 20 20" fill="none">
+        <path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" />
+      </svg>
+    </button>
+
+    @if (isOpen) {
+      <div class="absolute left-0 right-0 top-full z-50 mt-1 rounded-xl border border-border bg-surface p-2 shadow-xl">
+        @if (showSearch) {
+          <input
+            #searchInput
+            [id]="id + '-search'"
+            type="search"
+            [value]="searchQuery"
+            [placeholder]="searchPlaceholder"
+            [disabled]="isDisabled"
+            [attr.aria-label]="'Filter ' + (label || id)"
+            [attr.aria-controls]="id + '-listbox'"
+            [attr.aria-activedescendant]="activeOptionId"
+            class="credora-field-control mb-2"
+            (input)="updateSearch($event)"
+            (keydown)="handleSearchKeydown($event)"
+          >
+        }
+        <div
+          [id]="id + '-listbox'"
+          role="listbox"
+          [attr.aria-label]="label"
+          class="max-h-60 overflow-y-auto"
+        >
+          @for (entry of filteredOptions; track entry.index; let index = $index) {
+            <div
+              [id]="optionId(entry.index)"
+              role="option"
+              [attr.aria-selected]="isSelectedOption(entry.index)"
+              [attr.aria-disabled]="entry.option.disabled || null"
+              [class]="index === activeOptionIndex ? 'bg-accent/40' : 'bg-transparent'"
+              class="cursor-pointer rounded-lg px-3 py-2 text-sm text-foreground hover:bg-accent/30"
+              [class.cursor-not-allowed]="entry.option.disabled"
+              [class.opacity-50]="entry.option.disabled"
+              (click)="selectOption(entry)"
+              (mouseenter)="setActiveOption(index)"
+            >
+              {{ entry.option.label }}
+            </div>
+          } @empty {
+            <span class="credora-field-hint px-3 py-2" role="status">{{ noResultsText }}</span>
+          }
+        </div>
+      </div>
+    }
+  </div>
+  @if (hint) {
+    <span [id]="id + '-hint'" class="credora-field-hint">{{ hint }}</span>
+  }
+</div>

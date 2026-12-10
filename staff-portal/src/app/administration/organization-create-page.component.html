@@ -1,0 +1,32 @@
+@if (!isAdministrator()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+    <h1 class="m-0 text-xl font-semibold">Administrator access required</h1>
+  </section>
+} @else {
+  <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Platform administration</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Create organization</h1>
+      <p class="mb-0 mt-2 text-sm text-muted">Set up the organization profile and base currency.</p>
+    </div>
+    <a routerLink="/admin/organizations/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to organizations</a>
+  </section>
+
+  @if (errorMessage()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div> }
+
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <form #organizationForm="ngForm" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="create(organizationForm)">
+      <app-text-field id="organization-code" name="code" label="Organization code" [uppercase]="true" required minlength="2" maxlength="30" [(ngModel)]="draft.code" />
+      <app-text-field id="organization-name" name="name" label="Organization name" required minlength="2" maxlength="200" [(ngModel)]="draft.name" />
+      <app-text-field id="organization-currency" name="currencyCode" label="Currency code" [uppercase]="true" required minlength="3" maxlength="3" pattern="[A-Za-z]{3}" [(ngModel)]="draft.currencyCode" />
+      <app-text-field id="organization-email" name="organizationEmail" label="Organization email" type="email" maxlength="256" [(ngModel)]="draft.email" />
+      <app-text-field id="organization-registration" name="registrationNumber" label="Registration number" maxlength="100" [(ngModel)]="draft.registrationNumber" />
+      <app-text-field id="organization-phone" name="phone" label="Phone" type="tel" maxlength="50" [(ngModel)]="draft.phone" />
+      <app-text-field class="sm:col-span-2" id="organization-address" name="address" label="Address" maxlength="300" [(ngModel)]="draft.address" />
+      <div class="flex justify-end gap-2 border-t border-border pt-4 sm:col-span-2">
+        <a routerLink="/admin/organizations/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+        <button type="submit" [disabled]="organizationForm.invalid || creating()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50">{{ creating() ? 'Creating…' : 'Create organization' }}</button>
+      </div>
+    </form>
+  </section>
+}

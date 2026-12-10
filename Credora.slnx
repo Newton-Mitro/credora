@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Credora.Api/Credora.Api.csproj" />
+    <Project Path="src/Credora.Application/Credora.Application.csproj" />
+    <Project Path="src/Credora.Domain/Credora.Domain.csproj" />
+    <Project Path="src/Credora.Infrastructure/Credora.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Credora.Tests/Credora.Tests.csproj" />
+  </Folder>
+</Solution>
