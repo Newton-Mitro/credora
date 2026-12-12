@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { AppIconComponent } from '../shared/app-icon.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import {
   BalanceSheet,
   FinancialStatements,
@@ -12,7 +13,7 @@ import {
 
 @Component({
   selector: 'app-financial-statements-page',
-  imports: [FormsModule, AppIconComponent],
+  imports: [FormsModule, AppIconComponent, TextFieldComponent],
   templateUrl: './financial-statements-page.component.html',
 })
 export class FinancialStatementsPageComponent {

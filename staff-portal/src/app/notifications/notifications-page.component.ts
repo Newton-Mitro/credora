@@ -1,7 +1,11 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { SelectFieldComponent } from '../shared/forms/select-field.component';
+import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import {
   NotificationChannel,
   NotificationMessage,
@@ -11,15 +15,19 @@ import {
 
 @Component({
   selector: 'app-notifications-page',
-  imports: [FormsModule],
+  imports: [FormsModule, SelectFieldComponent, TextareaFieldComponent, TextFieldComponent],
   templateUrl: './notifications-page.component.html',
 })
 export class NotificationsPageComponent {
   private readonly auth = inject(AuthService);
   private readonly api = inject(NotificationsApiService);
+  private readonly route = inject(ActivatedRoute);
   protected readonly templates = signal<NotificationTemplate[]>([]);
   protected readonly messages = signal<NotificationMessage[]>([]);
   protected readonly activeSection = signal<'templates' | 'messages'>('templates');
+  protected readonly pageTitle = computed(() =>
+    this.activeSection() === 'templates' ? 'Notification templates' : 'Delivery log',
+  );
   protected readonly isSaving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly success = signal<string | null>(null);
@@ -49,6 +57,9 @@ export class NotificationsPageComponent {
   };
 
   constructor() {
+    if (this.route.snapshot.data['section'] === 'messages') {
+      this.activeSection.set('messages');
+    }
     effect(() => {
       const organizationId = this.auth.activeOrganizationId();
       if (organizationId && this.canRead()) this.load();
@@ -57,10 +68,6 @@ export class NotificationsPageComponent {
         this.messages.set([]);
       }
     });
-  }
-
-  protected setSection(section: 'templates' | 'messages'): void {
-    this.activeSection.set(section);
   }
 
   protected saveTemplate(): void {
@@ -114,14 +121,17 @@ export class NotificationsPageComponent {
   }
 
   private load(): void {
-    this.api.templates().subscribe({
-      next: (templates) => this.templates.set(templates),
-      error: (error) => this.error.set(this.describeError(error)),
-    });
-    this.api.messages().subscribe({
-      next: (messages) => this.messages.set(messages),
-      error: (error) => this.error.set(this.describeError(error)),
-    });
+    if (this.activeSection() === 'templates') {
+      this.api.templates().subscribe({
+        next: (templates) => this.templates.set(templates),
+        error: (error) => this.error.set(this.describeError(error)),
+      });
+    } else {
+      this.api.messages().subscribe({
+        next: (messages) => this.messages.set(messages),
+        error: (error) => this.error.set(this.describeError(error)),
+      });
+    }
   }
 
   private replaceMessage(updated: NotificationMessage): void {

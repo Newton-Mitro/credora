@@ -10,7 +10,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
     useExisting: forwardRef(() => FileFieldComponent),
     multi: true,
   }],
-  host: { class: 'block min-w-0' },
+  host: { class: 'block min-w-0', '[attr.id]': 'null' },
 })
 export class FileFieldComponent implements ControlValueAccessor {
   @Input({ required: true }) id = '';

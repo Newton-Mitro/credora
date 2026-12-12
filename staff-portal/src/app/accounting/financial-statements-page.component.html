@@ -15,14 +15,8 @@
 
 <section class="mb-5 rounded-2xl border border-border bg-surface p-5 shadow-sm">
   <form class="grid gap-4 md:grid-cols-3" (ngSubmit)="load()">
-    <label class="grid gap-1.5 text-sm">
-      <span class="font-medium">Period from</span>
-      <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="fromDate" [(ngModel)]="filters.fromDate" />
-    </label>
-    <label class="grid gap-1.5 text-sm">
-      <span class="font-medium">Period / balance sheet through</span>
-      <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="toDate" [(ngModel)]="filters.toDate" />
-    </label>
+    <app-text-field id="financial-statements-from-date" name="fromDate" label="Period from" type="date" [(ngModel)]="filters.fromDate" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+    <app-text-field id="financial-statements-to-date" name="toDate" label="Period / balance sheet through" type="date" [(ngModel)]="filters.toDate" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
     <div class="flex items-end">
       <button type="submit" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"><app-icon name="search" />Apply filters</button>
     </div>

@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { GeneralLedgerApiService, GeneralLedgerEntry } from './general-ledger-api.service';
 
 @Component({
   selector: 'app-general-ledger-page',
-  imports: [FormsModule, PaginationComponent],
+  imports: [FormsModule, PaginationComponent, TextFieldComponent],
   templateUrl: './general-ledger-page.component.html',
 })
 export class GeneralLedgerPageComponent {

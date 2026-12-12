@@ -16,7 +16,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
     useExisting: forwardRef(() => TextareaFieldComponent),
     multi: true,
   }],
-  host: { class: 'block min-w-0' },
+  host: { class: 'block min-w-0', '[attr.id]': 'null' },
 })
 export class TextareaFieldComponent implements ControlValueAccessor {
   @Input({ required: true }) id = '';

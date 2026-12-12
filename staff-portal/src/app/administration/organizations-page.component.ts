@@ -6,6 +6,7 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import {
   CreateOrganizationPayload,
   InvitationsApiService,
@@ -14,7 +15,7 @@ import {
 
 @Component({
   selector: 'app-organizations-page',
-  imports: [FormsModule, RouterLink, PaginationComponent],
+  imports: [FormsModule, RouterLink, PaginationComponent, TextFieldComponent],
   templateUrl: './organizations-page.component.html',
 })
 export class OrganizationsPageComponent {

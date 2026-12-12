@@ -1,27 +1,20 @@
 <section class="space-y-6">
   <div>
     <p class="m-0 text-xs font-semibold uppercase tracking-[.14em] text-primary">Communication</p>
-    <h1 class="mb-0 mt-1 text-2xl font-bold">Notifications</h1>
+    <h1 class="mb-0 mt-1 text-2xl font-bold">{{ pageTitle() }}</h1>
   </div>
 
   @if (error()) { <div class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{{ error() }}</div> }
   @if (success()) { <div class="rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">{{ success() }}</div> }
 
-  <div class="flex gap-2 border-b border-border">
-    <button type="button" class="px-4 py-3 text-sm font-semibold" [class.text-primary]="activeSection() === 'templates'" (click)="setSection('templates')">Templates</button>
-    <button type="button" class="px-4 py-3 text-sm font-semibold" [class.text-primary]="activeSection() === 'messages'" (click)="setSection('messages')">Delivery log</button>
-  </div>
-
   @if (activeSection() === 'templates') {
     @if (canManage()) {
       <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-3" (ngSubmit)="saveTemplate()">
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="templateDraft.code" name="code" placeholder="Template code" required>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="templateDraft.name" name="name" placeholder="Template name" required>
-        <select class="rounded-xl border border-border px-3 py-2" [(ngModel)]="templateDraft.channel" name="channel">
-          @for (channel of channels; track channel.value) { <option [ngValue]="channel.value">{{ channel.label }}</option> }
-        </select>
-        <input class="rounded-xl border border-border px-3 py-2 md:col-span-2" [(ngModel)]="templateDraft.subject" name="subject" placeholder="Subject" required>
-        <textarea class="min-h-24 rounded-xl border border-border px-3 py-2 md:col-span-3" [(ngModel)]="templateDraft.body" name="body" placeholder="Message body" required></textarea>
+        <app-text-field id="notification-template-code" name="code" label="Template code" [(ngModel)]="templateDraft.code" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="notification-template-name" name="name" label="Template name" [(ngModel)]="templateDraft.name" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-select-field id="notification-template-channel" name="channel" label="Channel" [options]="channels" [(ngModel)]="templateDraft.channel" [searchable]="false" />
+        <app-text-field class="md:col-span-2" id="notification-template-subject" name="subject" label="Subject" [(ngModel)]="templateDraft.subject" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-textarea-field class="md:col-span-3" id="notification-template-body" name="body" label="Message body" [(ngModel)]="templateDraft.body" required controlClass="min-h-24 rounded-xl border border-border px-3 py-2" />
         <button type="submit" class="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Create template</button>
       </form>
     }
@@ -36,12 +29,10 @@
   @if (activeSection() === 'messages') {
     @if (canManage()) {
       <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-3" (ngSubmit)="enqueueMessage()">
-        <select class="rounded-xl border border-border px-3 py-2" [(ngModel)]="messageDraft.channel" name="messageChannel">
-          @for (channel of channels; track channel.value) { <option [ngValue]="channel.value">{{ channel.label }}</option> }
-        </select>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="messageDraft.recipient" name="recipient" placeholder="Recipient" required>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="messageDraft.subject" name="messageSubject" placeholder="Subject" required>
-        <textarea class="min-h-24 rounded-xl border border-border px-3 py-2 md:col-span-2" [(ngModel)]="messageDraft.body" name="messageBody" placeholder="Message body" required></textarea>
+        <app-select-field id="notification-message-channel" name="messageChannel" label="Channel" [options]="channels" [(ngModel)]="messageDraft.channel" [searchable]="false" />
+        <app-text-field id="notification-recipient" name="recipient" label="Recipient" [(ngModel)]="messageDraft.recipient" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="notification-subject" name="messageSubject" label="Subject" [(ngModel)]="messageDraft.subject" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-textarea-field class="md:col-span-2" id="notification-message-body" name="messageBody" label="Message body" [(ngModel)]="messageDraft.body" required controlClass="min-h-24 rounded-xl border border-border px-3 py-2" />
         <button type="submit" class="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Queue notification</button>
       </form>
     }

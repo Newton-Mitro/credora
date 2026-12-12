@@ -6,6 +6,8 @@ import { AuthService } from '../auth/auth.service';
 import { PaginationComponent } from '../shared/pagination.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
+import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import {
   ChartAccountType,
   ChartOfAccount,
@@ -27,7 +29,7 @@ interface JournalVoucherLineDraft {
 
 @Component({
   selector: 'app-journal-vouchers-page',
-  imports: [FormsModule, PaginationComponent, SelectFieldComponent],
+  imports: [FormsModule, PaginationComponent, SelectFieldComponent, TextareaFieldComponent, TextFieldComponent],
   templateUrl: './journal-vouchers-page.component.html',
 })
 export class JournalVouchersPageComponent {

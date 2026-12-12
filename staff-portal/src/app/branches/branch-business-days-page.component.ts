@@ -1,17 +1,19 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
+import { SelectFieldComponent } from '../shared/forms/select-field.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { Branch, BranchesApiService } from './branches-api.service';
 import { BranchBusinessDay, BranchBusinessDaysApiService } from './branch-business-days-api.service';
 
 @Component({
   selector: 'app-branch-business-days-page',
-  imports: [DatePipe, FormsModule, PaginationComponent],
+  imports: [DatePipe, FormsModule, PaginationComponent, SelectFieldComponent, TextFieldComponent],
   templateUrl: './branch-business-days-page.component.html',
 })
 export class BranchBusinessDaysPageComponent {
@@ -19,6 +21,18 @@ export class BranchBusinessDaysPageComponent {
   private readonly branchesApi = inject(BranchesApiService);
   private readonly api = inject(BranchBusinessDaysApiService);
   protected readonly branches = signal<Branch[]>([]);
+  protected readonly activeBranchOptions = computed(() =>
+    this.branches()
+      .filter((branch) => branch.isActive)
+      .map((branch) => ({ value: branch.id, label: `${branch.code} — ${branch.name}` })),
+  );
+  protected readonly branchFilterOptions = computed(() => [
+    { value: '', label: 'All branches' },
+    ...this.branches().map((branch) => ({
+      value: branch.id,
+      label: `${branch.code} — ${branch.name}`,
+    })),
+  ]);
   protected readonly businessDays = signal<BranchBusinessDay[]>([]);
   protected readonly page = signal(1);
   protected readonly pageSize = DEFAULT_PAGE_SIZE;

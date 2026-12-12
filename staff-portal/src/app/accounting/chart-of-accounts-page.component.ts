@@ -3,7 +3,9 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { CheckboxFieldComponent } from '../shared/forms/checkbox-field.component';
 import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import {
   ChartAccountType,
   ChartOfAccount,
@@ -15,7 +17,7 @@ import {
 
 @Component({
   selector: 'app-chart-of-accounts-page',
-  imports: [FormsModule, SelectFieldComponent],
+  imports: [FormsModule, CheckboxFieldComponent, SelectFieldComponent, TextFieldComponent],
   templateUrl: './chart-of-accounts-page.component.html',
 })
 export class ChartOfAccountsPageComponent {

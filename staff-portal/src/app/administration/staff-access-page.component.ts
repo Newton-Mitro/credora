@@ -30,11 +30,33 @@ export class StaffAccessPageComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   protected readonly isAdministrator = signal(this.auth.currentUser()?.isPlatformAdministrator ?? false);
+  protected readonly activeSection = signal<'invitations' | 'roles' | 'assignments'>('invitations');
+  protected readonly pageTitle = computed(() => {
+    if (this.isAdministrator()) return 'Invite organization owner';
+    switch (this.activeSection()) {
+      case 'invitations': return 'Staff invitations';
+      case 'roles': return 'Roles & permissions';
+      case 'assignments': return 'Staff assignments';
+    }
+  });
+  protected readonly pageDescription = computed(() => {
+    if (this.isAdministrator()) return 'Set organization staff capacity and invite its owner with all organization permissions.';
+    switch (this.activeSection()) {
+      case 'invitations': return 'Invite organization staff and assign a role before access is granted.';
+      case 'roles': return 'Create roles and control the permissions available to your staff.';
+      case 'assignments': return 'Review staff access and update each staff member’s organization role.';
+    }
+  });
   protected readonly canManageOrganizationAccess = computed(() =>
     this.auth.hasActiveOrganizationPermission('organization.staff.manage'),
   );
   protected readonly canAccessStaffPage = computed(() =>
     this.isAdministrator() || this.canManageOrganizationAccess(),
+  );
+  protected readonly canAccessCurrentSection = computed(() =>
+    this.activeSection() === 'invitations'
+      ? this.canAccessStaffPage()
+      : this.canManageRoles(),
   );
   protected readonly canManageRoles = computed(() =>
     !this.isAdministrator() && this.canManageOrganizationAccess(),
@@ -145,8 +167,12 @@ export class StaffAccessPageComponent {
   ];
 
   constructor() {
+    const section = this.route.snapshot.data['section'];
+    if (section === 'roles' || section === 'assignments') {
+      this.activeSection.set(section);
+    }
     if (this.isAdministrator()) {
-      this.loadOrganizations();
+      if (this.activeSection() === 'invitations') this.loadOrganizations();
     } else if (this.canManageOrganizationAccess()) {
       const organizationId = this.auth.activeOrganizationId();
       if (organizationId) this.changeOrganization(organizationId);
@@ -166,10 +192,10 @@ export class StaffAccessPageComponent {
     this.successMessage.set(null);
     this.pageError.set(null);
     if (organizationId) {
-      this.loadCapacity(organizationId);
+      if (this.activeSection() === 'invitations') this.loadCapacity(organizationId);
       if (!this.isAdministrator()) {
         this.loadRoles(organizationId);
-        this.loadAssignments(organizationId);
+        if (this.activeSection() === 'assignments') this.loadAssignments(organizationId);
       }
     }
   }
@@ -264,7 +290,7 @@ export class StaffAccessPageComponent {
         this.roleDraft = { code: '', name: '' };
         this.rolePermissions.set([]);
         form.resetForm(this.roleDraft);
-        void this.router.navigateByUrl('/admin/staff-access/index');
+        void this.router.navigateByUrl('/admin/staff-access/roles');
       },
       error: (error: unknown) => this.pageError.set(this.describeError(error)),
     });

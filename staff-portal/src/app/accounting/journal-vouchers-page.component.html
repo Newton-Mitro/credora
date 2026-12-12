@@ -25,18 +25,9 @@
     </div>
     <form #voucherForm="ngForm" (ngSubmit)="save(voucherForm)" class="grid gap-4">
       <div class="grid gap-4 md:grid-cols-3">
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Transaction date</span>
-          <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="transactionDate" [(ngModel)]="draft.transactionDate" required />
-        </label>
-        <label class="grid gap-1.5 text-sm md:col-span-2">
-          <span class="font-medium">Description</span>
-          <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="description" [(ngModel)]="draft.description" required maxlength="300" />
-        </label>
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Reference (optional)</span>
-          <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="reference" [(ngModel)]="draft.reference" maxlength="100" />
-        </label>
+        <app-text-field id="voucher-transaction-date" name="transactionDate" label="Transaction date" type="date" [(ngModel)]="draft.transactionDate" required controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+        <app-text-field class="md:col-span-2" id="voucher-description" name="description" label="Description" [(ngModel)]="draft.description" required maxlength="300" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+        <app-text-field id="voucher-reference" name="reference" label="Reference (optional)" [(ngModel)]="draft.reference" maxlength="100" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
       </div>
 
       <div class="overflow-x-auto rounded-xl border border-border">
@@ -75,25 +66,26 @@
                   />
                 </td>
                 <td class="min-w-44 px-3 py-3">
-                  <label class="sr-only" [for]="'voucher-amount-' + index">Amount</label>
-                  <input
-                    class="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+                  <app-text-field
                     [id]="'voucher-amount-' + index"
                     [name]="'amount-' + index"
-                    type="text"
-                    inputmode="decimal"
+                    label="Amount"
+                    labelClass="sr-only"
+                    inputMode="decimal"
                     maxlength="19"
                     pattern="[0-9]+([.][0-9]{1,4})?"
+                    controlClass="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
                     [(ngModel)]="line.amount"
                     required
                   />
                 </td>
                 <td class="min-w-48 px-3 py-3">
-                  <label class="sr-only" [for]="'voucher-line-description-' + index">Line description</label>
-                  <input
-                    class="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+                  <app-text-field
                     [id]="'voucher-line-description-' + index"
                     [name]="'line-description-' + index"
+                    label="Line description"
+                    labelClass="sr-only"
+                    controlClass="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
                     [(ngModel)]="line.description"
                     maxlength="150"
                   />
@@ -128,10 +120,7 @@
 
 @if (canPost()) {
   <div class="mb-5 flex flex-wrap items-end gap-3">
-    <label class="grid gap-1.5 text-sm">
-      <span class="font-medium">Posting date</span>
-      <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="postingDate" [(ngModel)]="postingDate" />
-    </label>
+    <app-text-field id="voucher-posting-date" name="postingDate" label="Posting date" type="date" [(ngModel)]="postingDate" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
     <p class="m-0 pb-2 text-xs text-muted">The date must fall within an open accounting period.</p>
   </div>
 }
@@ -146,26 +135,8 @@
       </p>
     </div>
     <form #reversalForm="ngForm" (ngSubmit)="createReversal(reversalForm)" class="grid gap-4 md:grid-cols-2">
-      <label class="grid gap-1.5 text-sm">
-        <span class="font-medium">Reversal transaction date</span>
-        <input
-          class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
-          type="date"
-          name="reversalTransactionDate"
-          [(ngModel)]="reversalTransactionDate"
-          required
-        />
-      </label>
-      <label class="grid gap-1.5 text-sm md:col-span-2">
-        <span class="font-medium">Reason</span>
-        <textarea
-          class="min-h-24 rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
-          name="reversalReason"
-          [(ngModel)]="reversalReason"
-          required
-          maxlength="500"
-        ></textarea>
-      </label>
+      <app-text-field id="reversal-transaction-date" name="reversalTransactionDate" label="Reversal transaction date" type="date" [(ngModel)]="reversalTransactionDate" required controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+      <app-textarea-field class="md:col-span-2" id="reversal-reason" name="reversalReason" label="Reason" [(ngModel)]="reversalReason" required maxlength="500" controlClass="min-h-24 rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
       <div class="flex flex-wrap gap-2 md:col-span-2">
         <button type="submit" [disabled]="reversalSaving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
           {{ reversalSaving() ? 'Creating…' : 'Create reversal draft' }}

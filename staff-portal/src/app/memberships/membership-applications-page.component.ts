@@ -6,7 +6,9 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppIconComponent } from '../shared/app-icon.component';
+import { SelectFieldComponent } from '../shared/forms/select-field.component';
 import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
 import {
@@ -29,7 +31,7 @@ import { ShareProduct, ShareProductsApiService } from '../shares/share-products-
 
 @Component({
   selector: 'app-membership-applications-page',
-  imports: [DatePipe, DecimalPipe, FormsModule, AppIconComponent, RouterLink, PaginationComponent, TextareaFieldComponent],
+  imports: [DatePipe, DecimalPipe, FormsModule, AppIconComponent, RouterLink, PaginationComponent, SelectFieldComponent, TextareaFieldComponent, TextFieldComponent],
   templateUrl: './membership-applications-page.component.html',
 })
 export class MembershipApplicationsPageComponent {
@@ -89,6 +91,12 @@ export class MembershipApplicationsPageComponent {
   protected readonly applications = signal<MembershipApplication[]>([]);
   protected readonly customers = signal<CustomerSummary[]>([]);
   protected readonly shareProducts = signal<ShareProduct[]>([]);
+  protected readonly shareProductOptions = computed(() =>
+    this.shareProducts().map((product) => ({
+      value: product.id,
+      label: `${product.code} · ${product.name} (${product.currencyCode})`,
+    })),
+  );
   protected readonly isLoadingApplications = signal(false);
   protected readonly isLoadingCustomers = signal(false);
   protected readonly isCreating = signal(false);

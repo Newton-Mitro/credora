@@ -121,9 +121,31 @@ export class AdminLayoutComponent {
         this.hasActiveOrganizationPermission('branches.teller-sessions.read') ||
         this.hasActiveOrganizationPermission('branches.teller-sessions.open') ||
         this.hasActiveOrganizationPermission('branches.teller-sessions.close') ||
-        this.hasActiveOrganizationPermission('branches.teller-cash-transactions.record') ||
-        this.hasActiveOrganizationPermission('branches.teller-cash-transactions.approve')
+        this.hasActiveOrganizationPermission('branches.teller-sessions.transfer')
       );
+  }
+
+  protected hasTellerTransferAccess(): boolean {
+    return this.hasTellerSessionAccess();
+  }
+
+  protected hasTellerCashTransactionAccess(): boolean {
+    const canReadDepositAccounts = this.hasActiveOrganizationPermission('deposit-accounts.read') &&
+      this.hasActiveOrganizationPermission('customers.read') &&
+      (
+        this.hasActiveOrganizationPermission('deposit-products.read') ||
+        this.hasActiveOrganizationPermission('deposit-products.manage')
+      );
+    const canUseTellerSessions =
+      this.hasActiveOrganizationPermission('branches.teller-sessions.read') ||
+      this.hasActiveOrganizationPermission('branches.teller-sessions.open');
+    const canAccessCashTransactions =
+      this.hasActiveOrganizationPermission('branches.teller-cash-transactions.record') ||
+      this.hasActiveOrganizationPermission('branches.teller-cash-transactions.approve');
+    return this.hasActiveOrganizationPermission('branches.read') &&
+      canReadDepositAccounts &&
+      canUseTellerSessions &&
+      canAccessCashTransactions;
   }
 
   protected hasChartOfAccountsAccess(): boolean {
@@ -150,9 +172,13 @@ export class AdminLayoutComponent {
       this.hasActiveOrganizationPermission('inventory.manage');
   }
 
-  protected hasHRAccess(): boolean {
+  protected hasHREmployeeAccess(): boolean {
     return this.hasActiveOrganizationPermission('hr.read') ||
-      this.hasActiveOrganizationPermission('hr.manage') ||
+      this.hasActiveOrganizationPermission('hr.manage');
+  }
+
+  protected hasPayrollAccess(): boolean {
+    return this.hasHREmployeeAccess() ||
       this.hasActiveOrganizationPermission('hr.payroll.manage') ||
       this.hasActiveOrganizationPermission('hr.payroll.approve');
   }
@@ -174,7 +200,8 @@ export class AdminLayoutComponent {
       | 'branches'
       | 'business-days'
       | 'teller-sessions'
-      | 'staff-access'
+      | 'teller-transfers'
+      | 'teller-cash-transactions'
       | 'customers'
       | 'membership-applications'
       | 'members'
@@ -191,8 +218,17 @@ export class AdminLayoutComponent {
       | 'account-balances'
       | 'accounting-periods'
       | 'inventory'
+      | 'inventory-suppliers'
+      | 'inventory-locations'
+      | 'inventory-items'
       | 'hr'
-      | 'notifications'
+      | 'hr-employees'
+      | 'hr-payroll'
+      | 'notification-templates'
+      | 'notification-delivery'
+      | 'staff-invitations'
+      | 'staff-roles'
+      | 'staff-assignments'
       | 'security',
   ): boolean {
     const path = this.activePath();
@@ -204,13 +240,23 @@ export class AdminLayoutComponent {
       case 'branches':
         return path !== '/branches/business-days' &&
           path !== '/branches/teller-sessions' &&
+          path !== '/branches/teller-transfers' &&
+          path !== '/branches/teller-cash-transactions' &&
           this.matchesResourceRoute(path, '/branches');
       case 'business-days':
         return path === '/branches/business-days';
       case 'teller-sessions':
         return path === '/branches/teller-sessions';
-      case 'staff-access':
-        return this.matchesResourceRoute(path, '/admin/staff-access');
+      case 'teller-transfers':
+        return path === '/branches/teller-transfers';
+      case 'teller-cash-transactions':
+        return path === '/branches/teller-cash-transactions';
+      case 'staff-invitations':
+        return path === '/admin/staff-access/invitations';
+      case 'staff-roles':
+        return path === '/admin/staff-access/roles' || path === '/admin/staff-access/create';
+      case 'staff-assignments':
+        return path === '/admin/staff-access/assignments';
       case 'customers':
         return this.matchesResourceRoute(path, '/customers');
       case 'membership-applications':
@@ -244,10 +290,22 @@ export class AdminLayoutComponent {
         return path === '/accounting/periods';
       case 'inventory':
         return path === '/inventory';
+      case 'inventory-suppliers':
+        return path === '/inventory/suppliers';
+      case 'inventory-locations':
+        return path === '/inventory/locations';
+      case 'inventory-items':
+        return path === '/inventory/items';
       case 'hr':
         return path === '/hr';
-      case 'notifications':
-        return path === '/notifications';
+      case 'hr-employees':
+        return path === '/hr/employees';
+      case 'hr-payroll':
+        return path === '/hr/payroll';
+      case 'notification-templates':
+        return path === '/notifications/templates';
+      case 'notification-delivery':
+        return path === '/notifications/delivery';
       case 'security':
         return path === '/account/security';
     }
@@ -289,6 +347,8 @@ export class AdminLayoutComponent {
       { path: '/membership-applications', title: 'Membership applications', icon: 'fileCheck', createTitle: 'New membership application' },
       { path: '/members', title: 'Members', icon: 'userCheck' },
       { path: '/branches/business-days', title: 'Business days', icon: 'calendar' },
+      { path: '/branches/teller-transfers', title: 'Cash transfers', icon: 'moneyTransfer' },
+      { path: '/branches/teller-cash-transactions', title: 'Cash transactions', icon: 'moneyTransfer' },
       { path: '/branches/teller-sessions', title: 'Teller sessions', icon: 'moneyTransfer' },
       { path: '/branches', title: 'Branches', icon: 'location', createTitle: 'Create branch' },
       { path: '/share-products', title: 'Share products', icon: 'coins', createTitle: 'Create share product', editTitle: 'Edit share product' },
@@ -303,21 +363,39 @@ export class AdminLayoutComponent {
       { path: '/accounting/financial-statements', title: 'Financial statements', icon: 'chartColumn' },
       { path: '/accounting/account-balances', title: 'Account balances', icon: 'wallet' },
       { path: '/accounting/periods', title: 'Accounting periods', icon: 'clock' },
+      { path: '/inventory/suppliers', title: 'Suppliers', icon: 'boxes' },
+      { path: '/inventory/locations', title: 'Inventory locations', icon: 'location' },
+      { path: '/inventory/items', title: 'Inventory items', icon: 'boxes' },
       { path: '/inventory', title: 'Inventory & procurement', icon: 'boxes' },
+      { path: '/hr/employees', title: 'Employees', icon: 'peopleGroup' },
+      { path: '/hr/payroll', title: 'Payroll', icon: 'moneyTransfer' },
       { path: '/hr', title: 'HR & payroll', icon: 'peopleGroup' },
-      { path: '/notifications', title: 'Notifications', icon: 'bell' },
+      { path: '/notifications/templates', title: 'Notification templates', icon: 'bell' },
+      { path: '/notifications/delivery', title: 'Delivery log', icon: 'bell' },
       { path: '/account/security', title: 'Security', icon: 'lock' },
       { path: '/admin/organizations', title: 'Organizations', icon: 'building', createTitle: 'Create organization' },
+      {
+        path: '/admin/staff-access/invitations',
+        title: this.auth.currentUser()?.isPlatformAdministrator ? 'Invite organization owner' : 'Staff invitations',
+        icon: 'users',
+      },
+      { path: '/admin/staff-access/roles', title: 'Staff roles', icon: 'users' },
+      { path: '/admin/staff-access/assignments', title: 'Staff assignments', icon: 'users' },
       { path: '/admin/staff-access', title: 'Staff & access', icon: 'users', createTitle: 'Create role' },
       { path: '/admin/invitations', title: 'Staff & access', icon: 'users' },
     ];
     const page = pages.find((item) => route.startsWith(item.path));
 
     const isCustomerProfile = /^\/customers\/[^/]+(?:\/edit)?$/.test(route);
+    const isLoanApplicationDetail = /^\/loan-applications\/[^/]+$/.test(route) &&
+      route !== '/loan-applications/index' &&
+      route !== '/loan-applications/create';
     const title = route.endsWith('/create')
       ? page?.createTitle ?? 'Create'
       : isCustomerProfile
         ? 'Customer profile'
+      : isLoanApplicationDetail
+        ? 'Loan application detail'
       : route.endsWith('/edit')
         ? page?.editTitle ?? 'Edit'
         : page?.title ?? 'Dashboard';

@@ -79,6 +79,19 @@ export const routes: Routes = [
             path: 'teller-sessions',
             loadComponent: () => import('./branches/teller-sessions-page.component')
               .then((component) => component.TellerSessionsPageComponent),
+            data: { operation: 'sessions' },
+          },
+          {
+            path: 'teller-transfers',
+            loadComponent: () => import('./branches/teller-sessions-page.component')
+              .then((component) => component.TellerSessionsPageComponent),
+            data: { operation: 'transfers' },
+          },
+          {
+            path: 'teller-cash-transactions',
+            loadComponent: () => import('./branches/teller-sessions-page.component')
+              .then((component) => component.TellerSessionsPageComponent),
+            data: { operation: 'cash-transactions' },
           },
           { path: 'index', component: BranchesPageComponent },
           { path: 'create', component: BranchCreatePageComponent },
@@ -198,6 +211,7 @@ export const routes: Routes = [
             path: ':id',
             loadComponent: () => import('./loans/loan-applications-page.component')
               .then((component) => component.LoanApplicationsPageComponent),
+            data: { view: 'detail' },
           },
           {
             path: ':id/edit',
@@ -243,18 +257,63 @@ export const routes: Routes = [
       },
       {
         path: 'inventory',
-        loadComponent: () => import('./inventory/inventory-page.component')
-          .then((component) => component.InventoryPageComponent),
+        children: [
+          { path: '', redirectTo: 'items', pathMatch: 'full' },
+          {
+            path: 'suppliers',
+            loadComponent: () => import('./inventory/inventory-page.component')
+              .then((component) => component.InventoryPageComponent),
+            data: { section: 'suppliers' },
+          },
+          {
+            path: 'locations',
+            loadComponent: () => import('./inventory/inventory-page.component')
+              .then((component) => component.InventoryPageComponent),
+            data: { section: 'locations' },
+          },
+          {
+            path: 'items',
+            loadComponent: () => import('./inventory/inventory-page.component')
+              .then((component) => component.InventoryPageComponent),
+            data: { section: 'items' },
+          },
+        ],
       },
       {
         path: 'hr',
-        loadComponent: () => import('./hr/hr-page.component')
-          .then((component) => component.HrPageComponent),
+        children: [
+          { path: '', redirectTo: 'employees', pathMatch: 'full' },
+          {
+            path: 'employees',
+            loadComponent: () => import('./hr/hr-page.component')
+              .then((component) => component.HrPageComponent),
+            data: { section: 'employees' },
+          },
+          {
+            path: 'payroll',
+            loadComponent: () => import('./hr/hr-page.component')
+              .then((component) => component.HrPageComponent),
+            data: { section: 'payroll' },
+          },
+        ],
       },
       {
         path: 'notifications',
-        loadComponent: () => import('./notifications/notifications-page.component')
-          .then((component) => component.NotificationsPageComponent),
+        children: [
+          { path: '', redirectTo: 'templates', pathMatch: 'full' },
+          {
+            path: 'templates',
+            loadComponent: () => import('./notifications/notifications-page.component')
+              .then((component) => component.NotificationsPageComponent),
+            data: { section: 'templates' },
+          },
+          {
+            path: 'delivery',
+            loadComponent: () => import('./notifications/notifications-page.component')
+              .then((component) => component.NotificationsPageComponent),
+            data: { section: 'messages' },
+          },
+        ],
       },
       {
         path: 'admin/organizations',
@@ -269,14 +328,17 @@ export const routes: Routes = [
       {
         path: 'admin/staff-access',
         children: [
-          { path: '', redirectTo: 'index', pathMatch: 'full' },
-          { path: 'index', component: StaffAccessPageComponent },
-          { path: 'create', component: RoleCreatePageComponent },
-          { path: ':id', component: StaffAccessPageComponent },
-          { path: ':id/edit', component: StaffAccessPageComponent },
+          { path: '', redirectTo: 'invitations', pathMatch: 'full' },
+          { path: 'index', redirectTo: 'invitations', pathMatch: 'full' },
+          { path: 'invitations', component: StaffAccessPageComponent, data: { section: 'invitations' } },
+          { path: 'roles', component: StaffAccessPageComponent, data: { section: 'roles' } },
+          { path: 'assignments', component: StaffAccessPageComponent, data: { section: 'assignments' } },
+          { path: 'create', component: RoleCreatePageComponent, data: { section: 'roles' } },
+          { path: ':id', component: StaffAccessPageComponent, data: { section: 'roles' } },
+          { path: ':id/edit', component: StaffAccessPageComponent, data: { section: 'roles' } },
         ],
       },
-      { path: 'admin/invitations', redirectTo: 'admin/staff-access/index', pathMatch: 'full' },
+      { path: 'admin/invitations', redirectTo: 'admin/staff-access/invitations', pathMatch: 'full' },
     ],
   },
   { path: '**', redirectTo: '' },

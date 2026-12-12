@@ -12,18 +12,9 @@
 
 <section class="mb-5 rounded-2xl border border-border bg-surface p-5 shadow-sm">
   <form class="grid gap-4 md:grid-cols-4" (ngSubmit)="load()">
-    <label class="grid gap-1.5 text-sm">
-      <span class="font-medium">Posting date from</span>
-      <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="fromDate" [(ngModel)]="filters.fromDate" />
-    </label>
-    <label class="grid gap-1.5 text-sm">
-      <span class="font-medium">Posting date to</span>
-      <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="toDate" [(ngModel)]="filters.toDate" />
-    </label>
-    <label class="grid gap-1.5 text-sm md:col-span-2">
-      <span class="font-medium">Account code or name</span>
-      <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="search" maxlength="100" [(ngModel)]="filters.search" />
-    </label>
+    <app-text-field id="trial-balance-from-date" name="fromDate" label="Posting date from" type="date" [(ngModel)]="filters.fromDate" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+    <app-text-field id="trial-balance-to-date" name="toDate" label="Posting date to" type="date" [(ngModel)]="filters.toDate" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+    <app-text-field class="md:col-span-2" id="trial-balance-search" name="search" label="Account code or name" maxlength="100" [(ngModel)]="filters.search" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
     <div class="md:col-span-4">
       <button type="submit" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground">Apply filters</button>
     </div>

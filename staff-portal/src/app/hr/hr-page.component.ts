@@ -1,17 +1,20 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { Employee, HrApiService, PayrollRun } from './hr-api.service';
 
 @Component({
   selector: 'app-hr-page',
-  imports: [FormsModule],
+  imports: [FormsModule, TextFieldComponent],
   templateUrl: './hr-page.component.html',
 })
 export class HrPageComponent {
   private readonly auth = inject(AuthService);
   private readonly api = inject(HrApiService);
+  private readonly route = inject(ActivatedRoute);
   protected readonly employees = signal<Employee[]>([]);
   protected readonly payrollRuns = signal<PayrollRun[]>([]);
   protected readonly activeSection = signal<'employees' | 'payroll'>('employees');
@@ -28,9 +31,14 @@ export class HrPageComponent {
   protected readonly canPayrollApprove = computed(() =>
     this.auth.hasActiveOrganizationPermission('hr.payroll.approve'),
   );
+  protected readonly canReadEmployees = computed(() =>
+    this.canManage() || this.auth.hasActiveOrganizationPermission('hr.read'),
+  );
+  protected readonly canReadPayroll = computed(() =>
+    this.canReadEmployees() || this.canPayrollManage() || this.canPayrollApprove(),
+  );
   protected readonly canRead = computed(() =>
-    this.canManage() || this.canPayrollManage() ||
-    this.canPayrollApprove() || this.auth.hasActiveOrganizationPermission('hr.read'),
+    this.activeSection() === 'employees' ? this.canReadEmployees() : this.canReadPayroll(),
   );
   protected employeeDraft = {
     employeeNumber: '',
@@ -42,6 +50,9 @@ export class HrPageComponent {
   protected payrollDraft = { periodStart: '', periodEnd: '', notes: '' };
 
   constructor() {
+    if (this.route.snapshot.data['section'] === 'payroll') {
+      this.activeSection.set('payroll');
+    }
     effect(() => {
       const organizationId = this.auth.activeOrganizationId();
       if (organizationId && this.canRead()) this.load();
@@ -50,10 +61,6 @@ export class HrPageComponent {
         this.payrollRuns.set([]);
       }
     });
-  }
-
-  protected setSection(section: 'employees' | 'payroll'): void {
-    this.activeSection.set(section);
   }
 
   protected saveEmployee(): void {
@@ -121,14 +128,17 @@ export class HrPageComponent {
 
   private load(): void {
     this.isLoading.set(true);
-    this.api.employees().subscribe({
-      next: (employees) => this.employees.set(employees),
-      error: (error) => this.error.set(this.describeError(error)),
-    });
-    this.api.payrollRuns().subscribe({
+    if (this.activeSection() === 'employees') {
+      this.api.employees().pipe(finalize(() => this.isLoading.set(false))).subscribe({
+        next: (employees) => this.employees.set(employees),
+        error: (error) => this.error.set(this.describeError(error)),
+      });
+      return;
+    }
+
+    this.api.payrollRuns().pipe(finalize(() => this.isLoading.set(false))).subscribe({
       next: (runs) => this.payrollRuns.set(runs),
       error: (error) => this.error.set(this.describeError(error)),
-      complete: () => this.isLoading.set(false),
     });
   }
 

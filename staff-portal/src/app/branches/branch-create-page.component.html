@@ -20,15 +20,7 @@
       <app-text-field id="branch-address" name="address" label="Address" maxlength="300" [(ngModel)]="draft.address" />
       <app-text-field id="branch-phone" name="phone" label="Phone" type="tel" maxlength="50" [(ngModel)]="draft.phone" />
       @if (canConfigureCashAccounts()) {
-        <label class="grid gap-1.5 text-sm sm:col-span-2">
-          <span class="font-medium">Cash asset account <span class="text-muted">(optional; required before cash transactions)</span></span>
-          <select class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="cashAccountId" [(ngModel)]="draft.cashAccountId">
-            <option value="">Not configured</option>
-            @for (account of cashAccounts(); track account.id) {
-              <option [value]="account.id">{{ account.code }} — {{ account.name }}</option>
-            }
-          </select>
-        </label>
+        <app-select-field class="sm:col-span-2" id="branch-cash-account" name="cashAccountId" label="Cash asset account (optional; required before cash transactions)" [options]="cashAccountOptions()" [(ngModel)]="draft.cashAccountId" />
       }
       <div class="flex justify-end gap-2 border-t border-border pt-4 sm:col-span-2">
         <a routerLink="/branches/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>

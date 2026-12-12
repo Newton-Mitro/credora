@@ -181,7 +181,7 @@ export class DashboardPageComponent {
         label: 'Invite staff',
         description: 'Manage roles and access',
         icon: 'users',
-        route: ['/admin/staff-access/index'],
+        route: ['/admin/staff-access/invitations'],
       });
     }
     return actions;

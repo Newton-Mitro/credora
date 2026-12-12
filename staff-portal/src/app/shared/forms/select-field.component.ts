@@ -7,6 +7,7 @@ import {
   inject,
   Input,
   OnChanges,
+  OnDestroy,
   SimpleChanges,
   ViewChild,
 } from '@angular/core';
@@ -34,9 +35,9 @@ interface IndexedSelectFieldOption {
       multi: true,
     },
   ],
-  host: { class: 'block min-w-0' },
+  host: { class: 'block min-w-0', '[attr.id]': 'null' },
 })
-export class SelectFieldComponent implements ControlValueAccessor, OnChanges {
+export class SelectFieldComponent implements ControlValueAccessor, OnChanges, OnDestroy {
   @Input({ required: true }) id = '';
   @Input() name = '';
   @Input() label = '';
@@ -58,11 +59,14 @@ export class SelectFieldComponent implements ControlValueAccessor, OnChanges {
   protected activeOptionIndex = -1;
   private selectedValue: unknown;
   private controlDisabled = false;
+  private positionListenersAttached = false;
   private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly repositionDropdown = (): void => this.updateDropdownPosition();
   private onChange: (value: unknown) => void = () => {};
   private onTouched: () => void = () => {};
 
   @ViewChild('trigger') private triggerButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('dropdownPanel') private dropdownPanel?: ElementRef<HTMLElement>;
   @ViewChild('searchInput') private searchInput?: ElementRef<HTMLInputElement>;
 
   protected get isDisabled(): boolean {
@@ -97,8 +101,12 @@ export class SelectFieldComponent implements ControlValueAccessor, OnChanges {
   setDisabledState(disabled: boolean): void {
     this.controlDisabled = disabled;
     if (disabled) {
-      this.isOpen = false;
+      this.closeDropdown();
     }
+  }
+
+  ngOnDestroy(): void {
+    this.closeDropdown();
   }
 
   protected updateSearch(event: Event): void {
@@ -185,7 +193,7 @@ export class SelectFieldComponent implements ControlValueAccessor, OnChanges {
     this.activeOptionIndex = this.filteredOptions.findIndex(
       (option) => option.index === entry.index,
     );
-    this.isOpen = false;
+    this.closeDropdown();
     this.onChange(this.selectedValue);
     this.onTouched();
     this.triggerButton?.nativeElement.focus();
@@ -249,16 +257,80 @@ export class SelectFieldComponent implements ControlValueAccessor, OnChanges {
     this.activeOptionIndex =
       selectedOptionIndex >= 0 ? selectedOptionIndex : this.findFirstEnabledOption();
     this.isOpen = true;
-    if (this.showSearch) {
-      setTimeout(() => this.searchInput?.nativeElement.focus());
-    }
+    setTimeout(() => {
+      if (!this.isOpen) return;
+      const panel = this.dropdownPanel?.nativeElement;
+      if (!panel) return;
+      if (!panel.matches(':popover-open')) panel.showPopover();
+      this.updateDropdownPosition();
+      if (!this.isOpen) return;
+      this.attachPositionListeners();
+      if (this.showSearch) this.searchInput?.nativeElement.focus();
+    });
   }
 
   private closeDropdown(restoreFocus = false): void {
     this.isOpen = false;
+    this.removePositionListeners();
+    const panel = this.dropdownPanel?.nativeElement;
+    if (panel?.matches(':popover-open')) panel.hidePopover();
     if (restoreFocus) {
       this.triggerButton?.nativeElement.focus();
     }
+  }
+
+  private updateDropdownPosition(): void {
+    const trigger = this.triggerButton?.nativeElement;
+    const panel = this.dropdownPanel?.nativeElement;
+    const viewport = this.host.nativeElement.ownerDocument.defaultView;
+    if (!this.isOpen || !trigger || !panel || !viewport) return;
+
+    const triggerRect = trigger.getBoundingClientRect();
+    if (triggerRect.bottom <= 0 || triggerRect.top >= viewport.innerHeight) {
+      this.closeDropdown();
+      return;
+    }
+
+    const viewportPadding = 8;
+    const gap = 4;
+    const availableAbove = Math.max(0, triggerRect.top - viewportPadding - gap);
+    const availableBelow = Math.max(
+      0,
+      viewport.innerHeight - triggerRect.bottom - viewportPadding - gap,
+    );
+    const desiredHeight = Math.min(panel.scrollHeight || 300, 300);
+    const opensAbove = availableBelow < desiredHeight && availableAbove > availableBelow;
+    const availableHeight = opensAbove ? availableAbove : availableBelow;
+    const maxHeight = Math.min(desiredHeight, availableHeight);
+    const width = Math.min(triggerRect.width, viewport.innerWidth - viewportPadding * 2);
+    const left = Math.max(
+      viewportPadding,
+      Math.min(triggerRect.left, viewport.innerWidth - viewportPadding - width),
+    );
+    const top = opensAbove
+      ? triggerRect.top - gap - maxHeight
+      : triggerRect.bottom + gap;
+
+    panel.style.left = `${left}px`;
+    panel.style.top = `${top}px`;
+    panel.style.width = `${width}px`;
+    panel.style.maxHeight = `${maxHeight}px`;
+  }
+
+  private attachPositionListeners(): void {
+    if (this.positionListenersAttached) return;
+    const document = this.host.nativeElement.ownerDocument;
+    document.addEventListener('scroll', this.repositionDropdown, true);
+    document.defaultView?.addEventListener('resize', this.repositionDropdown);
+    this.positionListenersAttached = true;
+  }
+
+  private removePositionListeners(): void {
+    if (!this.positionListenersAttached) return;
+    const document = this.host.nativeElement.ownerDocument;
+    document.removeEventListener('scroll', this.repositionDropdown, true);
+    document.defaultView?.removeEventListener('resize', this.repositionDropdown);
+    this.positionListenersAttached = false;
   }
 
   private moveActiveOption(direction: 1 | -1): void {

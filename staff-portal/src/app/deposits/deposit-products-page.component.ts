@@ -88,6 +88,13 @@ export class DepositProductsPageComponent {
   protected readonly successMessage = signal<string | null>(null);
   protected readonly policyHistoryEntries = signal<PolicyHistoryEntry[]>([]);
   protected readonly liabilityAccounts = signal<ChartOfAccount[]>([]);
+  protected readonly liabilityAccountOptions = computed(() => [
+    { value: '', label: 'Not configured' },
+    ...this.liabilityAccounts().map((account) => ({
+      value: account.id,
+      label: `${account.code} — ${account.name}`,
+    })),
+  ]);
   protected readonly canConfigureLedger = computed(() =>
     this.canManage() &&
       (this.auth.hasActiveOrganizationPermission('accounting.chart-of-accounts.read') ||

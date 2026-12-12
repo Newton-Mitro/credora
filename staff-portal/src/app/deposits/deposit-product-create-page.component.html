@@ -26,15 +26,7 @@
       <app-text-field id="deposit-product-name" name="name" label="Product name" [(ngModel)]="draft.name" required minlength="2" maxlength="120" autocomplete="off" placeholder="General savings" />
       <app-select-field id="deposit-product-type" name="type" label="Product category" [options]="productTypes" [(ngModel)]="draft.type" required />
       @if (canConfigureLedger()) {
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Deposit liability account <span class="text-muted">(required before cash transactions)</span></span>
-          <select class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="depositLiabilityAccountId" [(ngModel)]="draft.depositLiabilityAccountId">
-            <option value="">Not configured</option>
-            @for (account of liabilityAccounts(); track account.id) {
-              <option [value]="account.id">{{ account.code }} — {{ account.name }}</option>
-            }
-          </select>
-        </label>
+        <app-select-field id="deposit-liability-account" name="depositLiabilityAccountId" label="Deposit liability account (required before cash transactions)" [options]="liabilityAccountOptions()" [(ngModel)]="draft.depositLiabilityAccountId" />
       }
       <p class="col-span-2 mb-0 text-sm font-semibold text-foreground max-[650px]:col-span-1">Optional policy terms</p>
       <app-text-field id="deposit-policy-effective-from" name="policyEffectiveFrom" label="Policy effective from (local time; blank means now)" type="datetime-local" [(ngModel)]="draft.policyEffectiveFrom" />

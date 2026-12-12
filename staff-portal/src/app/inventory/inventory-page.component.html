@@ -2,7 +2,9 @@
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <p class="m-0 text-xs font-semibold uppercase tracking-[.14em] text-primary">Procurement & inventory</p>
-      <h1 class="mb-0 mt-1 text-2xl font-bold">Inventory setup</h1>
+      <h1 class="mb-0 mt-1 text-2xl font-bold">
+        {{ activeSection() === 'suppliers' ? 'Suppliers' : activeSection() === 'locations' ? 'Stock locations' : 'Inventory items' }}
+      </h1>
     </div>
   </div>
 
@@ -13,21 +15,21 @@
     <div class="rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">{{ success() }}</div>
   }
 
-  <div class="flex gap-2 border-b border-border">
-    <button type="button" class="px-4 py-3 text-sm font-semibold" [class.text-primary]="activeSection() === 'suppliers'" (click)="setSection('suppliers')">Suppliers</button>
-    <button type="button" class="px-4 py-3 text-sm font-semibold" [class.text-primary]="activeSection() === 'locations'" (click)="setSection('locations')">Stock locations</button>
-    <button type="button" class="px-4 py-3 text-sm font-semibold" [class.text-primary]="activeSection() === 'items'" (click)="setSection('items')">Items</button>
-  </div>
+  @if (!canRead()) {
+    <div class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+      You do not have permission to view this section.
+    </div>
+  }
 
-  @if (activeSection() === 'suppliers') {
+  @if (canRead() && activeSection() === 'suppliers') {
     @if (canManage()) {
       <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-3" (ngSubmit)="saveSupplier()">
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="supplierDraft.code" name="supplierCode" placeholder="Supplier code" required>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="supplierDraft.name" name="supplierName" placeholder="Supplier name" required>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="supplierDraft.contactName" name="contactName" placeholder="Contact name">
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="supplierDraft.phone" name="phone" placeholder="Phone">
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="supplierDraft.email" name="email" type="email" placeholder="Email">
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="supplierDraft.address" name="address" placeholder="Address">
+        <app-text-field id="supplier-code" name="supplierCode" label="Supplier code" [(ngModel)]="supplierDraft.code" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="supplier-name" name="supplierName" label="Supplier name" [(ngModel)]="supplierDraft.name" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="supplier-contact-name" name="contactName" label="Contact name" [(ngModel)]="supplierDraft.contactName" controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="supplier-phone" name="phone" label="Phone" type="tel" [(ngModel)]="supplierDraft.phone" controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="supplier-email" name="email" label="Email" type="email" [(ngModel)]="supplierDraft.email" controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="supplier-address" name="address" label="Address" [(ngModel)]="supplierDraft.address" controlClass="rounded-xl border border-border px-3 py-2" />
         <button type="submit" class="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Create supplier</button>
       </form>
     }
@@ -39,12 +41,12 @@
     </div>
   }
 
-  @if (activeSection() === 'locations') {
+  @if (canRead() && activeSection() === 'locations') {
     @if (canManage()) {
       <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-4" (ngSubmit)="saveLocation()">
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="locationDraft.code" name="locationCode" placeholder="Location code" required>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="locationDraft.name" name="locationName" placeholder="Location name" required>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="locationDraft.address" name="locationAddress" placeholder="Address">
+        <app-text-field id="location-code" name="locationCode" label="Location code" [(ngModel)]="locationDraft.code" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="location-name" name="locationName" label="Location name" [(ngModel)]="locationDraft.name" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="location-address" name="locationAddress" label="Address" [(ngModel)]="locationDraft.address" controlClass="rounded-xl border border-border px-3 py-2" />
         <button type="submit" class="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Create location</button>
       </form>
     }
@@ -56,17 +58,15 @@
     </div>
   }
 
-  @if (activeSection() === 'items') {
+  @if (canRead() && activeSection() === 'items') {
     @if (canManage()) {
       <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-3" (ngSubmit)="saveItem()">
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="itemDraft.code" name="itemCode" placeholder="Item code" required>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="itemDraft.name" name="itemName" placeholder="Item name" required>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="itemDraft.unitCode" name="unitCode" placeholder="Unit (PCS, KG)" required>
-        <select class="rounded-xl border border-border px-3 py-2" [(ngModel)]="itemDraft.valuationMethod" name="valuationMethod">
-          @for (method of valuationMethods; track method.value) { <option [ngValue]="method.value">{{ method.label }}</option> }
-        </select>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="itemDraft.unitCost" name="unitCost" type="number" min="0" step="0.0001" required>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="itemDraft.reorderLevel" name="reorderLevel" type="number" min="0" step="0.0001" required>
+        <app-text-field id="inventory-item-code" name="itemCode" label="Item code" [(ngModel)]="itemDraft.code" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="inventory-item-name" name="itemName" label="Item name" [(ngModel)]="itemDraft.name" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="inventory-unit-code" name="unitCode" label="Unit (PCS, KG)" [(ngModel)]="itemDraft.unitCode" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-select-field id="inventory-valuation-method" name="valuationMethod" label="Valuation method" [options]="valuationMethods" [(ngModel)]="itemDraft.valuationMethod" [searchable]="false" />
+        <app-text-field id="inventory-unit-cost" name="unitCost" label="Unit cost" type="number" min="0" step="0.0001" [(ngModel)]="itemDraft.unitCost" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="inventory-reorder-level" name="reorderLevel" label="Reorder level" type="number" min="0" step="0.0001" [(ngModel)]="itemDraft.reorderLevel" required controlClass="rounded-xl border border-border px-3 py-2" />
         <button type="submit" class="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Create item</button>
       </form>
     }

@@ -24,29 +24,8 @@
       <p class="mb-0 mt-1 text-xs text-muted">Account codes are organization-scoped and remain unchanged after creation.</p>
     </div>
     <form #accountForm="ngForm" (ngSubmit)="save(accountForm)" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      <label class="grid gap-1.5 text-sm">
-        <span class="font-medium">Account code</span>
-        <input
-          class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
-          name="code"
-          [(ngModel)]="draft.code"
-          required
-          minlength="2"
-          maxlength="30"
-          [disabled]="!!editingId()"
-        />
-      </label>
-      <label class="grid gap-1.5 text-sm">
-        <span class="font-medium">Account name</span>
-        <input
-          class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
-          name="name"
-          [(ngModel)]="draft.name"
-          required
-          minlength="2"
-          maxlength="150"
-        />
-      </label>
+      <app-text-field id="chart-account-code" name="code" label="Account code" [(ngModel)]="draft.code" required minlength="2" maxlength="30" [disabled]="!!editingId()" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+      <app-text-field id="chart-account-name" name="name" label="Account name" [(ngModel)]="draft.name" required minlength="2" maxlength="150" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
       <app-select-field
         id="chart-account-type"
         name="accountType"
@@ -71,15 +50,9 @@
         [options]="parentAccountOptions()"
         [(ngModel)]="draft.parentAccountId"
       />
-      <label class="flex items-center gap-2 self-end rounded-xl border border-border px-3 py-2.5 text-sm">
-        <input type="checkbox" name="allowDirectPosting" [(ngModel)]="draft.allowDirectPosting" />
-        <span>Allow direct posting</span>
-      </label>
+      <app-checkbox-field class="self-end rounded-xl border border-border px-3 py-2.5" id="allow-direct-posting" name="allowDirectPosting" label="Allow direct posting" [(ngModel)]="draft.allowDirectPosting" />
       @if (editingId()) {
-        <label class="flex items-center gap-2 self-end rounded-xl border border-border px-3 py-2.5 text-sm">
-          <input type="checkbox" name="isActive" [(ngModel)]="draft.isActive" />
-          <span>Account is active</span>
-        </label>
+        <app-checkbox-field class="self-end rounded-xl border border-border px-3 py-2.5" id="chart-account-active" name="isActive" label="Account is active" [(ngModel)]="draft.isActive" />
       }
       <div class="flex flex-wrap items-end gap-2 xl:col-span-3">
         <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">

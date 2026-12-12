@@ -1,7 +1,10 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { SelectFieldComponent } from '../shared/forms/select-field.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import {
   InventoryApiService,
   InventoryItem,
@@ -12,12 +15,13 @@ import {
 
 @Component({
   selector: 'app-inventory-page',
-  imports: [FormsModule],
+  imports: [FormsModule, SelectFieldComponent, TextFieldComponent],
   templateUrl: './inventory-page.component.html',
 })
 export class InventoryPageComponent {
   private readonly auth = inject(AuthService);
   private readonly api = inject(InventoryApiService);
+  private readonly route = inject(ActivatedRoute);
   protected readonly activeSection = signal<'suppliers' | 'locations' | 'items'>('suppliers');
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly locations = signal<StockLocation[]>([]);
@@ -48,21 +52,19 @@ export class InventoryPageComponent {
   ];
 
   constructor() {
+    const section = this.route.snapshot.data['section'];
+    if (section === 'locations' || section === 'items') {
+      this.activeSection.set(section);
+    }
     effect(() => {
       const organizationId = this.auth.activeOrganizationId();
-      if (organizationId && this.canRead()) this.loadAll();
+      if (organizationId && this.canRead()) this.loadSection();
       else {
         this.suppliers.set([]);
         this.locations.set([]);
         this.items.set([]);
       }
     });
-  }
-
-  protected setSection(section: 'suppliers' | 'locations' | 'items'): void {
-    this.activeSection.set(section);
-    this.error.set(null);
-    this.success.set(null);
   }
 
   protected saveSupplier(): void {
@@ -124,20 +126,27 @@ export class InventoryPageComponent {
     });
   }
 
-  private loadAll(): void {
+  private loadSection(): void {
     this.isLoading.set(true);
-    this.api.suppliers().subscribe({
-      next: (suppliers) => this.suppliers.set(suppliers),
-      error: (error) => this.error.set(this.describeError(error)),
-    });
-    this.api.locations().subscribe({
-      next: (locations) => this.locations.set(locations),
-      error: (error) => this.error.set(this.describeError(error)),
-    });
-    this.api.items().subscribe({
+    if (this.activeSection() === 'suppliers') {
+      this.api.suppliers().pipe(finalize(() => this.isLoading.set(false))).subscribe({
+        next: (suppliers) => this.suppliers.set(suppliers),
+        error: (error) => this.error.set(this.describeError(error)),
+      });
+      return;
+    }
+
+    if (this.activeSection() === 'locations') {
+      this.api.locations().pipe(finalize(() => this.isLoading.set(false))).subscribe({
+        next: (locations) => this.locations.set(locations),
+        error: (error) => this.error.set(this.describeError(error)),
+      });
+      return;
+    }
+
+    this.api.items().pipe(finalize(() => this.isLoading.set(false))).subscribe({
       next: (items) => this.items.set(items),
       error: (error) => this.error.set(this.describeError(error)),
-      complete: () => this.isLoading.set(false),
     });
   }
 

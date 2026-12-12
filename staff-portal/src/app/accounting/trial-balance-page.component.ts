@@ -3,11 +3,12 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ChartAccountType } from './chart-of-accounts-api.service';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { TrialBalanceApiService, TrialBalanceRow } from './trial-balance-api.service';
 
 @Component({
   selector: 'app-trial-balance-page',
-  imports: [FormsModule],
+  imports: [FormsModule, TextFieldComponent],
   templateUrl: './trial-balance-page.component.html',
 })
 export class TrialBalancePageComponent {

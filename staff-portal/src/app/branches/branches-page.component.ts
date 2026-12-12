@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -7,12 +7,13 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
+import { SelectFieldComponent } from '../shared/forms/select-field.component';
 import { ChartAccountType, ChartOfAccount, ChartOfAccountsApiService } from '../accounting/chart-of-accounts-api.service';
 import { Branch, BranchesApiService, CreateBranchPayload } from './branches-api.service';
 
 @Component({
   selector: 'app-branches-page',
-  imports: [FormsModule, RouterLink, PaginationComponent],
+  imports: [FormsModule, RouterLink, PaginationComponent, SelectFieldComponent],
   templateUrl: './branches-page.component.html',
 })
 export class BranchesPageComponent {
@@ -36,6 +37,13 @@ export class BranchesPageComponent {
         this.auth.hasActiveOrganizationPermission('accounting.chart-of-accounts.manage')),
   );
   protected readonly cashAccounts = signal<ChartOfAccount[]>([]);
+  protected readonly cashAccountOptions = computed(() => [
+    { value: '', label: 'Not configured' },
+    ...this.cashAccounts().map((account) => ({
+      value: account.id,
+      label: `${account.code} — ${account.name}`,
+    })),
+  ]);
   protected readonly cashAccountDrafts: Record<string, string> = {};
   protected readonly cashAccountSavingId = signal<string | null>(null);
   protected draft = { code: '', name: '', address: '', phone: '', cashAccountId: '' };

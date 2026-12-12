@@ -20,21 +20,8 @@
     <p class="mb-4 rounded-lg bg-primary/5 px-3 py-2 text-xs text-muted">Branch-day closure snapshots expected and counted teller cash, including net variance and the number of sessions with a discrepancy. A different authorized staff member must acknowledge discrepancies with a note before closing; the teller cannot acknowledge their own variance.</p>
     @if (canOpen) {
       <form class="grid gap-4 sm:grid-cols-2" #openForm="ngForm" (ngSubmit)="open(openForm)">
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Branch</span>
-          <select class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="branchId" [(ngModel)]="selectedBranchId" required>
-            <option value="">Choose a branch</option>
-            @for (branch of branches(); track branch.id) {
-              @if (branch.isActive) {
-                <option [value]="branch.id">{{ branch.code }} — {{ branch.name }}</option>
-              }
-            }
-          </select>
-        </label>
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Business date</span>
-          <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="businessDate" [(ngModel)]="businessDate" required />
-        </label>
+        <app-select-field id="business-day-branch" name="branchId" label="Branch" [options]="activeBranchOptions()" [(ngModel)]="selectedBranchId" required placeholder="Choose a branch" />
+        <app-text-field id="business-day-date" name="businessDate" label="Business date" type="date" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" [(ngModel)]="businessDate" required />
         <div class="sm:col-span-2">
           <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
             {{ saving() ? 'Opening…' : 'Open business day' }}
@@ -48,15 +35,7 @@
 
   <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
     <h2 class="m-0 text-lg font-semibold">Filter history</h2>
-    <label class="mt-4 grid gap-1.5 text-sm">
-      <span class="font-medium">Branch</span>
-      <select class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="filterBranchId" [(ngModel)]="selectedBranchId" (ngModelChange)="changeBranch()">
-        <option value="">All branches</option>
-        @for (branch of branches(); track branch.id) {
-          <option [value]="branch.id">{{ branch.code }} — {{ branch.name }}</option>
-        }
-      </select>
-    </label>
+    <app-select-field class="mt-4" id="business-day-filter-branch" name="filterBranchId" label="Branch" [options]="branchFilterOptions()" [(ngModel)]="selectedBranchId" (ngModelChange)="changeBranch()" />
   </section>
 </section>
 
@@ -123,10 +102,7 @@
                         @if (businessDay.cashVarianceCount > 0) {
                           <p class="mb-2 text-xs text-muted">Acknowledge {{ businessDay.cashVarianceCount }} teller variance(s).</p>
                         }
-                        <label class="grid gap-1 text-xs">
-                          <span class="font-medium">Variance acknowledgement</span>
-                          <input class="rounded-lg border border-border bg-background px-2 py-1.5 text-xs" type="text" name="cashVarianceAcknowledgementReason-{{ businessDay.id }}" [(ngModel)]="cashVarianceAcknowledgementReason" [required]="businessDay.cashVarianceCount > 0" maxlength="500" />
-                        </label>
+                        <app-text-field [id]="'variance-acknowledgement-' + businessDay.id" [name]="'cashVarianceAcknowledgementReason-' + businessDay.id" label="Variance acknowledgement" labelClass="text-xs" controlClass="rounded-lg border border-border bg-background px-2 py-1.5 text-xs" [(ngModel)]="cashVarianceAcknowledgementReason" [required]="businessDay.cashVarianceCount > 0" maxlength="500" />
                         <button type="submit" class="mt-2 rounded-lg border border-danger/40 px-3 py-1.5 text-xs font-medium text-danger disabled:opacity-50" [disabled]="closingId() !== null">
                           {{ closingId() === businessDay.id ? 'Closing…' : 'Confirm close' }}
                         </button>

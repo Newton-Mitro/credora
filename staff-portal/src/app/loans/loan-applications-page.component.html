@@ -14,10 +14,18 @@
   <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
     <div>
       <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Membership &amp; credit</p>
-      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Loan applications</h1>
-      <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">Track requests through manual eligibility, approval, sanction, and record-only principal schedules. No funds are transferred, interest or fees calculated, or payments collected.</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">{{ isDetailPage ? 'Loan application detail' : isEditPage ? 'Edit loan application' : 'Loan applications' }}</h1>
+      <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">
+        {{ isDetailPage
+          ? 'Review this application’s history and perform the workflow actions allowed by your role.'
+          : isEditPage
+            ? 'Update the draft application before it is submitted for review.'
+          : 'Track requests through manual eligibility, approval, sanction, and record-only principal schedules. No funds are transferred, interest or fees calculated, or payments collected.' }}
+      </p>
     </div>
-    @if (canCreateDraft()) {
+    @if (isDetailPage || isEditPage) {
+      <a [routerLink]="['/loan-applications', editId()]" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to application</a>
+    } @else if (canCreateDraft()) {
       <a
         routerLink="/loan-applications/create"
         class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -159,12 +167,14 @@
     <div class="mb-5 rounded-xl border border-primary/30 bg-accent px-4 py-3 text-sm text-foreground" role="status">{{ successMessage() }}</div>
   }
 
-  @if (canReadApplications()) {
+  @if (canReadApplications() && (isIndexPage || isDetailPage)) {
   <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
     <div class="flex items-center justify-between border-b border-border px-5 py-4">
       <div>
-        <h2 class="m-0 text-base font-semibold">Application queue</h2>
-        <p class="mb-0 mt-1 text-xs text-muted">{{ totalCount() }} application{{ totalCount() === 1 ? '' : 's' }}</p>
+        <h2 class="m-0 text-base font-semibold">{{ isDetailPage ? 'Application details' : 'Application queue' }}</h2>
+        @if (isIndexPage) {
+          <p class="mb-0 mt-1 text-xs text-muted">{{ totalCount() }} application{{ totalCount() === 1 ? '' : 's' }}</p>
+        }
       </div>
     </div>
     @if (isLoadingApplications()) {
@@ -191,41 +201,45 @@
                 <td class="px-5 py-4 text-muted">{{ application.createdAt | date:'mediumDate' }}</td>
                 <td class="px-5 py-4 text-right">
                   <div class="inline-flex flex-wrap justify-end gap-2">
-                    @if (canCreateDraft() && application.status === LoanApplicationStatus.Draft) {
-                      <button type="button" (click)="editApplication(application)" [disabled]="isSaving() || submittingApplicationId() !== null" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:opacity-50">Edit draft</button>
-                    }
-                    @if (canSubmit() && application.status === LoanApplicationStatus.Draft) {
-                      <button type="button" (click)="submitApplication(application)" [disabled]="isSaving() || submittingApplicationId() !== null" class="rounded-lg border border-primary bg-primary px-3 py-1.5 text-xs font-medium text-sidebar-foreground disabled:opacity-50">{{ submittingApplicationId() === application.id ? 'Submitting…' : 'Submit for review' }}</button>
-                    }
-                    @if (canAssess() && isAssessable(application)) {
-                      <button type="button" (click)="toggleAssessmentForm(application)" [disabled]="assessingApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ reviewingApplicationId() === application.id ? 'Close review' : application.status === LoanApplicationStatus.MoreInformationRequired ? 'Assess again' : 'Assess' }}</button>
-                    }
-                    @if (canApprove() && isApprovable(application)) {
-                      <button type="button" (click)="toggleApprovalForm(application)" [disabled]="decidingApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ approvalFormApplicationId() === application.id ? 'Close decision' : 'Decide approval' }}</button>
-                    }
-                    @if (canCaptureSecurity() && isApprovable(application)) {
-                      <button type="button" (click)="toggleSecurityForm(application, 'guarantor')" [disabled]="savingSecurityApplicationId() !== null" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:opacity-50">{{ securityFormApplicationId() === application.id && securityFormType() === 'guarantor' ? 'Close guarantor form' : 'Add guarantor' }}</button>
-                      <button type="button" (click)="toggleSecurityForm(application, 'collateral')" [disabled]="savingSecurityApplicationId() !== null" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:opacity-50">{{ securityFormApplicationId() === application.id && securityFormType() === 'collateral' ? 'Close collateral form' : 'Add collateral' }}</button>
-                    }
-                    @if (canSanction() && isSanctionable(application)) {
-                      <button type="button" (click)="toggleSanctionForm(application)" [disabled]="sanctioningApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ sanctionFormApplicationId() === application.id ? 'Close sanction form' : 'Record sanction' }}</button>
-                    }
-                    @if (canRecordDisbursement() && isDisbursementRecordable(application)) {
-                      <button type="button" (click)="toggleDisbursementForm(application)" [disabled]="recordingDisbursementApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ disbursementFormApplicationId() === application.id ? 'Close disbursement form' : 'Record disbursement entry' }}</button>
-                    }
-                    @if (canRecordRepaymentSchedule() && isRepaymentScheduleRecordable(application)) {
-                      <button type="button" (click)="toggleRepaymentScheduleForm(application)" [disabled]="recordingRepaymentScheduleApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ repaymentScheduleFormApplicationId() === application.id ? 'Close schedule form' : 'Record principal schedule' }}</button>
-                    }
-                    @if (canRecordRepayment() && isRepayable(application)) {
-                      <button type="button" (click)="toggleRepaymentForm(application)" [disabled]="recordingRepaymentApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ repaymentFormApplicationId() === application.id ? 'Close repayment form' : 'Record repayment entry' }}</button>
-                    }
-                    @if (canRecordRestructuringRequest() && isRestructuringRequestable(application)) {
-                      <button type="button" (click)="toggleRestructuringRequestForm(application)" [disabled]="recordingRestructuringRequestApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ restructuringRequestFormApplicationId() === application.id ? 'Close request form' : 'Record restructure request' }}</button>
+                    @if (isDetailPage) {
+                      @if (canCreateDraft() && application.status === LoanApplicationStatus.Draft) {
+                        <button type="button" (click)="editApplication(application)" [disabled]="isSaving() || submittingApplicationId() !== null" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:opacity-50">Edit draft</button>
+                      }
+                      @if (canSubmit() && application.status === LoanApplicationStatus.Draft) {
+                        <button type="button" (click)="submitApplication(application)" [disabled]="isSaving() || submittingApplicationId() !== null" class="rounded-lg border border-primary bg-primary px-3 py-1.5 text-xs font-medium text-sidebar-foreground disabled:opacity-50">{{ submittingApplicationId() === application.id ? 'Submitting…' : 'Submit for review' }}</button>
+                      }
+                      @if (canAssess() && isAssessable(application)) {
+                        <button type="button" (click)="toggleAssessmentForm(application)" [disabled]="assessingApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ reviewingApplicationId() === application.id ? 'Close review' : application.status === LoanApplicationStatus.MoreInformationRequired ? 'Assess again' : 'Assess' }}</button>
+                      }
+                      @if (canApprove() && isApprovable(application)) {
+                        <button type="button" (click)="toggleApprovalForm(application)" [disabled]="decidingApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ approvalFormApplicationId() === application.id ? 'Close decision' : 'Decide approval' }}</button>
+                      }
+                      @if (canCaptureSecurity() && isApprovable(application)) {
+                        <button type="button" (click)="toggleSecurityForm(application, 'guarantor')" [disabled]="savingSecurityApplicationId() !== null" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:opacity-50">{{ securityFormApplicationId() === application.id && securityFormType() === 'guarantor' ? 'Close guarantor form' : 'Add guarantor' }}</button>
+                        <button type="button" (click)="toggleSecurityForm(application, 'collateral')" [disabled]="savingSecurityApplicationId() !== null" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:opacity-50">{{ securityFormApplicationId() === application.id && securityFormType() === 'collateral' ? 'Close collateral form' : 'Add collateral' }}</button>
+                      }
+                      @if (canSanction() && isSanctionable(application)) {
+                        <button type="button" (click)="toggleSanctionForm(application)" [disabled]="sanctioningApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ sanctionFormApplicationId() === application.id ? 'Close sanction form' : 'Record sanction' }}</button>
+                      }
+                      @if (canRecordDisbursement() && isDisbursementRecordable(application)) {
+                        <button type="button" (click)="toggleDisbursementForm(application)" [disabled]="recordingDisbursementApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ disbursementFormApplicationId() === application.id ? 'Close disbursement form' : 'Record disbursement entry' }}</button>
+                      }
+                      @if (canRecordRepaymentSchedule() && isRepaymentScheduleRecordable(application)) {
+                        <button type="button" (click)="toggleRepaymentScheduleForm(application)" [disabled]="recordingRepaymentScheduleApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ repaymentScheduleFormApplicationId() === application.id ? 'Close schedule form' : 'Record principal schedule' }}</button>
+                      }
+                      @if (canRecordRepayment() && isRepayable(application)) {
+                        <button type="button" (click)="toggleRepaymentForm(application)" [disabled]="recordingRepaymentApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ repaymentFormApplicationId() === application.id ? 'Close repayment form' : 'Record repayment entry' }}</button>
+                      }
+                      @if (canRecordRestructuringRequest() && isRestructuringRequestable(application)) {
+                        <button type="button" (click)="toggleRestructuringRequestForm(application)" [disabled]="recordingRestructuringRequestApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ restructuringRequestFormApplicationId() === application.id ? 'Close request form' : 'Record restructure request' }}</button>
+                      }
+                    } @else {
+                      <a [routerLink]="['/loan-applications', application.id]" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary">Open application</a>
                     }
                   </div>
                 </td>
               </tr>
-              @if (application.eligibilityAssessments.length > 0 || reviewingApplicationId() === application.id || application.approvalHistory.length > 0 || approvalFormApplicationId() === application.id || application.guarantors.length > 0 || application.collateral.length > 0 || securityFormApplicationId() === application.id || application.sanction || sanctionFormApplicationId() === application.id || application.disbursementRecord || disbursementFormApplicationId() === application.id || application.repaymentSchedule || repaymentScheduleFormApplicationId() === application.id || repaymentFormApplicationId() === application.id || hasReceiptConfirmationForm(application) || application.restructuringRequests.length > 0 || hasRestructuringForm(application)) {
+              @if (isDetailPage || application.eligibilityAssessments.length > 0 || reviewingApplicationId() === application.id || application.approvalHistory.length > 0 || approvalFormApplicationId() === application.id || application.guarantors.length > 0 || application.collateral.length > 0 || securityFormApplicationId() === application.id || application.sanction || sanctionFormApplicationId() === application.id || application.disbursementRecord || disbursementFormApplicationId() === application.id || application.repaymentSchedule || repaymentScheduleFormApplicationId() === application.id || hasReceiptConfirmationForm(application) || application.restructuringRequests.length > 0 || hasRestructuringForm(application)) {
                 <tr>
                   <td colspan="7" class="bg-background/50 px-5 py-4">
                     @if (application.eligibilityAssessments.length > 0) {

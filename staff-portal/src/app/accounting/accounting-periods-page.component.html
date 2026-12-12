@@ -24,22 +24,10 @@
       <p class="mb-0 mt-1 text-xs text-muted">Choose the dates used by your organization; no calendar cadence is assumed.</p>
     </div>
     <form #periodForm="ngForm" (ngSubmit)="create(periodForm)" class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-      <label class="grid gap-1.5 text-sm">
-        <span class="font-medium">Period code</span>
-        <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="code" [(ngModel)]="draft.code" required minlength="2" maxlength="30" />
-      </label>
-      <label class="grid gap-1.5 text-sm">
-        <span class="font-medium">Period name</span>
-        <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" name="name" [(ngModel)]="draft.name" required minlength="2" maxlength="150" />
-      </label>
-      <label class="grid gap-1.5 text-sm">
-        <span class="font-medium">Start date</span>
-        <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="startDate" [(ngModel)]="draft.startDate" required />
-      </label>
-      <label class="grid gap-1.5 text-sm">
-        <span class="font-medium">End date</span>
-        <input class="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" type="date" name="endDate" [(ngModel)]="draft.endDate" required />
-      </label>
+      <app-text-field id="accounting-period-code" name="code" label="Period code" [(ngModel)]="draft.code" required minlength="2" maxlength="30" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+      <app-text-field id="accounting-period-name" name="name" label="Period name" [(ngModel)]="draft.name" required minlength="2" maxlength="150" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+      <app-text-field id="accounting-period-start-date" name="startDate" label="Start date" type="date" [(ngModel)]="draft.startDate" required controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+      <app-text-field id="accounting-period-end-date" name="endDate" label="End date" type="date" [(ngModel)]="draft.endDate" required controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
       <div class="xl:col-span-4">
         <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
           {{ saving() ? 'Saving…' : 'Add period' }}

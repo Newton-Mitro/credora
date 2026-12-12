@@ -627,16 +627,46 @@ backup tooling, and a confirmation-gated restore script. The 48 legacy
 migrations are consolidated into one current-schema baseline; the configured
 development database's history was rebaselined without changing schema or data.
 Existing databases must be at the latest legacy migration and backed up before
-running the guarded adoption SQL. Restore operations
-require the exact target database name and are not applied automatically.
+running the guarded adoption SQL. The consolidated baseline was applied to an
+isolated temporary schema on PostgreSQL and that schema was removed; the
+configured API also reports PostgreSQL readiness. Restore operations require
+the exact target database name and are not applied automatically.
 Customer-document filesystem backup ownership remains separate from database
-backup ownership. Dashboard report tests now verify that organization-scoped
-totals exclude another organization's branches and reject requests without an
-active organization. The release-verification suite passes with 224 .NET tests,
-no pending EF model changes, and a successful staff-portal build. These
-in-memory report tests do not replace full PostgreSQL integration. PostgreSQL
-integration, API authorization end-to-end, performance/accessibility, pilot
-rehearsal, restore drills, and owner approval remain outstanding.
+backup ownership. An isolated PostgreSQL drill backed up a synthetic source
+database, restored it into a fresh target, verified its test row, and confirmed
+that a mismatched restore confirmation is rejected; temporary databases and
+the archive were removed. This validates the scripts, not a production restore
+rehearsal or customer-document recovery. Dashboard report tests now verify
+that organization-scoped totals exclude another organization's branches and
+reject requests without an active organization. The .NET suite now passes with
+229 tests; the latest release-verification run passed with 224 tests, no
+pending EF model changes, and a successful staff-portal build. These in-memory
+report tests do not replace full PostgreSQL integration. Focused
+organization-scope middleware tests now verify permission-claim propagation,
+cross-organization denial, rejection of inactive or unverified users, and
+rejection of requests missing an organization header; these do not replace
+full API authorization end-to-end testing. A focused PostgreSQL-backed HTTP
+smoke test against `/api/v1/branches` verified unauthenticated `401`, missing
+organization `400`, unassigned organization `403`, permitted read `200`, and
+missing-permission `403`. The temporary database, test login, API process, and
+migration script were removed afterward.
+The mobile sidebar now hides its closed drawer from keyboard focus and
+assistive technology while retaining its expanded-state label and Escape
+behavior. The Angular production build passes; broader accessibility and
+performance assessment remain outstanding. A browser accessibility check found
+that reusable form-field IDs were duplicated on component hosts, preventing
+labels from naming their controls; the shared controls now keep IDs on the
+actual input elements. Browser verification confirms the login email and
+password fields expose their labels and hint descriptions. Existing inventory
+and HR workflows now have separate supplier, location, item, employee, and
+payroll routes; teller sessions, cash transfers, and cash transactions are
+separate route-specific views with permission-aware sidebar links. Notification
+templates and delivery history, staff invitations, roles, and assignments, and
+the loan-application queue and individual application workflows are now reached
+through separate routes. Full PostgreSQL
+integration, broader API authorization coverage across routes, pilot
+rehearsal, production backup/restore rehearsal, and owner approval remain
+outstanding.
 
 **Acceptance gate:** no unresolved critical isolation or accounting defects;
 business, finance, security, compliance, and operations owners approve the

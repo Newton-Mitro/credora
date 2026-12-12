@@ -45,7 +45,7 @@ export type TextFieldType =
     useExisting: forwardRef(() => TextFieldComponent),
     multi: true,
   }],
-  host: { class: 'block min-w-0' },
+  host: { class: 'block min-w-0', '[attr.id]': 'null' },
 })
 export class TextFieldComponent implements ControlValueAccessor, Validator, OnChanges {
   @Input({ required: true }) id = '';

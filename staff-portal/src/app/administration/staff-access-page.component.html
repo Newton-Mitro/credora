@@ -1,4 +1,4 @@
-@if (!canAccessStaffPage()) {
+@if (!canAccessCurrentSection()) {
   <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
     <h1 class="m-0 text-xl font-semibold">Organization staff management access required</h1>
   </section>
@@ -7,14 +7,8 @@
     <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">
       {{ isAdministrator() ? 'Platform administration' : 'Organization administration' }}
     </p>
-    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">
-      {{ isAdministrator() ? 'Invite organization owner' : 'Staff & access' }}
-    </h1>
-    <p class="mb-0 mt-2 text-sm text-muted">
-      {{ isAdministrator()
-        ? 'Set organization staff capacity and invite its owner. The owner receives all organization permissions.'
-        : 'Invite your staff, create roles, and assign access for your organization.' }}
-    </p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">{{ pageTitle() }}</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">{{ pageDescription() }}</p>
   </section>
 
   @if (pageError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ pageError() }}</div> }
@@ -31,7 +25,7 @@
       </section>
     }
 
-    @if (selectedOrganizationId) {
+    @if (selectedOrganizationId && activeSection() === 'invitations') {
       <section class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-5 shadow-sm">
         <div>
           <h2 class="m-0 text-base font-semibold">Staff seat capacity</h2>
@@ -51,7 +45,7 @@
       </section>
     }
 
-    @if (isAdministrator()) {
+    @if (activeSection() === 'invitations' && isAdministrator()) {
       <section class="mb-5 max-w-4xl rounded-2xl border border-border bg-surface p-5 shadow-sm">
         <div class="mb-4">
           <h2 class="m-0 text-base font-semibold">Invite owner</h2>
@@ -69,7 +63,8 @@
         </form>
       </section>
     } @else if (canManageRoles()) {
-      <section class="mb-5 max-w-4xl rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      @if (activeSection() === 'invitations') {
+        <section class="mb-5 max-w-4xl rounded-2xl border border-border bg-surface p-5 shadow-sm">
         <div class="mb-4 flex items-center justify-between gap-3">
           <div>
             <h2 class="m-0 text-base font-semibold">Invite staff</h2>
@@ -88,9 +83,11 @@
             </button>
           </div>
         </form>
-      </section>
+        </section>
+      }
 
-      <section class="mb-5 max-w-5xl rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      @if (activeSection() === 'roles') {
+        <section class="mb-5 max-w-5xl rounded-2xl border border-border bg-surface p-5 shadow-sm">
         <div class="mb-4">
           <h2 class="m-0 text-base font-semibold">Edit role permissions</h2>
           <p class="mb-0 mt-1 text-xs text-muted">Changes apply to every staff member assigned to that role. The owner role is protected.</p>
@@ -125,9 +122,11 @@
             </div>
           </form>
         }
-      </section>
+        </section>
+      }
 
-      <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+      @if (activeSection() === 'assignments') {
+        <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
         <div class="border-b border-border p-5">
           <h2 class="m-0 text-base font-semibold">Existing staff access</h2>
           <p class="mb-0 mt-1 text-xs text-muted">Change a staff member’s role or disable their access to this organization.</p>
@@ -178,10 +177,12 @@
                       @if (assignment.roleCode === 'OWNER') {
                         <span class="text-xs text-muted">Full organization access</span>
                       } @else {
-                        <label class="inline-flex items-center gap-2 text-sm">
-                          <input type="checkbox" [name]="'assignment-active-' + assignment.userId" [(ngModel)]="assignment.isActive" class="size-4 accent-primary" />
-                          {{ assignment.isActive ? 'Active' : 'Disabled' }}
-                        </label>
+                        <app-checkbox-field
+                          [id]="'assignment-active-' + assignment.userId"
+                          [name]="'assignment-active-' + assignment.userId"
+                          [label]="assignment.isActive ? 'Active' : 'Disabled'"
+                          [(ngModel)]="assignment.isActive"
+                        />
                       }
                     </td>
                     <td class="px-5 py-4">
@@ -195,7 +196,8 @@
             </table>
           </div>
         }
-      </section>
+        </section>
+      }
     }
   }
 }

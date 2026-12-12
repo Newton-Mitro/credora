@@ -1,25 +1,26 @@
 <section class="space-y-6">
   <div>
     <p class="m-0 text-xs font-semibold uppercase tracking-[.14em] text-primary">People operations</p>
-    <h1 class="mb-0 mt-1 text-2xl font-bold">HR & payroll</h1>
+    <h1 class="mb-0 mt-1 text-2xl font-bold">{{ activeSection() === 'employees' ? 'Employees' : 'Payroll runs' }}</h1>
   </div>
 
   @if (error()) { <div class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{{ error() }}</div> }
   @if (success()) { <div class="rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">{{ success() }}</div> }
 
-  <div class="flex gap-2 border-b border-border">
-    <button type="button" class="px-4 py-3 text-sm font-semibold" [class.text-primary]="activeSection() === 'employees'" (click)="setSection('employees')">Employees</button>
-    <button type="button" class="px-4 py-3 text-sm font-semibold" [class.text-primary]="activeSection() === 'payroll'" (click)="setSection('payroll')">Payroll runs</button>
-  </div>
+  @if (!canRead()) {
+    <div class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+      You do not have permission to view this section.
+    </div>
+  }
 
-  @if (activeSection() === 'employees') {
+  @if (canRead() && activeSection() === 'employees') {
     @if (canManage()) {
       <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-3" (ngSubmit)="saveEmployee()">
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="employeeDraft.employeeNumber" name="employeeNumber" placeholder="Employee number" required>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="employeeDraft.displayName" name="displayName" placeholder="Display name" required>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="employeeDraft.email" name="email" type="email" placeholder="Email">
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="employeeDraft.phone" name="phone" placeholder="Phone">
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="employeeDraft.joinedOn" name="joinedOn" type="date">
+        <app-text-field id="employee-number" name="employeeNumber" label="Employee number" [(ngModel)]="employeeDraft.employeeNumber" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="employee-display-name" name="displayName" label="Display name" [(ngModel)]="employeeDraft.displayName" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="employee-email" name="email" label="Email" type="email" [(ngModel)]="employeeDraft.email" controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="employee-phone" name="phone" label="Phone" type="tel" [(ngModel)]="employeeDraft.phone" controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="employee-joined-on" name="joinedOn" label="Joined on" type="date" [(ngModel)]="employeeDraft.joinedOn" controlClass="rounded-xl border border-border px-3 py-2" />
         <button type="submit" class="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Create employee</button>
       </form>
     }
@@ -31,12 +32,12 @@
     </div>
   }
 
-  @if (activeSection() === 'payroll') {
+  @if (canRead() && activeSection() === 'payroll') {
     @if (canPayrollManage()) {
       <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-4" (ngSubmit)="savePayroll()">
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="payrollDraft.periodStart" name="periodStart" type="date" required>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="payrollDraft.periodEnd" name="periodEnd" type="date" required>
-        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="payrollDraft.notes" name="notes" placeholder="Notes">
+        <app-text-field id="payroll-period-start" name="periodStart" label="Period start" type="date" [(ngModel)]="payrollDraft.periodStart" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="payroll-period-end" name="periodEnd" label="Period end" type="date" [(ngModel)]="payrollDraft.periodEnd" required controlClass="rounded-xl border border-border px-3 py-2" />
+        <app-text-field id="payroll-notes" name="notes" label="Notes" [(ngModel)]="payrollDraft.notes" controlClass="rounded-xl border border-border px-3 py-2" />
         <button type="submit" class="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Create draft</button>
       </form>
     }

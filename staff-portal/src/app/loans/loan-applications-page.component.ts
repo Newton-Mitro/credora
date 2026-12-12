@@ -61,6 +61,8 @@ export class LoanApplicationsPageComponent {
   private organizationGeneration = 0;
   private applicationsRequestGeneration = 0;
   protected readonly isIndexPage = this.route.snapshot.routeConfig?.path === 'index';
+  protected readonly isDetailPage = this.route.snapshot.data['view'] === 'detail';
+  protected readonly isEditPage = this.route.snapshot.routeConfig?.path === ':id/edit';
   protected readonly page = signal(1);
   protected readonly pageSize = DEFAULT_PAGE_SIZE;
   protected readonly totalCount = signal(0);
@@ -1344,7 +1346,7 @@ export class LoanApplicationsPageComponent {
               requestGeneration !== this.applicationsRequestGeneration) return;
           this.applications.set([application]);
           this.totalCount.set(1);
-          if (application.status === LoanApplicationStatus.Draft) {
+          if (this.isEditPage && application.status === LoanApplicationStatus.Draft) {
             this.editingApplicationId.set(application.id);
             this.draft = {
               customerId: application.customerId,
@@ -1352,7 +1354,7 @@ export class LoanApplicationsPageComponent {
               requestedAmount: application.requestedAmount,
               purpose: application.purpose ?? '',
             };
-          } else {
+          } else if (this.isEditPage) {
             this.pageError.set('Only draft applications can be edited.');
           }
         },

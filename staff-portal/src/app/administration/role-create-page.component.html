@@ -9,7 +9,7 @@
       <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Create staff role</h1>
       <p class="mb-0 mt-2 text-sm text-muted">Choose the permissions staff need in this organization.</p>
     </div>
-    <a routerLink="/admin/staff-access/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to staff access</a>
+    <a routerLink="/admin/staff-access/roles" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to roles</a>
   </section>
 
   @if (pageError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ pageError() }}</div> }
@@ -40,7 +40,7 @@
         <div class="flex items-center justify-between border-t border-border pt-4 sm:col-span-2">
           <span class="text-xs text-muted">{{ rolePermissions().length }} permissions selected</span>
           <div class="flex gap-2">
-            <a routerLink="/admin/staff-access/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+            <a routerLink="/admin/staff-access/roles" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
             <button type="submit" [disabled]="roleForm.invalid || rolePermissions().length === 0 || creatingRole()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50">{{ creatingRole() ? 'Creating…' : 'Create role' }}</button>
           </div>
         </div>

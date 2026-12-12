@@ -19,11 +19,7 @@
       <app-text-field id="organization-code" name="code" label="Organization code" [uppercase]="true" required minlength="2" maxlength="30" [(ngModel)]="draft.code" />
       <app-text-field id="organization-name" name="name" label="Organization name" required minlength="2" maxlength="200" [(ngModel)]="draft.name" />
       <app-text-field id="organization-currency" name="currencyCode" label="Currency code" [uppercase]="true" required minlength="3" maxlength="3" pattern="[A-Za-z]{3}" [(ngModel)]="draft.currencyCode" />
-      <label class="grid gap-1.5 text-sm">
-        <span class="font-semibold">Staff seat limit <span class="text-danger">*</span></span>
-        <input class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm" type="number" name="staffSeatLimit" [(ngModel)]="draft.staffSeatLimit" min="1" max="100000" required />
-        <span class="text-xs text-muted">Includes the organization owner and pending invitations.</span>
-      </label>
+      <app-text-field id="organization-seat-limit" name="staffSeatLimit" label="Staff seat limit" hint="Includes the organization owner and pending invitations." type="number" min="1" max="100000" required [(ngModel)]="draft.staffSeatLimit" controlClass="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm" />
       <app-text-field id="organization-email" name="organizationEmail" label="Organization email" type="email" maxlength="256" [(ngModel)]="draft.email" />
       <app-text-field id="organization-registration" name="registrationNumber" label="Registration number" maxlength="100" [(ngModel)]="draft.registrationNumber" />
       <app-text-field id="organization-phone" name="phone" label="Phone" type="tel" maxlength="50" [(ngModel)]="draft.phone" />

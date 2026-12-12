@@ -5,6 +5,7 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import {
   AccountingPeriod,
   AccountingPeriodsApiService,
@@ -13,7 +14,7 @@ import {
 
 @Component({
   selector: 'app-accounting-periods-page',
-  imports: [FormsModule, PaginationComponent],
+  imports: [FormsModule, PaginationComponent, TextFieldComponent],
   templateUrl: './accounting-periods-page.component.html',
 })
 export class AccountingPeriodsPageComponent {
