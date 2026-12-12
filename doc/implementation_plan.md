@@ -243,12 +243,12 @@ invitations, so the owner's active assignment or pending invitation consumes
 one seat. Expired or revoked invitations and disabled assignments release
 capacity. Capacity is enforced when inviting staff, including under concurrent
 requests.
-The consolidated initial migration and invitation migration are applied
-locally, but the new staff-seat-limit migration remains unapplied pending
-review. SMTP settings remain environment-configured and must be provided
-before invitations can be sent. End-to-end invitation verification,
-two-organization isolation, concurrency against PostgreSQL, and migration
-review/application remain acceptance work.
+The configured development database now uses the consolidated schema baseline,
+including the staff-seat limit; its migration history was rebaselined without
+changing schema or application data. SMTP settings remain environment-configured
+and must be provided before invitations can be sent. End-to-end invitation
+verification, two-organization isolation, concurrency against PostgreSQL, and
+production migration adoption remain acceptance work.
 
 **Acceptance gate:** create at least two organizations with separate branches
 and users; demonstrate cross-organization reads and writes are rejected;
@@ -304,8 +304,8 @@ rechecks customer KYC/eligibility and the active savings account, and creates
 an active member with an opaque generated member number. Final approval excludes
 the application creator, submitter, and eligibility reviewer. Subscription
 approval is manual tracking only: it does not collect or transfer funds, post
-to the ledger, or allocate shares. The additive share-subscription schema
-migration is generated but not applied. Jurisdiction-specific KYC requirements
+to the ledger, or allocate shares. The share-subscription schema is included in
+the applied consolidated baseline. Jurisdiction-specific KYC requirements
 beyond these approved gates and actual share-account/ledger processing remain
 outstanding. The earlier membership-review schema migration is additive and
 applied locally. Active member records now have an on-demand printable
@@ -346,16 +346,15 @@ supports nullable, organization-entered minimum/maximum subscription units,
 transfer/redemption permissions, minimum holding period, dividend method, and
 dividend rate. No policy numbers are seeded. Membership subscriptions are
 tracked against effective product policy without money movement; share accounts,
-share allocation, and ledger posting remain out of scope. The additive
-product-catalog schema migration is
-applied locally; the additive share-policy migration is generated but not
-applied. Deposit product categories are configurable
+share allocation, and ledger posting remain out of scope. The product-catalog
+and share-policy schemas are included in the applied consolidated baseline.
+Deposit product categories are configurable
 per organization (savings, special, fixed, recurring, monthly savings, and double
 deposit). The catalog now supports nullable, organization-entered annual rate,
 interest calculation and credit frequency, minimum/maximum balances and terms,
 maturity instructions, and early-withdrawal permission/penalty. No numeric
 values are seeded; interest calculations and transactions remain unimplemented.
-The additive deposit-policy migration is generated but not applied.
+The deposit-policy schema is included in the applied consolidated baseline.
 Deposit-account opening now accepts KYC-verified customers and active
 deposit products, creates a zero-opening-balance request, and requires a
 different staff member to approve or reject it with notes. The account captures
@@ -363,27 +362,26 @@ the product-policy version effective when the request is made. The portal
 provides account opening and an approval queue; opening does not collect funds
 or post to the ledger. Account references are opaque generated identifiers;
 the organization's final account-number format remains to be decided. The
-additive account schema migration is generated but not applied. Loan product
-categories are configurable per organization (general, personal, SME, education,
+deposit-account schema is included in the applied consolidated baseline. Loan
+product categories are configurable per organization (general, personal, SME, education,
 emergency, and business). The initial catalog also supports organization-entered
 annual rate, calculation method, term range, repayment frequency, grace period,
 fees, and guarantor/collateral requirements; it seeds no numeric values. Its
-additive policy migration is generated but not applied. Loan policy changes now
-close the prior effective period and append an auditable policy version. Product
+policy schema is included in the applied consolidated baseline. Loan policy
+changes now close the prior effective period and append an auditable policy version. Product
 forms apply changes immediately by default or accept a future local effective
 time, stored in UTC; product APIs expose policy history. New loan
 applications retain a reference to the version effective at creation, and draft
 revisions for the same product preserve that version. The policy-version
 migration creates a baseline version for each existing product, but leaves
 pre-existing applications without a version because their historical terms
-cannot be reconstructed. The additive loan policy-version migration is generated
-but not applied. Deposit and share policy changes now also close the prior
+cannot be reconstructed. Loan policy versions are included in the applied
+consolidated baseline. Deposit and share policy changes now also close the prior
 effective period and append audited versions, with the same immediate or
 future-effective behavior; their product APIs expose policy history. The
-additive deposit/share policy-version migration creates baseline versions for
-existing products and is generated but not applied. Baseline versions for
-existing products begin at migration time because earlier policy-effective dates
-are unavailable.
+deposit/share policy versions are included in the applied consolidated baseline.
+Baseline versions for existing products begin at migration time because earlier
+policy-effective dates are unavailable.
 All three product edit pages now show the policy timeline, including scheduled,
 effective, and historical status, effective periods, recording metadata, and a
 summary of the stored terms.
@@ -527,8 +525,8 @@ balanced journal posting in an open accounting period. Pending transactions do
 not affect balances and block teller-session or business-day close. Posted cash
 movement updates derived deposit-account balances and teller expected cash.
 Term-deposit and recurring-deposit handling, cash limits, and configurable
-approval thresholds remain future work. The deposit cash transaction migration
-is generated and requires application to the active database.
+approval thresholds remain future work. The deposit cash transaction schema is
+included in the applied consolidated baseline.
 Accounting-policy approval remains future work.
 
 **Acceptance gate:** every posted transaction has balanced entries; business-day
@@ -625,12 +623,20 @@ organization scope, and member access is separate from staff access.
 
 **Progress:** Phase 07 now includes a `/health/ready` PostgreSQL readiness
 check, a reproducible release-verification script, custom-format PostgreSQL
-backup tooling, and a confirmation-gated restore script. Restore operations
+backup tooling, and a confirmation-gated restore script. The 48 legacy
+migrations are consolidated into one current-schema baseline; the configured
+development database's history was rebaselined without changing schema or data.
+Existing databases must be at the latest legacy migration and backed up before
+running the guarded adoption SQL. Restore operations
 require the exact target database name and are not applied automatically.
 Customer-document filesystem backup ownership remains separate from database
-backup ownership. Full PostgreSQL integration, API authorization end-to-end,
-performance/accessibility, pilot rehearsal, restore drills, and owner approval
-remain outstanding.
+backup ownership. Dashboard report tests now verify that organization-scoped
+totals exclude another organization's branches and reject requests without an
+active organization. The release-verification suite passes with 224 .NET tests,
+no pending EF model changes, and a successful staff-portal build. These
+in-memory report tests do not replace full PostgreSQL integration. PostgreSQL
+integration, API authorization end-to-end, performance/accessibility, pilot
+rehearsal, restore drills, and owner approval remain outstanding.
 
 **Acceptance gate:** no unresolved critical isolation or accounting defects;
 business, finance, security, compliance, and operations owners approve the

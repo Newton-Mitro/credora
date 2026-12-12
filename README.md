@@ -68,6 +68,18 @@ dotnet ef database update \
   --startup-project src/Credora.Api/Credora.Api.csproj
 ```
 
+The migration set is consolidated into one current-schema baseline. Fresh
+databases can use the normal update command above. Before switching an existing
+database, first apply all 48 legacy migrations using the previous application
+version and take a backup, then run
+`scripts/rebaseline-existing-database.sql` while connected to that database.
+The script verifies the complete legacy migration history and replaces only
+rows in `__EFMigrationsHistory`; it does not change schema or application data.
+It refuses to rebaseline a partially migrated database. The configured local
+database has already been rebaselined.
+The baseline downgrade drops the complete schema; do not migrate a data-bearing
+database to migration `0`.
+
 Run the release verification suite with:
 
 ```bash
