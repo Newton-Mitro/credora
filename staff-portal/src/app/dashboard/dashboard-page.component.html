@@ -1,78 +1,326 @@
-<section class="relative mb-6 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-primary to-sidebar-background px-7 py-7 text-sidebar-foreground shadow-[0_18px_44px_rgb(18_57_45_/_14%)] max-[600px]:px-5">
+<section class="relative mb-6 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-primary via-primary to-sidebar-background px-7 py-7 text-sidebar-foreground shadow-[0_18px_44px_rgb(18_57_45_/_14%)] max-[600px]:px-5">
   <div class="pointer-events-none absolute -right-10 -top-20 size-64 rounded-full border-[34px] border-white/5"></div>
   <div class="pointer-events-none absolute -bottom-28 right-40 size-64 rounded-full border-[34px] border-white/5"></div>
-  <div class="relative max-w-2xl">
-    <p class="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[.14em] text-sidebar-foreground/85">
-      <span class="size-1.5 rounded-full bg-secondary"></span> Central administration
-    </p>
-    <h1 class="mb-2 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Welcome to your workspace</h1>
-    <p class="m-0 max-w-xl text-sm leading-6 text-sidebar-foreground/75">A clear view of your organizations, people, and day-to-day operations starts here.</p>
-  </div>
-  <div class="relative mt-6 flex items-center gap-2 text-xs text-sidebar-foreground/70">
-    <span class="size-2 rounded-full bg-success ring-4 ring-white/10"></span>
-    Admin workspace
-    <span class="mx-1 opacity-40">·</span>
-    Configure your first organization to get started
+  <div class="relative flex items-end justify-between gap-6 max-[700px]:flex-col max-[700px]:items-start">
+    <div class="max-w-2xl">
+      <p class="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[.14em] text-sidebar-foreground/85">
+        <app-icon name="building" />
+        Organization overview
+      </p>
+      <h1 class="mb-2 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Welcome back, {{ welcomeName() }}</h1>
+      <p class="m-0 max-w-xl text-sm leading-6 text-sidebar-foreground/75">
+        Here’s the latest view of {{ organizationName() }} and its operations.
+      </p>
+      <p class="mb-0 mt-5 flex items-center gap-2 text-xs text-sidebar-foreground/65">
+        <app-icon name="calendar" />
+        {{ today }}
+      </p>
+    </div>
+    @if (canExport()) {
+      <button
+        type="button"
+        class="inline-flex shrink-0 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-semibold text-sidebar-foreground shadow-sm transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        (click)="exportTrialBalance()"
+      >
+        <app-icon name="arrowRight" />
+        Export trial balance
+      </button>
+    }
   </div>
 </section>
 
-<div class="mb-3 flex items-end justify-between gap-3">
+<div class="mb-4 flex flex-wrap items-end justify-between gap-3">
   <div>
-    <h2 class="m-0 text-lg font-semibold tracking-tight">Platform snapshot</h2>
-    <p class="mb-0 mt-1 text-xs text-muted">Live totals will appear as you onboard organizations.</p>
+    <h2 class="m-0 text-lg font-semibold tracking-tight">Organization snapshot</h2>
+    <p class="mb-0 mt-1 text-xs text-muted">A live view of the workspace you have selected.</p>
   </div>
-  <span class="rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] text-muted">All organizations</span>
+  <div class="flex items-center gap-3">
+    @if (refreshedAt()) {
+      <span class="text-[11px] text-muted">Updated {{ refreshedAt() }}</span>
+    }
+    @if (hasReportAccess()) {
+      <button
+        type="button"
+        class="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-semibold transition hover:border-primary hover:text-primary disabled:cursor-wait disabled:opacity-60"
+        [disabled]="loading()"
+        (click)="refresh()"
+      >
+        <app-icon name="chartLine" />
+        {{ loading() ? 'Refreshing…' : 'Refresh' }}
+      </button>
+    }
+  </div>
 </div>
 
-<section class="grid grid-cols-4 gap-4 max-[1100px]:grid-cols-2 max-[450px]:grid-cols-1" aria-label="Key metrics">
-  @for (metric of metrics; track metric.label) {
-    <article class="rounded-2xl border border-border bg-surface p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-      <div class="mb-5 flex items-center justify-between">
-        <span class="text-xs font-medium text-muted">{{ metric.label }}</span>
-        <span class="grid size-9 place-items-center rounded-xl border border-border bg-accent text-lg text-primary"><app-icon [name]="metric.icon" /></span>
+@if (!auth.activeOrganizationId()) {
+  <section class="mb-5 flex items-start gap-3 rounded-2xl border border-border bg-surface p-5" aria-live="polite">
+    <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-primary"><app-icon name="building" /></span>
+    <div>
+      <h2 class="m-0 text-sm font-semibold">Choose an organization</h2>
+      <p class="mb-0 mt-1 text-xs leading-5 text-muted">Select an organization from the workspace menu to see its dashboard data.</p>
+    </div>
+  </section>
+} @else if (!hasReportAccess()) {
+  <section class="mb-5 flex items-start gap-3 rounded-2xl border border-border bg-surface p-5" aria-live="polite">
+    <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-primary"><app-icon name="lock" /></span>
+    <div>
+      <h2 class="m-0 text-sm font-semibold">Dashboard access is restricted</h2>
+      <p class="mb-0 mt-1 text-xs leading-5 text-muted">Your current role does not include access to organization reports. You can still use the actions available to your role below.</p>
+    </div>
+  </section>
+}
+
+@if (reportError()) {
+  <div class="mb-5 flex items-start gap-3 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">
+    <app-icon name="bell" class="mt-0.5" />
+    <span>{{ reportError() }}</span>
+  </div>
+}
+
+@if (report(); as dashboard) {
+  <section class="grid grid-cols-4 gap-4 max-[1100px]:grid-cols-2 max-[450px]:grid-cols-1" aria-label="Key metrics">
+    @for (metric of metrics; track metric.label) {
+      <article class="group rounded-2xl border border-border bg-surface p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg">
+        <div class="mb-5 flex items-center justify-between">
+          <span class="text-xs font-medium text-muted">{{ metric.label }}</span>
+          <span class="grid size-10 place-items-center rounded-xl border border-border bg-accent text-lg text-primary transition group-hover:border-primary/20 group-hover:bg-primary group-hover:text-white"><app-icon [name]="metric.icon" /></span>
+        </div>
+        <div class="flex items-end justify-between gap-2">
+          <strong class="text-3xl font-semibold tracking-tight tabular-nums">{{ metricValue(metric.field) }}</strong>
+          <span class="pb-1 text-[11px] text-muted">{{ metric.caption }}</span>
+        </div>
+      </article>
+    }
+  </section>
+
+  <section class="mt-6 grid grid-cols-2 gap-4 max-[1000px]:grid-cols-1" aria-label="Organization charts">
+    <article class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div class="mb-6 flex items-start justify-between gap-3">
+        <div>
+          <h2 class="m-0 flex items-center gap-2 text-base font-semibold">
+            <span class="grid size-8 place-items-center rounded-lg bg-accent text-primary"><app-icon name="userCheck" /></span>
+            Membership coverage
+          </h2>
+          <p class="mb-0 mt-1 text-xs text-muted">Active memberships relative to customer profiles.</p>
+        </div>
+        @if (membershipCoverage() !== null) {
+          <span class="rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-semibold tabular-nums text-primary">
+            {{ membershipCoverage() | number:'1.0-1' }}%
+          </span>
+        }
       </div>
-      <div class="flex items-end justify-between gap-2">
-        <strong class="text-3xl font-semibold tracking-tight">--</strong>
-        <span class="pb-1 text-[11px] text-muted">{{ metric.caption }}</span>
+      @if (membershipCoverage() !== null) {
+        <div class="flex items-center justify-center gap-8 py-1 max-[480px]:gap-4">
+          <svg
+            class="size-36 shrink-0"
+            viewBox="0 0 120 120"
+            role="img"
+            [attr.aria-label]="'Active members make up ' + (membershipCoverage() | number:'1.0-1') + ' percent of customer profiles'"
+          >
+            <circle cx="60" cy="60" r="44" fill="none" stroke-width="13" class="stroke-border" />
+            <circle
+              cx="60"
+              cy="60"
+              r="44"
+              fill="none"
+              stroke-width="13"
+              stroke-linecap="round"
+              [attr.stroke-dasharray]="membershipDonutDashArray()"
+              transform="rotate(-90 60 60)"
+              class="stroke-primary transition-all duration-700"
+            />
+            <text x="60" y="57" text-anchor="middle" class="fill-foreground text-[17px] font-semibold">
+              {{ membershipCoverage() | number:'1.0-1' }}%
+            </text>
+            <text x="60" y="75" text-anchor="middle" class="fill-muted text-[8px] uppercase tracking-wide">
+              coverage
+            </text>
+          </svg>
+          <div class="min-w-0 space-y-4">
+            <div class="flex items-start gap-2.5">
+              <span class="mt-1 size-2.5 shrink-0 rounded-full bg-primary"></span>
+              <div>
+                <p class="m-0 text-xs font-semibold">Active members</p>
+                <p class="mb-0 mt-0.5 text-lg font-semibold tabular-nums">{{ metricValue('activeMemberCount') }}</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-2.5">
+              <span class="mt-1 size-2.5 shrink-0 rounded-full border-2 border-border bg-background"></span>
+              <div>
+                <p class="m-0 text-xs font-semibold">Other customer profiles</p>
+                <p class="mb-0 mt-0.5 text-lg font-semibold tabular-nums">{{ otherCustomerCount() | number }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      } @else {
+        <div class="grid min-h-28 place-items-center rounded-xl border border-dashed border-border bg-background/60 px-5 py-6 text-center">
+          <p class="m-0 text-xs text-muted">Add customer profiles to see membership coverage.</p>
+        </div>
+      }
+      <div class="mt-6 flex items-center gap-2 rounded-xl border border-border bg-background/70 px-3 py-2.5 text-xs text-muted">
+        <app-icon name="addressCard" class="text-primary" />
+        Counts reflect active members and all customer profiles.
       </div>
     </article>
-  }
-</section>
+
+    <article class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div class="mb-6 flex items-start justify-between gap-3">
+        <div>
+          <h2 class="m-0 flex items-center gap-2 text-base font-semibold">
+            <span class="grid size-8 place-items-center rounded-lg bg-accent text-primary"><app-icon name="scale" /></span>
+            Ledger health
+          </h2>
+          <p class="mb-0 mt-1 text-xs text-muted">Posted debit and credit totals should remain in balance.</p>
+        </div>
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-accent px-2.5 py-1 text-[10px] font-semibold text-primary">
+          <span class="size-1.5 rounded-full" [class.bg-success]="dashboard.ledgerBalanced" [class.bg-secondary]="!dashboard.ledgerBalanced"></span>
+          {{ dashboard.ledgerBalanced ? 'Balanced' : 'Review needed' }}
+        </span>
+      </div>
+
+      <div class="space-y-5" role="img" aria-label="Bar chart comparing posted ledger debits and credits">
+        <div>
+          <div class="mb-1.5 flex items-center justify-between gap-3 text-xs">
+            <span class="font-medium">Debits</span>
+            <span class="tabular-nums text-muted">{{ formatAmount(dashboard.postedLedgerDebits) }}</span>
+          </div>
+          <div class="h-3 overflow-hidden rounded-full bg-background">
+            <div class="h-full rounded-full bg-primary transition-[width] duration-500" [style.width.%]="ledgerBarWidth('debits')"></div>
+          </div>
+        </div>
+        <div>
+          <div class="mb-1.5 flex items-center justify-between gap-3 text-xs">
+            <span class="font-medium">Credits</span>
+            <span class="tabular-nums text-muted">{{ formatAmount(dashboard.postedLedgerCredits) }}</span>
+          </div>
+          <div class="h-3 overflow-hidden rounded-full bg-background">
+            <div class="h-full rounded-full bg-secondary transition-[width] duration-500" [style.width.%]="ledgerBarWidth('credits')"></div>
+          </div>
+        </div>
+      </div>
+      <div class="mt-6 flex items-center gap-2 rounded-xl border border-border bg-background/70 px-3 py-2.5 text-xs text-muted">
+        <app-icon name="chartLine" class="text-primary" />
+        Totals reflect posted ledger activity.
+      </div>
+    </article>
+
+    <article class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div class="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h2 class="m-0 flex items-center gap-2 text-base font-semibold">
+            <span class="grid size-8 place-items-center rounded-lg bg-accent text-primary"><app-icon name="chartColumn" /></span>
+            Operational volumes
+          </h2>
+          <p class="mb-0 mt-1 text-xs text-muted">Current counts across key organization areas.</p>
+        </div>
+        <span class="rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-medium text-muted">Current totals</span>
+      </div>
+      <div class="overflow-x-auto">
+        <svg
+          class="h-auto min-w-[560px] w-full"
+          viewBox="0 0 640 220"
+          role="img"
+          aria-label="Bar chart of branch, customer, membership, deposit, loan, employee, and pending payroll counts"
+        >
+          @for (tick of volumeChartTicks(); track tick.y) {
+            <line x1="48" x2="620" [attr.y1]="tick.y" [attr.y2]="tick.y" class="stroke-border" stroke-dasharray="3 5" />
+            <text x="40" [attr.y]="tick.y + 3" text-anchor="end" class="fill-muted text-[9px]">{{ tick.label }}</text>
+          }
+          @for (bar of volumeChart(); track bar.label) {
+            <rect
+              [attr.x]="bar.x"
+              [attr.y]="bar.y"
+              width="42"
+              [attr.height]="bar.height"
+              rx="6"
+              class="fill-primary transition-all duration-500"
+            />
+            <text [attr.x]="bar.centerX" [attr.y]="bar.y - 7" text-anchor="middle" class="fill-foreground text-[9px] font-semibold">
+              {{ formatCompactNumber(bar.value) }}
+            </text>
+            <text [attr.x]="bar.centerX" y="198" text-anchor="middle" class="fill-muted text-[9px]">
+              {{ bar.label }}
+            </text>
+          }
+        </svg>
+      </div>
+      <p class="mb-0 mt-1 text-[11px] text-muted">All bars use the same count scale; this is a snapshot, not a time trend.</p>
+    </article>
+  </section>
+}
 
 <section class="mt-6 grid grid-cols-[1.05fr_.95fr] gap-4 max-[1000px]:grid-cols-1">
   <article class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
     <div class="mb-5 flex items-start justify-between gap-3">
       <div>
-        <h2 class="m-0 text-base font-semibold">Getting started</h2>
-        <p class="mb-0 mt-1 text-xs text-muted">Set up the essentials for your workspace.</p>
+        <h2 class="m-0 text-base font-semibold">Quick actions</h2>
+        <p class="mb-0 mt-1 text-xs text-muted">Shortcuts based on your organization access.</p>
       </div>
-      <span class="rounded-full border border-border bg-accent px-2.5 py-1 text-[10px] font-medium text-primary">Setup guide</span>
+      <span class="grid size-9 place-items-center rounded-xl bg-accent text-primary"><app-icon name="arrowRight" /></span>
     </div>
-    <ol class="m-0 list-none space-y-2.5 p-0">
-      @for (step of setupSteps; track step.title; let index = $index) {
-        <li class="flex items-center gap-3 rounded-xl border border-border p-3">
-          <span class="grid size-8 shrink-0 place-items-center rounded-full border border-border bg-accent text-xs font-semibold text-primary">{{ (index + 1).toString().padStart(2, '0') }}</span>
-          <span class="min-w-0 flex-1">
-            <span class="block text-sm font-medium">{{ step.title }}</span>
-            <span class="block text-xs text-muted">{{ step.description }}</span>
-          </span>
-          <span class="rounded-full border border-border bg-background px-2 py-1 text-[10px] text-muted">To do</span>
-        </li>
-      }
-    </ol>
+    @if (quickActions().length > 0) {
+      <div class="grid grid-cols-2 gap-2 max-[600px]:grid-cols-1">
+        @for (action of quickActions(); track action.label) {
+          <a
+            class="group flex min-w-0 items-center gap-3 rounded-xl border border-border p-3 transition hover:border-primary/35 hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            [routerLink]="action.route"
+          >
+            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary transition group-hover:bg-primary group-hover:text-white"><app-icon [name]="action.icon" /></span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-xs font-semibold">{{ action.label }}</span>
+              <span class="block truncate text-[11px] text-muted">{{ action.description }}</span>
+            </span>
+            <app-icon name="arrowRight" class="text-xs text-muted transition group-hover:translate-x-0.5 group-hover:text-primary" />
+          </a>
+        }
+      </div>
+    } @else {
+      <div class="grid min-h-32 place-items-center rounded-xl border border-dashed border-border bg-background/60 px-5 py-6 text-center">
+        <p class="m-0 max-w-xs text-xs leading-5 text-muted">No quick actions are available for this role. Use the navigation menu to open an authorized workspace.</p>
+      </div>
+    }
   </article>
 
   <article class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <div class="mb-5">
-      <h2 class="m-0 text-base font-semibold">Recent activity</h2>
-      <p class="mb-0 mt-1 text-xs text-muted">A timeline of important workspace events.</p>
-    </div>
-    <div class="grid min-h-56 place-items-center rounded-xl border border-dashed border-border bg-background/60 px-5 py-8 text-center">
+    <div class="mb-5 flex items-start justify-between gap-3">
       <div>
-        <span class="mx-auto mb-3 grid size-12 place-items-center rounded-2xl border border-border bg-accent text-2xl text-primary"><app-icon name="clock" /></span>
-        <p class="mb-1 text-sm font-medium">Nothing to show yet</p>
-        <p class="m-0 max-w-xs text-xs leading-5 text-muted">When activity starts in your workspace, updates will appear here.</p>
+        <h2 class="m-0 text-base font-semibold">Operational checks</h2>
+        <p class="mb-0 mt-1 text-xs text-muted">Items that may need your attention.</p>
       </div>
+      <span class="grid size-9 place-items-center rounded-xl bg-accent text-primary"><app-icon name="check" /></span>
     </div>
+    @if (report(); as dashboard) {
+      <div class="space-y-2.5">
+        <div class="flex items-center gap-3 rounded-xl border border-border p-3">
+          <span class="grid size-9 shrink-0 place-items-center rounded-lg" [class.bg-success/10]="dashboard.ledgerBalanced" [class.text-success]="dashboard.ledgerBalanced" [class.bg-secondary/15]="!dashboard.ledgerBalanced" [class.text-secondary]="!dashboard.ledgerBalanced">
+            <app-icon [name]="dashboard.ledgerBalanced ? 'check' : 'scale'" />
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-xs font-semibold">Ledger totals</span>
+            <span class="block text-[11px] text-muted">{{ dashboard.ledgerBalanced ? 'Posted debits and credits are balanced.' : 'Posted debits and credits differ.' }}</span>
+          </span>
+          <span class="text-[10px] font-semibold" [class.text-success]="dashboard.ledgerBalanced" [class.text-secondary]="!dashboard.ledgerBalanced">
+            {{ dashboard.ledgerBalanced ? 'Clear' : 'Review' }}
+          </span>
+        </div>
+        <div class="flex items-center gap-3 rounded-xl border border-border p-3">
+          <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary"><app-icon name="coins" /></span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-xs font-semibold">Payroll runs awaiting action</span>
+            <span class="block text-[11px] text-muted">Draft or submitted payroll runs.</span>
+          </span>
+          <strong class="text-lg tabular-nums">{{ metricValue('pendingPayrollRunCount') }}</strong>
+        </div>
+      </div>
+    } @else if (loading()) {
+      <div class="grid min-h-32 place-items-center rounded-xl border border-dashed border-border bg-background/60 px-5 py-6 text-center" aria-live="polite">
+        <p class="m-0 text-xs text-muted">Loading organization checks…</p>
+      </div>
+    } @else {
+      <div class="grid min-h-32 place-items-center rounded-xl border border-dashed border-border bg-background/60 px-5 py-6 text-center">
+        <p class="m-0 max-w-xs text-xs leading-5 text-muted">Operational checks appear here when report access is available.</p>
+      </div>
+    }
   </article>
 </section>

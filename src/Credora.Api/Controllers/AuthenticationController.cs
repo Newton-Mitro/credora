@@ -106,6 +106,67 @@ public sealed class AuthenticationController(
         return Ok(new AuthenticationResponse(issuance.AccessToken, "Bearer", issuance.AccessExpiresAt));
     }
 
+    [HttpPost("/api/v1/member/auth/login")]
+    [AllowAnonymous]
+    public async Task<ActionResult<AuthenticationResponse>> MemberLogin(
+        MemberLoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        var user = await users.FindByEmailAsync(request.Email.Trim());
+        if (user is null || !user.IsActive || !user.EmailConfirmed ||
+            user.LockoutEnd > DateTimeOffset.UtcNow)
+            return Unauthorized();
+        if (!await users.CheckPasswordAsync(user, request.Password))
+        {
+            EnsureSucceeded(await users.AccessFailedAsync(user));
+            return Unauthorized();
+        }
+
+        var portalAccountExists = await db.MemberPortalAccounts
+            .IgnoreQueryFilters()
+            .AnyAsync(x => x.UserId == user.Id && x.IsActive, cancellationToken);
+        if (!portalAccountExists)
+            return Unauthorized();
+
+        var authenticationMethod = "member_pwd";
+        if (user.TwoFactorEnabled)
+        {
+            if (string.IsNullOrWhiteSpace(request.AuthenticatorCode))
+            {
+                SetNoStoreHeaders();
+                return Accepted(new LoginChallengeResponse(true, false));
+            }
+            if (!await VerifyAuthenticatorCodeAsync(user, request.AuthenticatorCode))
+            {
+                EnsureSucceeded(await users.AccessFailedAsync(user));
+                return Unauthorized();
+            }
+            authenticationMethod = "member_mfa";
+        }
+
+        EnsureSucceeded(await users.ResetAccessFailedCountAsync(user));
+        requestContext.SetActor(user.Id);
+        var issuance = tokenIssuer.Issue(
+            user,
+            authenticationMethod: authenticationMethod,
+            additionalClaims: new Dictionary<string, string>
+            {
+                ["member_portal"] = "true"
+            });
+        db.RefreshTokens.Add(new RefreshToken
+        {
+            UserId = user.Id,
+            FamilyId = issuance.FamilyId,
+            TokenHash = issuance.RefreshTokenHash,
+            AuthenticationMethod = authenticationMethod,
+            ExpiresAt = issuance.RefreshExpiresAt
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        SetNoStoreHeaders();
+        SetMemberRefreshCookie(issuance);
+        return Ok(new AuthenticationResponse(issuance.AccessToken, "Bearer", issuance.AccessExpiresAt));
+    }
+
     [HttpGet("mfa/status")]
     [Authorize]
     public async Task<ActionResult<MfaStatusResponse>> GetMfaStatus()
@@ -333,6 +394,50 @@ public sealed class AuthenticationController(
         return Ok(new EnableMfaResponse(recoveryCodes));
     }
 
+    [HttpPost("/api/v1/member/auth/refresh")]
+    [AllowAnonymous]
+    public async Task<ActionResult<AuthenticationResponse>> MemberRefresh(CancellationToken cancellationToken)
+    {
+        if (!Request.Cookies.TryGetValue(RefreshCookieName, out var rawToken) || string.IsNullOrWhiteSpace(rawToken))
+            return Unauthorized();
+        var hash = JwtTokenIssuer.HashRefreshToken(rawToken);
+        var storedToken = await db.RefreshTokens.Include(x => x.User)
+            .FirstOrDefaultAsync(x => x.TokenHash == hash, cancellationToken);
+        if (storedToken is null ||
+            storedToken.RevokedAt.HasValue ||
+            storedToken.ExpiresAt <= DateTimeOffset.UtcNow ||
+            !storedToken.AuthenticationMethod.StartsWith("member_", StringComparison.Ordinal) ||
+            !storedToken.User.IsActive ||
+            !storedToken.User.EmailConfirmed)
+            return Unauthorized();
+
+        var portalAccountExists = await db.MemberPortalAccounts.IgnoreQueryFilters()
+            .AnyAsync(x => x.UserId == storedToken.UserId && x.IsActive, cancellationToken);
+        if (!portalAccountExists)
+            return Unauthorized();
+
+        var issuance = tokenIssuer.Issue(
+            storedToken.User,
+            storedToken.FamilyId,
+            storedToken.AuthenticationMethod,
+            new Dictionary<string, string> { ["member_portal"] = "true" });
+        storedToken.RevokedAt = DateTimeOffset.UtcNow;
+        storedToken.ReplacedByTokenHash = issuance.RefreshTokenHash;
+        storedToken.Version++;
+        db.RefreshTokens.Add(new RefreshToken
+        {
+            UserId = storedToken.UserId,
+            FamilyId = storedToken.FamilyId,
+            TokenHash = issuance.RefreshTokenHash,
+            AuthenticationMethod = storedToken.AuthenticationMethod,
+            ExpiresAt = issuance.RefreshExpiresAt
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        SetNoStoreHeaders();
+        SetMemberRefreshCookie(issuance);
+        return Ok(new AuthenticationResponse(issuance.AccessToken, "Bearer", issuance.AccessExpiresAt));
+    }
+
     [HttpPost("refresh")]
     [AllowAnonymous]
     public async Task<ActionResult<AuthenticationResponse>> Refresh(CancellationToken cancellationToken)
@@ -368,10 +473,14 @@ public sealed class AuthenticationController(
             return Unauthorized();
         }
 
+        var memberClaims = storedToken.AuthenticationMethod.StartsWith("member_", StringComparison.Ordinal)
+            ? new Dictionary<string, string> { ["member_portal"] = "true" }
+            : null;
         var issuance = tokenIssuer.Issue(
             storedToken.User,
             storedToken.FamilyId,
-            storedToken.AuthenticationMethod);
+            storedToken.AuthenticationMethod,
+            memberClaims);
         requestContext.SetActor(storedToken.UserId);
         storedToken.RevokedAt = DateTimeOffset.UtcNow;
         storedToken.ReplacedByTokenHash = issuance.RefreshTokenHash;
@@ -555,6 +664,19 @@ public sealed class AuthenticationController(
             Secure = !environment.IsDevelopment(),
             SameSite = SameSiteMode.Strict,
             Path = "/api/v1/auth",
+            Expires = issuance.RefreshExpiresAt,
+            IsEssential = true
+        });
+    }
+
+    private void SetMemberRefreshCookie(TokenIssuance issuance)
+    {
+        Response.Cookies.Append(RefreshCookieName, issuance.RefreshToken, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = !environment.IsDevelopment(),
+            SameSite = SameSiteMode.Strict,
+            Path = "/api/v1/member",
             Expires = issuance.RefreshExpiresAt,
             IsEssential = true
         });

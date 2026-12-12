@@ -11,73 +11,29 @@ using Microsoft.EntityFrameworkCore;
 namespace Credora.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = PermissionCodes.PlatformAdministrator)]
-[Route("api/v1/admin/organizations/{organizationId:guid}")]
+[Authorize(Policy = PermissionCodes.OrganizationStaffManage)]
+[Route("api/v1/organization-access/{organizationId:guid}")]
 public sealed class AccessAdministrationController(
     CredoraDbContext db,
     RequestOrganizationContext organizationContext) : ControllerBase
 {
-    private static readonly HashSet<string> AllowedPermissions =
-    [
-        PermissionCodes.BranchRead,
-        PermissionCodes.BranchManage,
-        PermissionCodes.BranchBusinessDaysRead,
-        PermissionCodes.BranchBusinessDaysOpen,
-        PermissionCodes.BranchBusinessDaysClose,
-        PermissionCodes.TellerSessionsRead,
-        PermissionCodes.TellerSessionsOpen,
-        PermissionCodes.TellerSessionsClose,
-        PermissionCodes.TellerSessionsTransfer,
-        PermissionCodes.TellerCashTransactionsRecord,
-        PermissionCodes.TellerCashTransactionsApprove,
-        PermissionCodes.CustomerRead,
-        PermissionCodes.CustomerCreate,
-        PermissionCodes.CustomerVerify,
-        PermissionCodes.MembershipRead,
-        PermissionCodes.MembershipApply,
-        PermissionCodes.MembershipReview,
-        PermissionCodes.MembershipSubscriptionRecord,
-        PermissionCodes.MembershipSubscriptionApprove,
-        PermissionCodes.MembershipFinalApprove,
-        PermissionCodes.MemberRead,
-        PermissionCodes.MemberManage,
-        PermissionCodes.ShareProductRead,
-        PermissionCodes.ShareProductManage,
-        PermissionCodes.DepositProductRead,
-        PermissionCodes.DepositProductManage,
-        PermissionCodes.DepositAccountRead,
-        PermissionCodes.DepositAccountOpen,
-        PermissionCodes.DepositAccountApprove,
-        PermissionCodes.LoanProductRead,
-        PermissionCodes.LoanProductManage,
-        PermissionCodes.LoanApplicationRead,
-        PermissionCodes.LoanApplicationCreate,
-        PermissionCodes.LoanApplicationSubmit,
-        PermissionCodes.LoanApplicationAssess,
-        PermissionCodes.LoanApplicationApprove,
-        PermissionCodes.LoanApplicationSecurityCapture,
-        PermissionCodes.LoanApplicationSanction,
-        PermissionCodes.LoanApplicationRecordDisbursement,
-        PermissionCodes.LoanApplicationRecordRepaymentSchedule,
-        PermissionCodes.LoanApplicationRecordRepayment,
-        PermissionCodes.LoanApplicationConfirmRepayment,
-        PermissionCodes.LoanApplicationRecordRestructuringRequest,
-        PermissionCodes.LoanApplicationAssessRestructuringRequest,
-        PermissionCodes.ChartOfAccountsRead,
-        PermissionCodes.ChartOfAccountsManage,
-        PermissionCodes.JournalVouchersRead,
-        PermissionCodes.JournalVouchersManage,
-        PermissionCodes.JournalVouchersPost,
-        PermissionCodes.AccountingPeriodsRead,
-        PermissionCodes.AccountingPeriodsManage,
-        PermissionCodes.AccountingPeriodsClose
-    ];
+    [HttpGet("staff-capacity")]
+    public async Task<ActionResult<OrganizationStaffSeatCapacityResponse>> GetStaffCapacity(
+        Guid organizationId,
+        CancellationToken cancellationToken)
+    {
+        if (organizationContext.OrganizationId != organizationId) return NotFound();
+        var capacity = await OrganizationStaffSeatCapacity.GetAsync(
+            db, organizationId, DateTimeOffset.UtcNow, cancellationToken);
+        return capacity is null ? NotFound() : Ok(capacity);
+    }
 
     [HttpGet("roles")]
     public async Task<ActionResult<IReadOnlyList<OrganizationRole>>> GetRoles(
         Guid organizationId,
         CancellationToken cancellationToken)
     {
+        if (organizationContext.OrganizationId != organizationId) return NotFound();
         if (!await db.Organizations.AnyAsync(x => x.Id == organizationId, cancellationToken)) return NotFound();
         organizationContext.SetOrganization(organizationId);
 
@@ -93,9 +49,11 @@ public sealed class AccessAdministrationController(
         CreateOrganizationRoleRequest request,
         CancellationToken cancellationToken)
     {
+        if (organizationContext.OrganizationId != organizationId) return NotFound();
         if (!await db.Organizations.AnyAsync(x => x.Id == organizationId, cancellationToken)) return NotFound();
 
         var code = request.Code.Trim().ToUpperInvariant();
+        if (code == "OWNER") return BadRequest("The organization owner role is managed by the platform.");
         if (await db.OrganizationRoles.IgnoreQueryFilters()
                 .AnyAsync(x => x.OrganizationId == organizationId && x.Code == code, cancellationToken))
         {
@@ -132,6 +90,7 @@ public sealed class AccessAdministrationController(
         UpdateOrganizationRoleRequest request,
         CancellationToken cancellationToken)
     {
+        if (organizationContext.OrganizationId != organizationId) return NotFound();
         if (!await db.Organizations.AnyAsync(x => x.Id == organizationId, cancellationToken)) return NotFound();
         var permissions = NormalizePermissions(request.Permissions);
         if (permissions is null)
@@ -148,6 +107,7 @@ public sealed class AccessAdministrationController(
             .Include(x => x.Permissions)
             .SingleOrDefaultAsync(x => x.Id == roleId, cancellationToken);
         if (role is null) return NotFound("Role was not found in the organization.");
+        if (role.Code == "OWNER") return Conflict("The organization owner role cannot be edited.");
 
         var requestedPermissions = permissions.ToHashSet(StringComparer.Ordinal);
         foreach (var existingPermission in role.Permissions
@@ -177,6 +137,7 @@ public sealed class AccessAdministrationController(
         Guid organizationId,
         CancellationToken cancellationToken)
     {
+        if (organizationContext.OrganizationId != organizationId) return NotFound();
         if (!await db.Organizations.AnyAsync(x => x.Id == organizationId, cancellationToken)) return NotFound();
         organizationContext.SetOrganization(organizationId);
 
@@ -204,11 +165,13 @@ public sealed class AccessAdministrationController(
         UpdateOrganizationUserAssignmentRequest request,
         CancellationToken cancellationToken)
     {
+        if (organizationContext.OrganizationId != organizationId) return NotFound();
         if (!await db.Organizations.AnyAsync(x => x.Id == organizationId, cancellationToken)) return NotFound();
         organizationContext.SetOrganization(organizationId);
 
         var assignment = await db.OrganizationUserAssignments
             .Include(x => x.User)
+            .Include(x => x.Role)
             .SingleOrDefaultAsync(
                 x => x.UserId == userId && x.OrganizationId == organizationId,
                 cancellationToken);
@@ -218,6 +181,10 @@ public sealed class AccessAdministrationController(
             x => x.Id == request.RoleId && x.OrganizationId == organizationId,
             cancellationToken);
         if (role is null) return NotFound("Role was not found in the organization.");
+        if (assignment.Role.Code == "OWNER" || role.Code == "OWNER")
+        {
+            return Conflict("The organization owner role can only be assigned through the owner invitation process.");
+        }
         if (request.IsActive && (!assignment.User.IsActive || !assignment.User.EmailConfirmed))
         {
             return Conflict("Only active users with verified email addresses can be given organization access.");
@@ -240,53 +207,12 @@ public sealed class AccessAdministrationController(
             assignment.User.EmailConfirmed));
     }
 
-    [HttpPost("assignments")]
-    public async Task<IActionResult> AssignUser(
-        Guid organizationId,
-        AssignOrganizationUserRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!await db.Organizations.AnyAsync(x => x.Id == organizationId, cancellationToken)) return NotFound();
-
-        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == request.UserId, cancellationToken);
-        if (user is null || !user.IsActive || !user.EmailConfirmed)
-        {
-            return NotFound("An active, verified user was not found.");
-        }
-
-        var roleExists = await db.OrganizationRoles.IgnoreQueryFilters()
-            .AnyAsync(x => x.Id == request.RoleId && x.OrganizationId == organizationId, cancellationToken);
-        if (!roleExists) return NotFound("Role was not found in the organization.");
-
-        organizationContext.SetOrganization(organizationId);
-        var assignment = await db.OrganizationUserAssignments
-            .FirstOrDefaultAsync(x => x.UserId == request.UserId && x.OrganizationId == organizationId, cancellationToken);
-        if (assignment is null)
-        {
-            db.OrganizationUserAssignments.Add(new OrganizationUserAssignment
-            {
-                UserId = request.UserId,
-                OrganizationId = organizationId,
-                RoleId = request.RoleId,
-                IsActive = true
-            });
-        }
-        else
-        {
-            assignment.RoleId = request.RoleId;
-            assignment.IsActive = true;
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
-        return NoContent();
-    }
-
     private static string[]? NormalizePermissions(IReadOnlyList<string>? requested)
     {
         if (requested is null || requested.Count == 0 || requested.Any(string.IsNullOrWhiteSpace)) return null;
         var permissions = requested.Select(x => x.Trim()).ToArray();
         return permissions.Distinct(StringComparer.Ordinal).Count() == permissions.Length &&
-               permissions.All(AllowedPermissions.Contains)
+               permissions.All(OrganizationPermissionCatalog.IsAllowed)
             ? permissions
             : null;
     }

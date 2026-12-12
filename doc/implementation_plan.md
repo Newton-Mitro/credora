@@ -232,15 +232,23 @@ and shared across API instances. Access tokens
 identify TOTP/recovery sessions with `amr=mfa` and lower-assurance email
 fallback sessions with `amr=email_otp`, allowing sensitive-operation policies
 to require authenticator-verified MFA.
-The acceptance gate is not yet complete. Platform administrators can issue
-seven-day, single-use organization invitations; invitees verify email by
-accepting the link and setting a password before an active role assignment is
-created. The platform portal now provisions organizations and roles with
-explicit permission selection before invitations are issued. The consolidated
-initial migration and invitation migration are applied locally. SMTP settings
-remain environment-configured and must be provided before invitations can be
-sent. End-to-end invitation verification,
-two-organization isolation, and migration review remain acceptance work.
+The acceptance gate is not yet complete. Platform administrators create
+organizations, set a total staff-seat limit, and issue seven-day, single-use
+owner invitations. Each organization starts with a reserved Owner role holding
+all organization permissions. Owners invite staff and manage their roles and
+assignments; the reserved Owner role cannot be assigned or edited through
+organization staff administration. Seat usage is the total of active
+assignments for active, email-verified users and unexpired, unrevoked
+invitations, so the owner's active assignment or pending invitation consumes
+one seat. Expired or revoked invitations and disabled assignments release
+capacity. Capacity is enforced when inviting staff, including under concurrent
+requests.
+The consolidated initial migration and invitation migration are applied
+locally, but the new staff-seat-limit migration remains unapplied pending
+review. SMTP settings remain environment-configured and must be provided
+before invitations can be sent. End-to-end invitation verification,
+two-organization isolation, concurrency against PostgreSQL, and migration
+review/application remain acceptance work.
 
 **Acceptance gate:** create at least two organizations with separate branches
 and users; demonstrate cross-organization reads and writes are rejected;
@@ -537,6 +545,36 @@ references are possible.
   benefits/deductions, and payroll accounting integration.
 - Add organization-scoped permissions and accounting controls for all modules.
 
+**Progress:** Phase 05 has started with an organization-scoped payment
+reconciliation foundation. The API now records pending payment instructions,
+enforces organization and currency scope, and supports maker-checker confirmation,
+rejection, idempotent retries, callback/provider references, and reconciliation
+references. Maker and checker roles are separated in application logic and
+payment permissions are included in organization role configuration. The
+additive payment-transactions migration is applied locally. External adapters,
+settlement posting, refunds, and gateway callback security are still outstanding.
+The inventory foundation now has organization-scoped suppliers, stock locations,
+and inventory items with units, weighted-average/FIFO valuation selection,
+unit cost, reorder level, active status, and scoped uniqueness. API/portal setup
+is available, but purchase requisitions/orders, receiving, stock movements,
+fixed assets, valuation posting, and reconciliation remain outstanding.
+The HR/payroll foundation now has organization-scoped employees, attendance
+records, dated salary structures, and idempotent payroll runs. Payroll runs
+support draft, submit, approve, and reject states with separate submitter and
+approver actors. Employee self-service, leave management, benefits, payslip
+details, salary posting to the general ledger, and separation processing remain
+outstanding.
+The Phase 06 reporting foundation now exposes an organization-scoped dashboard
+with branch, customer, active member, deposit-account, loan-application,
+employee, pending-payroll, and posted-ledger totals. A controlled trial-balance
+CSV export is permission-gated and organization-scoped. Interactive analytics,
+PDF/Excel exports, notification delivery, member portal/mobile services, and
+audit/export delivery logging remain outstanding. The staff portal now presents
+responsive data-driven charts for organization activity, ledger balance,
+income-statement totals, and largest account balances, with consistent
+navigation and page icons; historical trend charts and drill-down analytics
+remain outstanding.
+
 **Acceptance gate:** payment reconciliation, inventory reconciliation,
 organization isolation, payroll approval, and GL integration tests pass.
 
@@ -548,6 +586,28 @@ organization isolation, payroll approval, and GL integration tests pass.
 - Add member/customer portal and mobile integration for authorized balances,
   statements, payments, loans, deposits, service requests, and notifications.
 - Add SMS/email/push templates, preferences, delivery logs, and reminders.
+
+**Progress:** Phase 06 notification foundation now supports organization-scoped
+email, SMS, and push templates plus an idempotent notification outbox with
+pending, sent, failed, and cancelled delivery states. Staff can queue messages
+and record provider references or delivery errors; actual SMS/push adapters,
+preference enforcement, scheduled reminders, retry workers, and provider
+callbacks remain outstanding. Member/customer portal authentication and
+member-level balance/statement/transfer access remain separate outstanding work.
+
+**Progress:** the member/customer portal foundation now provides a separate
+`member_portal` login claim, rotating refresh support, organization-scoped
+member-to-user provisioning, member profile lookup, own deposit-account
+balances, deposit statements, and loan summaries. Staff provisioning requires
+an active member and confirmed user account. Transfers, service requests,
+member-facing Angular/mobile screens, and separate member MFA challenge UX
+remain outstanding.
+
+**Progress:** Phase 07 testing has begun with focused member-portal isolation
+tests covering active-member profile resolution, cross-organization account
+rejection, composite member/customer foreign keys, and organization-scoped
+portal query filters. PostgreSQL integration, branch-authorization end-to-end,
+performance, accessibility, backup/restore, and pilot rehearsal remain.
 
 **Acceptance gate:** report totals reconcile to source ledgers, exports respect
 organization scope, and member access is separate from staff access.
@@ -563,6 +623,15 @@ organization scope, and member access is separate from staff access.
   training, and rollback exercises.
 - Pilot with selected organizations/branches; reconcile activity daily.
 
+**Progress:** Phase 07 now includes a `/health/ready` PostgreSQL readiness
+check, a reproducible release-verification script, custom-format PostgreSQL
+backup tooling, and a confirmation-gated restore script. Restore operations
+require the exact target database name and are not applied automatically.
+Customer-document filesystem backup ownership remains separate from database
+backup ownership. Full PostgreSQL integration, API authorization end-to-end,
+performance/accessibility, pilot rehearsal, restore drills, and owner approval
+remain outstanding.
+
 **Acceptance gate:** no unresolved critical isolation or accounting defects;
 business, finance, security, compliance, and operations owners approve the
 pilot.
@@ -576,6 +645,15 @@ pilot.
 - Train users, launch in controlled waves, monitor operations, and provide
   support.
 - Maintain a documented rollback and incident process during rollout.
+
+**Progress:** Phase 08 launch guardrails now include non-development HSTS,
+required signing-key and Data Protection configuration, a go-live verification
+script, secret-externalization guidance, PostgreSQL migration verification,
+health/readiness endpoints, and a backup/restore process. Tracked application
+configuration no longer contains the development database password.
+Production TLS termination, reverse-proxy forwarding, secret-store integration,
+approved migration SQL, opening-balance reconciliation, monitoring dashboards,
+incident ownership, rollout waves, and authorized sign-off remain outstanding.
 
 **Acceptance gate:** authorized go-live approval and reconciled opening balances.
 

@@ -294,6 +294,30 @@ builder.Services.AddAuthorization(options =>
             .RequireAssertion(context => context.User.FindAll("permission")
                 .Any(claim => claim.Value is PermissionCodes.AccountingPeriodsRead or
                     PermissionCodes.AccountingPeriodsManage or PermissionCodes.AccountingPeriodsClose)));
+    options.AddPolicy(PermissionCodes.PaymentsAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.PaymentsRead));
+    options.AddPolicy(PermissionCodes.InventoryAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.InventoryRead, PermissionCodes.InventoryManage));
+    options.AddPolicy(PermissionCodes.HRAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.HRRead, PermissionCodes.HRManage,
+                PermissionCodes.HRPayrollManage, PermissionCodes.HRPayrollApprove));
+    options.AddPolicy(PermissionCodes.ReportAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.ReportRead));
+    options.AddPolicy(PermissionCodes.NotificationsAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.NotificationsRead, PermissionCodes.NotificationsManage));
+    options.AddPolicy("MemberPortal", policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("member_portal", "true"));
     options.AddPolicy(PermissionCodes.BranchBusinessDaysAccess, policy =>
         policy.RequireAuthenticatedUser()
             .RequireClaim("organization_id")
@@ -351,6 +375,7 @@ builder.Services.AddAuthorization(options =>
 
     foreach (var permission in new[]
              {
+                 PermissionCodes.OrganizationStaffManage,
                  PermissionCodes.BranchRead,
                  PermissionCodes.BranchManage,
                  PermissionCodes.BranchBusinessDaysRead,
@@ -399,7 +424,21 @@ builder.Services.AddAuthorization(options =>
                  PermissionCodes.JournalVouchersPost,
                  PermissionCodes.AccountingPeriodsRead,
                  PermissionCodes.AccountingPeriodsManage,
-                 PermissionCodes.AccountingPeriodsClose
+                 PermissionCodes.AccountingPeriodsClose,
+                 PermissionCodes.PaymentsRead,
+                 PermissionCodes.PaymentsRecord,
+                 PermissionCodes.PaymentsConfirm,
+                 PermissionCodes.PaymentsReconcile,
+                 PermissionCodes.InventoryRead,
+                 PermissionCodes.InventoryManage,
+                 PermissionCodes.HRRead,
+                 PermissionCodes.HRManage,
+                 PermissionCodes.HRPayrollManage,
+                 PermissionCodes.HRPayrollApprove,
+                 PermissionCodes.ReportRead,
+                 PermissionCodes.ReportExport,
+                 PermissionCodes.NotificationsRead,
+                 PermissionCodes.NotificationsManage
              })
     {
         options.AddPolicy(permission, policy =>
@@ -428,6 +467,10 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseRouting();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
 app.UseAuthentication();
 app.UseMiddleware<OrganizationScopeMiddleware>();
 app.UseAuthorization();
@@ -439,5 +482,30 @@ app.MapGet("/health", () => Results.Ok(new
     service = "Credora API",
     timestamp = DateTimeOffset.UtcNow
 })).AllowAnonymous();
+
+app.MapGet("/health/ready", async (
+    CredoraDbContext db,
+    CancellationToken cancellationToken,
+    ILoggerFactory loggerFactory) =>
+{
+    try
+    {
+        var canConnect = await db.Database.CanConnectAsync(cancellationToken);
+        return canConnect
+            ? Results.Ok(new
+            {
+                status = "ready",
+                database = "connected",
+                timestamp = DateTimeOffset.UtcNow
+            })
+            : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+    catch (Exception exception)
+    {
+        loggerFactory.CreateLogger("HealthReady")
+            .LogError(exception, "Database readiness check failed.");
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+}).AllowAnonymous();
 
 app.Run();

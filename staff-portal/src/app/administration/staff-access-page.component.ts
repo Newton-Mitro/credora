@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { AppIconComponent } from '../shared/app-icon.component';
 import { CheckboxFieldComponent } from '../shared/forms/checkbox-field.component';
 import { SelectFieldComponent } from '../shared/forms/select-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
@@ -11,6 +12,7 @@ import {
   CreateOrganizationInvitationPayload,
   CreateOrganizationRolePayload,
   InvitationsApiService,
+  OrganizationStaffSeatCapacity,
   OrganizationStaffAssignment,
   OrganizationRoleSummary,
   OrganizationSummary,
@@ -19,14 +21,25 @@ import {
 
 @Component({
   selector: 'app-staff-access-page',
-  imports: [FormsModule, RouterLink, CheckboxFieldComponent, SelectFieldComponent, TextFieldComponent],
+  imports: [FormsModule, RouterLink, AppIconComponent, CheckboxFieldComponent, SelectFieldComponent, TextFieldComponent],
   templateUrl: './staff-access-page.component.html',
 })
 export class StaffAccessPageComponent {
   private readonly auth = inject(AuthService);
   private readonly api = inject(InvitationsApiService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   protected readonly isAdministrator = signal(this.auth.currentUser()?.isPlatformAdministrator ?? false);
+  protected readonly canManageOrganizationAccess = computed(() =>
+    this.auth.hasActiveOrganizationPermission('organization.staff.manage'),
+  );
+  protected readonly canAccessStaffPage = computed(() =>
+    this.isAdministrator() || this.canManageOrganizationAccess(),
+  );
+  protected readonly canManageRoles = computed(() =>
+    !this.isAdministrator() && this.canManageOrganizationAccess(),
+  );
+  protected readonly capacity = signal<OrganizationStaffSeatCapacity | null>(null);
   protected readonly organizations = signal<OrganizationSummary[]>([]);
   protected readonly roles = signal<OrganizationRoleSummary[]>([]);
   protected readonly assignments = signal<OrganizationStaffAssignment[]>([]);
@@ -37,7 +50,7 @@ export class StaffAccessPageComponent {
     })),
   );
   protected readonly roleOptions = computed(() =>
-    this.roles().map((role) => ({
+    this.roles().filter((role) => role.code !== 'OWNER').map((role) => ({
       value: role.id,
       label: `${role.name} (${role.code})`,
     })),
@@ -45,6 +58,7 @@ export class StaffAccessPageComponent {
   protected readonly loadingOrganizations = signal(true);
   protected readonly loadingRoles = signal(false);
   protected readonly loadingAssignments = signal(false);
+  protected readonly loadingCapacity = signal(false);
   protected readonly submittingInvitation = signal(false);
   protected readonly creatingRole = signal(false);
   protected readonly updatingRole = signal(false);
@@ -61,6 +75,7 @@ export class StaffAccessPageComponent {
   protected readonly rolePermissions = signal<string[]>([]);
   protected readonly editingRolePermissions = signal<string[]>([]);
   protected readonly permissionOptions = [
+    { code: 'organization.staff.manage', label: 'Manage organization staff, roles, and invitations' },
     { code: 'branches.read', label: 'Read branches' },
     { code: 'branches.manage', label: 'Manage branches' },
     { code: 'branches.business-days.read', label: 'Read branch business-day history (also requires branch read)' },
@@ -113,33 +128,58 @@ export class StaffAccessPageComponent {
     { code: 'accounting.periods.read', label: 'Read accounting periods' },
     { code: 'accounting.periods.manage', label: 'Create organization accounting periods' },
     { code: 'accounting.periods.close', label: 'Close accounting periods (maker-checker)' },
+    { code: 'payments.read', label: 'Read payment transactions' },
+    { code: 'payments.record', label: 'Record payment transactions' },
+    { code: 'payments.confirm', label: 'Confirm or reject payment transactions' },
+    { code: 'payments.reconcile', label: 'Reconcile payment transactions' },
+    { code: 'inventory.read', label: 'Read suppliers, stock locations, and inventory items' },
+    { code: 'inventory.manage', label: 'Manage suppliers, stock locations, and inventory items' },
+    { code: 'hr.read', label: 'Read employees, attendance, and payroll runs' },
+    { code: 'hr.manage', label: 'Manage employees and attendance' },
+    { code: 'hr.payroll.manage', label: 'Create and submit payroll runs' },
+    { code: 'hr.payroll.approve', label: 'Approve payroll runs' },
+    { code: 'reports.read', label: 'Read organization reports and dashboard' },
+    { code: 'reports.export', label: 'Export organization reports' },
+    { code: 'notifications.read', label: 'Read notification delivery history' },
+    { code: 'notifications.manage', label: 'Create and send organization notifications' },
   ];
 
   constructor() {
-    if (this.isAdministrator()) this.loadOrganizations();
+    if (this.isAdministrator()) {
+      this.loadOrganizations();
+    } else if (this.canManageOrganizationAccess()) {
+      const organizationId = this.auth.activeOrganizationId();
+      if (organizationId) this.changeOrganization(organizationId);
+    }
   }
 
   protected changeOrganization(organizationId: string): void {
+    if (!this.isAdministrator() && organizationId !== this.auth.activeOrganizationId()) return;
     this.selectedOrganizationId = organizationId;
     this.selectedRoleId = '';
     this.editingRoleId = '';
     this.editingRoleName = '';
     this.roles.set([]);
     this.assignments.set([]);
+    this.capacity.set(null);
     this.editingRolePermissions.set([]);
     this.successMessage.set(null);
     this.pageError.set(null);
     if (organizationId) {
-      this.loadRoles(organizationId);
-      this.loadAssignments(organizationId);
+      this.loadCapacity(organizationId);
+      if (!this.isAdministrator()) {
+        this.loadRoles(organizationId);
+        this.loadAssignments(organizationId);
+      }
     }
   }
 
   protected selectRoleToEdit(roleId: string): void {
     this.editingRoleId = roleId;
     const role = this.roles().find((item) => item.id === roleId);
-    this.editingRoleName = role?.name ?? '';
-    this.editingRolePermissions.set(role?.permissions.map((item) => item.permissionCode) ?? []);
+    const editableRole = role?.code === 'OWNER' ? undefined : role;
+    this.editingRoleName = editableRole?.name ?? '';
+    this.editingRolePermissions.set(editableRole?.permissions.map((item) => item.permissionCode) ?? []);
   }
 
   protected setEditingRolePermission(permission: string, checked: boolean): void {
@@ -151,6 +191,7 @@ export class StaffAccessPageComponent {
   protected updateRole(form: NgForm): void {
     if (
       form.invalid ||
+      !this.canManageRoles() ||
       !this.selectedOrganizationId ||
       !this.editingRoleId ||
       this.editingRolePermissions().length === 0 ||
@@ -181,7 +222,7 @@ export class StaffAccessPageComponent {
   }
 
   protected updateAssignment(assignment: OrganizationStaffAssignment): void {
-    if (!this.selectedOrganizationId || !assignment.roleId || this.updatingAssignmentId()) return;
+    if (!this.canManageRoles() || !this.selectedOrganizationId || !assignment.roleId || this.updatingAssignmentId()) return;
 
     this.updatingAssignmentId.set(assignment.userId);
     this.pageError.set(null);
@@ -201,8 +242,12 @@ export class StaffAccessPageComponent {
   }
 
   protected createRole(form: NgForm): void {
-    if (form.invalid || !this.selectedOrganizationId || this.rolePermissions().length === 0 || this.creatingRole()) {
+    if (!this.canManageRoles() || form.invalid || !this.selectedOrganizationId || this.rolePermissions().length === 0 || this.creatingRole()) {
       form.control.markAllAsTouched();
+      return;
+    }
+    if (this.roleDraft.code.trim().toUpperCase() === 'OWNER') {
+      this.pageError.set('The OWNER role is reserved for the organization owner.');
       return;
     }
     const payload: CreateOrganizationRolePayload = {
@@ -225,8 +270,44 @@ export class StaffAccessPageComponent {
     });
   }
 
+  protected createOwnerInvitation(form: NgForm): void {
+    if (
+      !this.isAdministrator() ||
+      form.invalid ||
+      !this.selectedOrganizationId ||
+      !this.capacity()?.availableSeats ||
+      this.submittingInvitation()
+    ) {
+      form.control.markAllAsTouched();
+      return;
+    }
+    this.submittingInvitation.set(true);
+    this.pageError.set(null);
+    this.successMessage.set(null);
+    this.api.createOwnerInvitation(this.selectedOrganizationId, {
+      email: this.email.trim(),
+      displayName: this.displayName.trim(),
+    }).pipe(finalize(() => this.submittingInvitation.set(false))).subscribe({
+      next: (invitation) => {
+        this.email = '';
+        this.displayName = '';
+        form.resetForm({ email: '', displayName: '' });
+        this.successMessage.set(`Owner invitation sent to ${invitation.email}.`);
+        this.loadCapacity(this.selectedOrganizationId);
+      },
+      error: (error: unknown) => this.pageError.set(this.describeError(error)),
+    });
+  }
+
   protected createInvitation(form: NgForm): void {
-    if (form.invalid || !this.selectedOrganizationId || !this.selectedRoleId || this.submittingInvitation()) {
+    if (
+      !this.canManageRoles() ||
+      form.invalid ||
+      !this.selectedOrganizationId ||
+      !this.selectedRoleId ||
+      !this.capacity()?.availableSeats ||
+      this.submittingInvitation()
+    ) {
       form.control.markAllAsTouched();
       return;
     }
@@ -244,6 +325,7 @@ export class StaffAccessPageComponent {
         this.displayName = '';
         form.resetForm({ email: '', displayName: '', roleId: this.selectedRoleId });
         this.successMessage.set(`Invitation sent to ${invitation.email}.`);
+        this.loadCapacity(this.selectedOrganizationId);
       },
       error: (error: unknown) => this.pageError.set(this.describeError(error)),
     });
@@ -254,10 +336,22 @@ export class StaffAccessPageComponent {
     this.api.listOrganizations().pipe(finalize(() => this.loadingOrganizations.set(false))).subscribe({
       next: (organizations) => {
         this.organizations.set(organizations);
-        if (organizations[0]) this.changeOrganization(organizations[0].id);
+        const requestedId = this.route.snapshot.queryParamMap.get('organizationId');
+        const selected = organizations.find((organization) => organization.id === requestedId) ?? organizations[0];
+        if (selected) this.changeOrganization(selected.id);
       },
       error: (error: unknown) => this.pageError.set(this.describeError(error)),
     });
+  }
+
+  private loadCapacity(organizationId: string): void {
+    this.loadingCapacity.set(true);
+    this.api.getOrganizationStaffSeatCapacity(organizationId, this.isAdministrator())
+      .pipe(finalize(() => this.loadingCapacity.set(false)))
+      .subscribe({
+        next: (capacity) => this.capacity.set(capacity),
+        error: (error: unknown) => this.pageError.set(this.describeError(error)),
+      });
   }
 
   private loadRoles(organizationId: string): void {
@@ -265,8 +359,9 @@ export class StaffAccessPageComponent {
     this.api.listRoles(organizationId).pipe(finalize(() => this.loadingRoles.set(false))).subscribe({
       next: (roles) => {
         this.roles.set(roles);
-        this.selectedRoleId = roles[0]?.id ?? '';
-        this.selectRoleToEdit(roles[0]?.id ?? '');
+        const firstEditableRole = roles.find((role) => role.code !== 'OWNER');
+        this.selectedRoleId = firstEditableRole?.id ?? '';
+        this.selectRoleToEdit(firstEditableRole?.id ?? '');
       },
       error: (error: unknown) => this.pageError.set(this.describeError(error)),
     });
@@ -285,7 +380,9 @@ export class StaffAccessPageComponent {
       if (error.status === 503) return 'Email delivery is not configured or is unavailable.';
       if (error.status === 409 && typeof error.error === 'string') return error.error;
       if (error.status === 409) return 'An account or pending invitation already exists for that email.';
-      if (error.status === 403) return 'Platform administrator permission is required.';
+      if (error.status === 403) return this.isAdministrator()
+        ? 'Platform administrator permission is required.'
+        : 'Your organization role is not permitted to manage staff access.';
       return typeof error.error === 'string' ? error.error : 'The staff access request could not be completed.';
     }
     return 'The staff access request could not be completed.';

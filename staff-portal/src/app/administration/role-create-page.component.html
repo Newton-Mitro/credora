@@ -1,35 +1,23 @@
-@if (!isAdministrator()) {
+@if (!canManageRoles()) {
   <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
-    <h1 class="m-0 text-xl font-semibold">Administrator access required</h1>
+    <h1 class="m-0 text-xl font-semibold">Organization owner access required</h1>
   </section>
 } @else {
   <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
     <div>
-      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Platform administration</p>
-      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Create organization role</h1>
-      <p class="mb-0 mt-2 text-sm text-muted">Choose only the permissions this role needs.</p>
+      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Organization administration</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Create staff role</h1>
+      <p class="mb-0 mt-2 text-sm text-muted">Choose the permissions staff need in this organization.</p>
     </div>
     <a routerLink="/admin/staff-access/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to staff access</a>
   </section>
 
   @if (pageError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ pageError() }}</div> }
 
-  @if (loadingOrganizations()) {
-    <section class="grid min-h-40 place-items-center rounded-2xl border border-border bg-surface text-sm text-muted">Loading organizations…</section>
-  } @else if (organizations().length === 0) {
-    <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted">No organizations are available. Create an organization first.</section>
+  @if (!selectedOrganizationId) {
+    <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted">Select an active organization where you manage staff access.</section>
   } @else {
     <section class="max-w-4xl rounded-2xl border border-border bg-surface p-5 shadow-sm">
-      <app-select-field
-        class="mb-5"
-        id="role-organization"
-        name="organizationId"
-        label="Organization"
-        [options]="organizationOptions()"
-        [ngModel]="selectedOrganizationId"
-        (ngModelChange)="changeOrganization($event)"
-        required
-      />
       <form #roleForm="ngForm" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="createRole(roleForm)">
         <app-text-field id="role-code" name="roleCode" label="Role code" [uppercase]="true" required minlength="2" maxlength="50" [(ngModel)]="roleDraft.code" />
         <app-text-field id="role-name" name="roleName" label="Role name" required minlength="2" maxlength="100" [(ngModel)]="roleDraft.name" />

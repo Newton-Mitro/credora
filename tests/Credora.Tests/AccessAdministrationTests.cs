@@ -1,5 +1,6 @@
 using Credora.Api.Contracts;
 using Credora.Api.Controllers;
+using Credora.Api.Authorization;
 using Credora.Infrastructure.Data;
 using Credora.Infrastructure.Identity;
 using Credora.Infrastructure.Organization;
@@ -97,6 +98,78 @@ public sealed class AccessAdministrationTests
         Assert.Equal(
             "Only active users with verified email addresses can be given organization access.",
             Assert.IsType<ConflictObjectResult>(result.Result).Value);
+    }
+
+    [Fact]
+    public async Task OrganizationCreationCreatesFullPermissionOwnerAndStoresSeatLimit()
+    {
+        var context = new RequestOrganizationContext();
+        var options = new DbContextOptionsBuilder<CredoraDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = CreateDbContext(options, context);
+
+        var result = await new OrganizationsController(db, context).Create(
+            new CreateOrganizationRequest(
+                "COOP-1",
+                "Cooperative One",
+                null,
+                null,
+                null,
+                null,
+                "BDT",
+                7),
+            CancellationToken.None);
+
+        Assert.IsType<CreatedAtActionResult>(result.Result);
+        var organization = await db.Organizations.SingleAsync();
+        var ownerRole = await db.OrganizationRoles
+            .Include(x => x.Permissions)
+            .SingleAsync(x => x.OrganizationId == organization.Id && x.Code == "OWNER");
+        Assert.Equal(7, organization.StaffSeatLimit);
+        Assert.Equal("Organization Owner", ownerRole.Name);
+        Assert.Equal(
+            OrganizationPermissionCatalog.All.Order().ToArray(),
+            ownerRole.Permissions.Select(x => x.PermissionCode).Order().ToArray());
+    }
+
+    [Fact]
+    public async Task StaffSeatCapacityReservesPendingInvitesAndReleasesExpiredInvites()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+        var organization = await db.Organizations.SingleAsync();
+        organization.StaffSeatLimit = 3;
+        db.OrganizationInvitations.AddRange(
+            new OrganizationInvitation
+            {
+                OrganizationId = fixture.OrganizationId,
+                RoleId = fixture.StaffRoleId,
+                Email = "pending@example.test",
+                NormalizedEmail = "PENDING@EXAMPLE.TEST",
+                DisplayName = "Pending Invite",
+                TokenHash = "pending",
+                ExpiresAt = DateTimeOffset.UtcNow.AddDays(1)
+            },
+            new OrganizationInvitation
+            {
+                OrganizationId = fixture.OrganizationId,
+                RoleId = fixture.StaffRoleId,
+                Email = "expired@example.test",
+                NormalizedEmail = "EXPIRED@EXAMPLE.TEST",
+                DisplayName = "Expired Invite",
+                TokenHash = "expired",
+                ExpiresAt = DateTimeOffset.UtcNow.AddDays(-1)
+            });
+        await db.SaveChangesAsync();
+
+        var capacity = await OrganizationStaffSeatCapacity.GetAsync(
+            db, fixture.OrganizationId, DateTimeOffset.UtcNow, CancellationToken.None);
+
+        Assert.NotNull(capacity);
+        Assert.Equal(3, capacity.StaffSeatLimit);
+        Assert.Equal(2, capacity.OccupiedSeats);
+        Assert.Equal(1, capacity.AvailableSeats);
     }
 
     private static async Task<AccessFixture> CreateFixtureAsync()

@@ -1,0 +1,50 @@
+<section class="space-y-6">
+  <div>
+    <p class="m-0 text-xs font-semibold uppercase tracking-[.14em] text-primary">People operations</p>
+    <h1 class="mb-0 mt-1 text-2xl font-bold">HR & payroll</h1>
+  </div>
+
+  @if (error()) { <div class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{{ error() }}</div> }
+  @if (success()) { <div class="rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">{{ success() }}</div> }
+
+  <div class="flex gap-2 border-b border-border">
+    <button type="button" class="px-4 py-3 text-sm font-semibold" [class.text-primary]="activeSection() === 'employees'" (click)="setSection('employees')">Employees</button>
+    <button type="button" class="px-4 py-3 text-sm font-semibold" [class.text-primary]="activeSection() === 'payroll'" (click)="setSection('payroll')">Payroll runs</button>
+  </div>
+
+  @if (activeSection() === 'employees') {
+    @if (canManage()) {
+      <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-3" (ngSubmit)="saveEmployee()">
+        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="employeeDraft.employeeNumber" name="employeeNumber" placeholder="Employee number" required>
+        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="employeeDraft.displayName" name="displayName" placeholder="Display name" required>
+        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="employeeDraft.email" name="email" type="email" placeholder="Email">
+        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="employeeDraft.phone" name="phone" placeholder="Phone">
+        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="employeeDraft.joinedOn" name="joinedOn" type="date">
+        <button type="submit" class="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Create employee</button>
+      </form>
+    }
+    <div class="overflow-x-auto rounded-2xl border border-border bg-surface">
+      <table class="w-full text-left text-sm">
+        <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Number</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Status</th></tr></thead>
+        <tbody>@for (employee of employees(); track employee.id) { <tr class="border-b border-border/60"><td class="px-4 py-3 font-semibold">{{ employee.employeeNumber }}</td><td class="px-4 py-3">{{ employee.displayName }}</td><td class="px-4 py-3">{{ employee.email || '-' }}</td><td class="px-4 py-3">{{ employee.status }}</td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="4">No employees configured.</td></tr> }</tbody>
+      </table>
+    </div>
+  }
+
+  @if (activeSection() === 'payroll') {
+    @if (canPayrollManage()) {
+      <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-4" (ngSubmit)="savePayroll()">
+        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="payrollDraft.periodStart" name="periodStart" type="date" required>
+        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="payrollDraft.periodEnd" name="periodEnd" type="date" required>
+        <input class="rounded-xl border border-border px-3 py-2" [(ngModel)]="payrollDraft.notes" name="notes" placeholder="Notes">
+        <button type="submit" class="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Create draft</button>
+      </form>
+    }
+    <div class="overflow-x-auto rounded-2xl border border-border bg-surface">
+      <table class="w-full text-left text-sm">
+        <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Reference</th><th class="px-4 py-3">Period</th><th class="px-4 py-3">Gross</th><th class="px-4 py-3">Deductions</th><th class="px-4 py-3">Net</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Actions</th></tr></thead>
+        <tbody>@for (run of payrollRuns(); track run.id) { <tr class="border-b border-border/60"><td class="px-4 py-3 font-semibold">{{ run.reference }}</td><td class="px-4 py-3">{{ run.periodStart }} to {{ run.periodEnd }}</td><td class="px-4 py-3">{{ run.grossPay }}</td><td class="px-4 py-3">{{ run.deductions }}</td><td class="px-4 py-3">{{ run.netPay }}</td><td class="px-4 py-3">{{ run.status }}</td><td class="px-4 py-3"><div class="flex gap-2">@if (run.status === 'Draft' && canPayrollManage()) { <button type="button" class="rounded-lg border px-2 py-1" (click)="submitPayroll(run)">Submit</button> } @if (run.status === 'Submitted' && canPayrollApprove()) { <button type="button" class="rounded-lg border px-2 py-1" (click)="approvePayroll(run)">Approve</button><button type="button" class="rounded-lg border px-2 py-1" (click)="rejectPayroll(run)">Reject</button> }</div></td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="7">No payroll runs.</td></tr> }</tbody>
+      </table>
+    </div>
+  }
+</section>

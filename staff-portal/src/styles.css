@@ -146,9 +146,40 @@
   }
 }
 
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-height: 100vh;
+    font-kerning: normal;
+  }
+
+  button:not(:disabled) {
+    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease, transform 160ms ease;
+  }
+
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  tbody tr {
+    transition: background-color 140ms ease;
+  }
+
+  tbody tr:hover {
+    background-color: color-mix(in srgb, var(--credora-accent, #d9eee5) 35%, transparent);
+  }
+}
+
 body {
   background: var(--color-background, #f4f7f5);
   color: var(--color-foreground, #17231f);
+}
+
+:focus-visible {
+  outline-color: var(--color-primary, #174c3b);
 }
 
 * {
@@ -185,4 +216,15 @@ body {
 
 .theme-scrollbar::-webkit-scrollbar-thumb {
   border-color: var(--color-surface, #ffffff);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

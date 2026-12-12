@@ -7,6 +7,13 @@ export interface OrganizationSummary {
   id: string;
   code: string;
   name: string;
+  staffSeatLimit: number;
+}
+
+export interface OrganizationStaffSeatCapacity {
+  staffSeatLimit: number;
+  occupiedSeats: number;
+  availableSeats: number;
 }
 
 export interface OrganizationRoleSummary {
@@ -36,6 +43,7 @@ export interface CreateOrganizationPayload {
   phone: string | null;
   email: string | null;
   currencyCode: string;
+  staffSeatLimit: number;
 }
 
 export interface CreateOrganizationRolePayload {
@@ -84,9 +92,29 @@ export class InvitationsApiService {
     return this.http.post<OrganizationSummary>('/api/v1/organizations', payload);
   }
 
+  updateOrganizationStaffSeatLimit(
+    organizationId: string,
+    staffSeatLimit: number,
+  ): Observable<OrganizationStaffSeatCapacity> {
+    return this.http.put<OrganizationStaffSeatCapacity>(
+      `/api/v1/organizations/${organizationId}/staff-seat-limit`,
+      { staffSeatLimit },
+    );
+  }
+
+  getOrganizationStaffSeatCapacity(
+    organizationId: string,
+    isPlatformAdministrator: boolean,
+  ): Observable<OrganizationStaffSeatCapacity> {
+    const url = isPlatformAdministrator
+      ? `/api/v1/organizations/${organizationId}/staff-seat-capacity`
+      : `/api/v1/organization-access/${organizationId}/staff-capacity`;
+    return this.http.get<OrganizationStaffSeatCapacity>(url);
+  }
+
   listRoles(organizationId: string): Observable<OrganizationRoleSummary[]> {
     return this.http.get<OrganizationRoleSummary[]>(
-      `/api/v1/admin/organizations/${organizationId}/roles`,
+      `/api/v1/organization-access/${organizationId}/roles`,
     );
   }
 
@@ -95,7 +123,7 @@ export class InvitationsApiService {
     payload: CreateOrganizationRolePayload,
   ): Observable<OrganizationRoleSummary> {
     return this.http.post<OrganizationRoleSummary>(
-      `/api/v1/admin/organizations/${organizationId}/roles`,
+      `/api/v1/organization-access/${organizationId}/roles`,
       payload,
     );
   }
@@ -106,14 +134,14 @@ export class InvitationsApiService {
     payload: UpdateOrganizationRolePayload,
   ): Observable<OrganizationRoleSummary> {
     return this.http.put<OrganizationRoleSummary>(
-      `/api/v1/admin/organizations/${organizationId}/roles/${roleId}`,
+      `/api/v1/organization-access/${organizationId}/roles/${roleId}`,
       payload,
     );
   }
 
   listAssignments(organizationId: string): Observable<OrganizationStaffAssignment[]> {
     return this.http.get<OrganizationStaffAssignment[]>(
-      `/api/v1/admin/organizations/${organizationId}/assignments`,
+      `/api/v1/organization-access/${organizationId}/assignments`,
     );
   }
 
@@ -123,7 +151,7 @@ export class InvitationsApiService {
     payload: UpdateOrganizationStaffAssignmentPayload,
   ): Observable<OrganizationStaffAssignment> {
     return this.http.put<OrganizationStaffAssignment>(
-      `/api/v1/admin/organizations/${organizationId}/assignments/${userId}`,
+      `/api/v1/organization-access/${organizationId}/assignments/${userId}`,
       payload,
     );
   }
@@ -133,7 +161,17 @@ export class InvitationsApiService {
     payload: CreateOrganizationInvitationPayload,
   ): Observable<OrganizationInvitationResponse> {
     return this.http.post<OrganizationInvitationResponse>(
-      `/api/v1/admin/organizations/${organizationId}/invitations`,
+      `/api/v1/organization-access/${organizationId}/invitations`,
+      payload,
+    );
+  }
+
+  createOwnerInvitation(
+    organizationId: string,
+    payload: Omit<CreateOrganizationInvitationPayload, 'roleId'>,
+  ): Observable<OrganizationInvitationResponse> {
+    return this.http.post<OrganizationInvitationResponse>(
+      `/api/v1/admin/organizations/${organizationId}/owner-invitation`,
       payload,
     );
   }

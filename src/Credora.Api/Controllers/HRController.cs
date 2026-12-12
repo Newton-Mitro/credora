@@ -1,0 +1,249 @@
+using System.Globalization;
+using Credora.Api.Authorization;
+using Credora.Api.Contracts;
+using Credora.Application.Abstractions;
+using Credora.Domain.HR;
+using Credora.Infrastructure.Data;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Credora.Api.Controllers;
+
+[ApiController]
+[Route("api/v1/hr")]
+public sealed class HRController(
+    CredoraDbContext db,
+    IOrganizationContext organization,
+    ICurrentActorContext actor) : ControllerBase
+{
+    [HttpGet("employees")]
+    [Authorize(Policy = PermissionCodes.HRAccess)]
+    public async Task<ActionResult<IReadOnlyList<Employee>>> Employees(CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        return Ok(await db.Employees.AsNoTracking().OrderBy(x => x.DisplayName).ToListAsync(cancellationToken));
+    }
+
+    [HttpPost("employees")]
+    [Authorize(Policy = PermissionCodes.HRManage)]
+    public async Task<ActionResult<Employee>> CreateEmployee(CreateEmployeeRequest request, CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        var number = request.EmployeeNumber.Trim().ToUpperInvariant();
+        var name = request.DisplayName.Trim();
+        if (number.Length is < 2 or > 30 || name.Length is < 2 or > 200)
+            return BadRequest("Employee number and display name are required.");
+        if (await db.Employees.AnyAsync(x => x.EmployeeNumber == number, cancellationToken))
+            return Conflict("An employee with this number already exists in the organization.");
+
+        var employee = new Employee
+        {
+            OrganizationId = organization.OrganizationId.Value,
+            EmployeeNumber = number,
+            DisplayName = name,
+            UserId = request.UserId,
+            Email = Normalize(request.Email),
+            Phone = Normalize(request.Phone),
+            JoinedOn = request.JoinedOn
+        };
+        db.Employees.Add(employee);
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(employee);
+    }
+
+    [HttpGet("attendance")]
+    [Authorize(Policy = PermissionCodes.HRAccess)]
+    public async Task<ActionResult<IReadOnlyList<AttendanceRecord>>> Attendance(CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        return Ok(await db.AttendanceRecords.AsNoTracking()
+            .Include(x => x.Employee)
+            .OrderByDescending(x => x.WorkDate)
+            .Take(500)
+            .ToListAsync(cancellationToken));
+    }
+
+    [HttpPost("attendance")]
+    [Authorize(Policy = PermissionCodes.HRManage)]
+    public async Task<ActionResult<AttendanceRecord>> RecordAttendance(CreateAttendanceRequest request, CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!Enum.IsDefined(request.Status))
+            return BadRequest("Choose a valid attendance status.");
+        if (!await db.Employees.AnyAsync(x => x.Id == request.EmployeeId && x.Status != EmployeeStatus.Separated, cancellationToken))
+            return Conflict("The employee is not active in this organization.");
+
+        var existing = await db.AttendanceRecords.SingleOrDefaultAsync(
+            x => x.EmployeeId == request.EmployeeId && x.WorkDate == request.WorkDate,
+            cancellationToken);
+        if (existing is not null)
+            return Conflict("Attendance is already recorded for this employee and date.");
+
+        var record = new AttendanceRecord
+        {
+            OrganizationId = organization.OrganizationId.Value,
+            EmployeeId = request.EmployeeId,
+            WorkDate = request.WorkDate,
+            Status = request.Status,
+            Notes = Normalize(request.Notes)
+        };
+        db.AttendanceRecords.Add(record);
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(record);
+    }
+
+    [HttpGet("salary-structures")]
+    [Authorize(Policy = PermissionCodes.HRAccess)]
+    public async Task<ActionResult<IReadOnlyList<SalaryStructure>>> SalaryStructures(CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        return Ok(await db.SalaryStructures.AsNoTracking()
+            .Include(x => x.Employee)
+            .OrderByDescending(x => x.EffectiveFrom)
+            .ToListAsync(cancellationToken));
+    }
+
+    [HttpPost("salary-structures")]
+    [Authorize(Policy = PermissionCodes.HRManage)]
+    public async Task<ActionResult<SalaryStructure>> CreateSalary(CreateSalaryStructureRequest request, CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!TryMoney(request.BasicPay, out var basic) || basic < 0 ||
+            !TryMoney(request.Allowances, out var allowances) || allowances < 0 ||
+            !TryMoney(request.Deductions, out var deductions) || deductions < 0)
+            return BadRequest("Enter valid non-negative salary amounts with at most four decimal places.");
+
+        var employee = await db.Employees.SingleOrDefaultAsync(x => x.Id == request.EmployeeId, cancellationToken);
+        if (employee is null) return NotFound("Employee not found.");
+        var currency = await db.Organizations
+            .Where(x => x.Id == organization.OrganizationId.Value)
+            .Select(x => x.CurrencyCode)
+            .SingleAsync(cancellationToken);
+
+        var structure = new SalaryStructure
+        {
+            OrganizationId = organization.OrganizationId.Value,
+            EmployeeId = employee.Id,
+            BasicPay = basic,
+            Allowances = allowances,
+            Deductions = deductions,
+            CurrencyCode = currency.ToUpperInvariant(),
+            EffectiveFrom = request.EffectiveFrom
+        };
+        db.SalaryStructures.Add(structure);
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(structure);
+    }
+
+    [HttpGet("payroll-runs")]
+    [Authorize(Policy = PermissionCodes.HRAccess)]
+    public async Task<ActionResult<IReadOnlyList<PayrollRun>>> PayrollRuns(CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        return Ok(await db.PayrollRuns.AsNoTracking()
+            .OrderByDescending(x => x.PeriodEnd)
+            .ToListAsync(cancellationToken));
+    }
+
+    [HttpPost("payroll-runs")]
+    [Authorize(Policy = PermissionCodes.HRPayrollManage)]
+    public async Task<ActionResult<PayrollRun>> CreatePayrollRun(
+        CreatePayrollRunRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!actor.UserId.HasValue) return Unauthorized();
+        if (request.IdempotencyKey == Guid.Empty || request.PeriodEnd < request.PeriodStart)
+            return BadRequest("Provide a valid period and idempotency key.");
+
+        var existing = await db.PayrollRuns.SingleOrDefaultAsync(x => x.IdempotencyKey == request.IdempotencyKey, cancellationToken);
+        if (existing is not null) return Ok(existing);
+
+        var activeStructures = await db.SalaryStructures
+            .Where(x => x.EffectiveFrom <= request.PeriodEnd)
+            .OrderByDescending(x => x.EffectiveFrom)
+            .ToListAsync(cancellationToken);
+        var latestByEmployee = activeStructures
+            .GroupBy(x => x.EmployeeId)
+            .ToDictionary(x => x.Key, x => x.First());
+        var gross = latestByEmployee.Values.Sum(x => x.BasicPay + x.Allowances);
+        var deductions = latestByEmployee.Values.Sum(x => x.Deductions);
+        var run = new PayrollRun
+        {
+            OrganizationId = organization.OrganizationId.Value,
+            Reference = $"PAYRUN-{Guid.NewGuid():N}".ToUpperInvariant(),
+            PeriodStart = request.PeriodStart,
+            PeriodEnd = request.PeriodEnd,
+            Status = PayrollRunStatus.Draft,
+            GrossPay = gross,
+            Deductions = deductions,
+            NetPay = gross - deductions,
+            CreatedById = actor.UserId.Value,
+            IdempotencyKey = request.IdempotencyKey,
+            ResolutionNotes = Normalize(request.Notes)
+        };
+        db.PayrollRuns.Add(run);
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(run);
+    }
+
+    [HttpPost("payroll-runs/{id:guid}/submit")]
+    [Authorize(Policy = PermissionCodes.HRPayrollManage)]
+    public async Task<ActionResult<PayrollRun>> SubmitPayroll(Guid id, CancellationToken cancellationToken)
+    {
+        if (!actor.UserId.HasValue) return Unauthorized();
+        var run = await db.PayrollRuns.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (run is null) return NotFound();
+        if (run.Status != PayrollRunStatus.Draft) return Conflict("Only a draft payroll run can be submitted.");
+        run.Status = PayrollRunStatus.Submitted;
+        run.SubmittedById = actor.UserId.Value;
+        run.SubmittedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(run);
+    }
+
+    [HttpPost("payroll-runs/{id:guid}/approve")]
+    [Authorize(Policy = PermissionCodes.HRPayrollApprove)]
+    public async Task<ActionResult<PayrollRun>> ApprovePayroll(Guid id, ResolvePayrollRunRequest request, CancellationToken cancellationToken)
+    {
+        if (!actor.UserId.HasValue) return Unauthorized();
+        var run = await db.PayrollRuns.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (run is null) return NotFound();
+        if (run.Status != PayrollRunStatus.Submitted) return Conflict("Only a submitted payroll run can be approved.");
+        if (run.SubmittedById == actor.UserId.Value) return Conflict("The submitter cannot approve the payroll run.");
+        run.Status = PayrollRunStatus.Approved;
+        run.ResolvedById = actor.UserId.Value;
+        run.ResolvedAt = DateTimeOffset.UtcNow;
+        run.ResolutionNotes = Normalize(request.Notes);
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(run);
+    }
+
+    [HttpPost("payroll-runs/{id:guid}/reject")]
+    [Authorize(Policy = PermissionCodes.HRPayrollApprove)]
+    public async Task<ActionResult<PayrollRun>> RejectPayroll(Guid id, ResolvePayrollRunRequest request, CancellationToken cancellationToken)
+    {
+        if (!actor.UserId.HasValue) return Unauthorized();
+        if (string.IsNullOrWhiteSpace(request.Notes))
+            return BadRequest("A rejection reason is required.");
+        var run = await db.PayrollRuns.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (run is null) return NotFound();
+        if (run.Status != PayrollRunStatus.Submitted) return Conflict("Only a submitted payroll run can be rejected.");
+        if (run.SubmittedById == actor.UserId.Value) return Conflict("The submitter cannot reject the payroll run.");
+        run.Status = PayrollRunStatus.Rejected;
+        run.ResolvedById = actor.UserId.Value;
+        run.ResolvedAt = DateTimeOffset.UtcNow;
+        run.ResolutionNotes = request.Notes.Trim();
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(run);
+    }
+
+    private static string? Normalize(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static bool TryMoney(string value, out decimal amount) =>
+        decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out amount) &&
+        decimal.Round(amount, 4) == amount &&
+        amount <= 99999999999999.9999m;
+}

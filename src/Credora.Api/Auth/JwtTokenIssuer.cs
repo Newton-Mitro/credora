@@ -12,7 +12,8 @@ public sealed class JwtTokenIssuer(JwtTokenSettings settings)
     public TokenIssuance Issue(
         CredoraUser user,
         Guid? familyId = null,
-        string? authenticationMethod = null)
+        string? authenticationMethod = null,
+        IReadOnlyDictionary<string, string>? additionalClaims = null)
     {
         var now = DateTimeOffset.UtcNow;
         var expiresAt = now.AddMinutes(settings.AccessTokenMinutes);
@@ -27,6 +28,11 @@ public sealed class JwtTokenIssuer(JwtTokenSettings settings)
         if (user.IsPlatformAdministrator)
         {
             claims.Add(new Claim("platform_admin", "true"));
+        }
+        if (additionalClaims is not null)
+        {
+            claims.AddRange(additionalClaims.Select(claim =>
+                new Claim(claim.Key, claim.Value)));
         }
 
         var credentials = new SigningCredentials(

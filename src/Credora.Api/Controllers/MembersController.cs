@@ -8,12 +8,17 @@ using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Credora.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
 
 namespace Credora.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/members")]
-public sealed class MembersController(CredoraDbContext db, IOrganizationContext organization) : ControllerBase
+public sealed class MembersController(
+    CredoraDbContext db,
+    IOrganizationContext organization,
+    UserManager<CredoraUser> users) : ControllerBase
 {
     [HttpGet]
     [Authorize(Policy = PermissionCodes.MemberRead)]
@@ -92,6 +97,52 @@ public sealed class MembersController(CredoraDbContext db, IOrganizationContext 
             record.MemberNumber,
             record.ActivatedAt,
             DateTimeOffset.UtcNow));
+    }
+
+    [HttpPost("{id:guid}/portal-account")]
+    [Authorize(Policy = PermissionCodes.MemberManage)]
+    public async Task<IActionResult> ProvisionPortalAccount(
+        Guid id,
+        ProvisionMemberPortalRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue)
+            return BadRequest("X-Organization-Id is required.");
+
+        var member = await db.Members
+            .AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == id && x.Status == MemberStatus.Active, cancellationToken);
+        if (member is null)
+            return NotFound("An active member was not found.");
+        var user = await users.FindByIdAsync(request.UserId.ToString());
+        if (user is null || !user.IsActive || !user.EmailConfirmed)
+            return Conflict("The user must be active and have a confirmed email address.");
+
+        var existing = await db.MemberPortalAccounts.IgnoreQueryFilters()
+            .SingleOrDefaultAsync(
+                x => x.OrganizationId == organization.OrganizationId.Value &&
+                     (x.UserId == request.UserId || x.MemberId == id),
+                cancellationToken);
+        if (existing is not null)
+        {
+            if (existing.UserId == request.UserId &&
+                existing.MemberId == id &&
+                existing.CustomerId == member.CustomerId)
+                return Ok(existing);
+            return Conflict("The user or member is already linked to another portal account.");
+        }
+
+        var portalAccount = new MemberPortalAccount
+        {
+            OrganizationId = organization.OrganizationId.Value,
+            UserId = request.UserId,
+            CustomerId = member.CustomerId,
+            MemberId = member.Id,
+            IsActive = true
+        };
+        db.MemberPortalAccounts.Add(portalAccount);
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(portalAccount);
     }
 
     [HttpPost]

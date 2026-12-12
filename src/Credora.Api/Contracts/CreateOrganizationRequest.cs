@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Credora.Api.Contracts;
 
 public sealed record CreateOrganizationRequest(
@@ -7,4 +9,5 @@ public sealed record CreateOrganizationRequest(
     string? Address,
     string? Phone,
     string? Email,
-    string CurrencyCode);
+    string CurrencyCode,
+    [param: Range(1, 100000)] int StaffSeatLimit = 10);

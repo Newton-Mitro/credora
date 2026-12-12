@@ -3,6 +3,7 @@ namespace Credora.Api.Authorization;
 public static class PermissionCodes
 {
     public const string PlatformAdministrator = "platform-admin";
+    public const string OrganizationStaffManage = "organization.staff.manage";
     public const string BranchRead = "branches.read";
     public const string BranchManage = "branches.manage";
     public const string BranchBusinessDaysRead = "branches.business-days.read";
@@ -88,4 +89,23 @@ public static class PermissionCodes
     public const string AccountingPeriodsManage = "accounting.periods.manage";
     public const string AccountingPeriodsClose = "accounting.periods.close";
     public const string AccountingPeriodsAccess = "accounting.periods.access";
+    public const string PaymentsRead = "payments.read";
+    public const string PaymentsRecord = "payments.record";
+    public const string PaymentsConfirm = "payments.confirm";
+    public const string PaymentsReconcile = "payments.reconcile";
+    public const string PaymentsAccess = "payments.access";
+    public const string InventoryRead = "inventory.read";
+    public const string InventoryManage = "inventory.manage";
+    public const string InventoryAccess = "inventory.access";
+    public const string HRRead = "hr.read";
+    public const string HRManage = "hr.manage";
+    public const string HRPayrollManage = "hr.payroll.manage";
+    public const string HRPayrollApprove = "hr.payroll.approve";
+    public const string HRAccess = "hr.access";
+    public const string ReportRead = "reports.read";
+    public const string ReportExport = "reports.export";
+    public const string ReportAccess = "reports.access";
+    public const string NotificationsRead = "notifications.read";
+    public const string NotificationsManage = "notifications.manage";
+    public const string NotificationsAccess = "notifications.access";
 }

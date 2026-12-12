@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Credora.Infrastructure")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+9256779478638caf23d64b541c032bdb82b32a39")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5f3683bb67c23e04c1e6dd992ed3b848384e58b6")]
 [assembly: System.Reflection.AssemblyProductAttribute("Credora.Infrastructure")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Credora.Infrastructure")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { AppIconComponent } from '../shared/app-icon.component';
 import {
   BalanceSheet,
   FinancialStatements,
@@ -11,7 +12,7 @@ import {
 
 @Component({
   selector: 'app-financial-statements-page',
-  imports: [FormsModule],
+  imports: [FormsModule, AppIconComponent],
   templateUrl: './financial-statements-page.component.html',
 })
 export class FinancialStatementsPageComponent {
@@ -21,6 +22,15 @@ export class FinancialStatementsPageComponent {
   protected readonly loading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);
   protected filters = { fromDate: '', toDate: '' };
+  protected readonly summaryBars = computed(() => {
+    const income = this.incomeStatement();
+    if (!income) return [];
+    return [
+      { label: 'Income', amount: income.totalIncome, icon: 'coins' as const, tone: 'primary' as const },
+      { label: 'Expenses', amount: income.totalExpenses, icon: 'wallet' as const, tone: 'secondary' as const },
+      { label: 'Net income', amount: income.netIncome, icon: 'chartLine' as const, tone: 'success' as const },
+    ].map((bar) => ({ ...bar, width: this.barWidth(bar.amount) }));
+  });
 
   constructor() {
     this.load();
@@ -43,6 +53,15 @@ export class FinancialStatementsPageComponent {
         },
         error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
       });
+  }
+
+  protected barWidth(amount: string): number {
+    const income = this.incomeStatement();
+    if (!income) return 0;
+    const values = [income.totalIncome, income.totalExpenses, income.netIncome].map(Number);
+    const value = Number(amount);
+    const maximum = Math.max(...values.map(Math.abs), 0);
+    return Number.isFinite(value) && maximum > 0 ? (Math.abs(value) / maximum) * 100 : 0;
   }
 
   private describeError(error: unknown): string {

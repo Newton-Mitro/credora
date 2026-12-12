@@ -242,6 +242,21 @@ export const routes: Routes = [
           .then((component) => component.AccountingPeriodsPageComponent),
       },
       {
+        path: 'inventory',
+        loadComponent: () => import('./inventory/inventory-page.component')
+          .then((component) => component.InventoryPageComponent),
+      },
+      {
+        path: 'hr',
+        loadComponent: () => import('./hr/hr-page.component')
+          .then((component) => component.HrPageComponent),
+      },
+      {
+        path: 'notifications',
+        loadComponent: () => import('./notifications/notifications-page.component')
+          .then((component) => component.NotificationsPageComponent),
+      },
+      {
         path: 'admin/organizations',
         children: [
           { path: '', redirectTo: 'index', pathMatch: 'full' },

@@ -1,0 +1,32 @@
+using Credora.Domain.HR;
+
+namespace Credora.Api.Contracts;
+
+public sealed record CreateEmployeeRequest(
+    string EmployeeNumber,
+    string DisplayName,
+    Guid? UserId,
+    string? Email,
+    string? Phone,
+    DateOnly? JoinedOn);
+
+public sealed record CreateAttendanceRequest(
+    Guid EmployeeId,
+    DateOnly WorkDate,
+    AttendanceStatus Status,
+    string? Notes);
+
+public sealed record CreateSalaryStructureRequest(
+    Guid EmployeeId,
+    string BasicPay,
+    string Allowances,
+    string Deductions,
+    DateOnly EffectiveFrom);
+
+public sealed record CreatePayrollRunRequest(
+    DateOnly PeriodStart,
+    DateOnly PeriodEnd,
+    Guid IdempotencyKey,
+    string? Notes);
+
+public sealed record ResolvePayrollRunRequest(string Notes);

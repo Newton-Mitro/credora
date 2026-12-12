@@ -24,6 +24,35 @@ cd staff-portal && npm start
 Configure the PostgreSQL connection in `src/Credora.Api/appsettings.Development.json`
 or through the `ConnectionStrings__Credora` environment variable.
 
+Production requires secrets to be supplied through environment variables or a
+managed secret store. Do not commit database passwords or signing keys:
+
+```text
+Authentication__SigningKey
+Authentication__DataProtectionKeysPath
+ConnectionStrings__Credora
+Bootstrap__PlatformAdministrator__Email
+Bootstrap__PlatformAdministrator__Password
+Email__Smtp__Host
+Email__Smtp__Port
+Email__Smtp__EnableStartTls
+Email__Smtp__Username
+Email__Smtp__Password
+Email__Smtp__FromAddress
+Email__Smtp__FromName
+Email__Smtp__VerificationBaseUrl
+```
+
+Before controlled production rollout, run:
+
+```bash
+./scripts/go-live-verify.sh
+```
+
+Non-development deployments fail startup without a signing key of at least 32
+UTF-8 bytes and persist Data Protection keys at the configured path so refresh
+tokens and authenticator secrets remain valid across API restarts.
+
 In Development, outgoing email is written to `src/Credora.Api/Logs/emails.log`
 instead of being sent. This covers organization invitations and MFA sign-in
 codes. The log contains sensitive invitation links and temporary login codes;
@@ -39,8 +68,58 @@ dotnet ef database update \
   --startup-project src/Credora.Api/Credora.Api.csproj
 ```
 
+Run the release verification suite with:
+
+```bash
+./scripts/release-verify.sh
+```
+
+The API exposes `/health` for process liveness and `/health/ready` for database
+readiness. The readiness endpoint performs a real PostgreSQL connection check.
+
+PostgreSQL backups use `pg_dump` custom-format archives and restore with
+`pg_restore`. Supply connection settings through standard `PGHOST`, `PGPORT`,
+`PGDATABASE`, `PGUSER`, and `PGPASSWORD` environment variables:
+
+```bash
+PGDATABASE=credora ./scripts/backup-postgres.sh ./backups
+
+CONFIRM_RESTORE_DATABASE=credora \
+PGDATABASE=credora \
+./scripts/restore-postgres.sh /absolute/path/to/credora.dump
+```
+
+The restore script is intentionally destructive and requires an exact database-name
+confirmation. Back up the customer-document filesystem separately; document
+metadata and file contents have independent retention paths.
+
+Generate a reviewable, idempotent migration script before an approved production
+deployment:
+
+```bash
+./scripts/generate-migration-script.sh ./backups/credora-migration.sql
+```
+
 Organization-scoped API requests must include `X-Organization-Id`. Public organization
 registration remains closed in this foundation phase.
+
+### Organization owners and staff access
+
+Platform administrators create organizations, set each organization's total
+staff-seat limit, and invite its owner. The reserved **Owner** role is created
+with all organization permissions and cannot be assigned or edited by staff.
+Organization owners invite their own staff, create and edit staff roles, and
+manage staff assignments within their organization. Organization-scoped access
+administration requires the active organization context and the
+`organization.staff.manage` permission.
+
+Seat usage is the total of active assignments for active users with verified
+email and pending invitations. The owner's active assignment or pending invite
+consumes one seat. Invitations reserve seats; expired or revoked invitations
+and disabled assignments do not. The platform administrator can adjust the
+limit at any time. The `AddOrganizationStaffSeatLimit` migration adds the
+default limit of 10 to existing organizations; review and apply it through the
+normal migration process before deploying this functionality.
 
 Index endpoints use `/paged?page=1&pageSize=25` and return `items`, `page`,
 `pageSize`, `totalCount`, and `totalPages`. Page sizes are limited to 100;

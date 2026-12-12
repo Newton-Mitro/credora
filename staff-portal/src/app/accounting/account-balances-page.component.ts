@@ -1,13 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { AppIconComponent } from '../shared/app-icon.component';
 import { ChartAccountType, NormalBalance } from './chart-of-accounts-api.service';
 import { AccountBalanceRow, AccountBalancesApiService } from './account-balances-api.service';
 
 @Component({
   selector: 'app-account-balances-page',
-  imports: [FormsModule],
+  imports: [FormsModule, AppIconComponent],
   templateUrl: './account-balances-page.component.html',
 })
 export class AccountBalancesPageComponent {
@@ -16,6 +17,18 @@ export class AccountBalancesPageComponent {
   protected readonly loading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);
   protected filters = { fromDate: '', toDate: '', search: '' };
+  protected readonly chartRows = computed(() => {
+    const rows = this.rows()
+      .map((row) => ({ row, value: Number(row.closingBalance) }))
+      .filter((item) => Number.isFinite(item.value))
+      .sort((left, right) => Math.abs(right.value) - Math.abs(left.value))
+      .slice(0, 6);
+    const maximum = Math.max(...rows.map((item) => Math.abs(item.value)), 0);
+    return rows.map(({ row, value }) => ({
+      ...row,
+      width: maximum > 0 ? (Math.abs(value) / maximum) * 100 : 0,
+    }));
+  });
 
   constructor() {
     this.load();

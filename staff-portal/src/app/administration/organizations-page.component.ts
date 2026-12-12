@@ -28,6 +28,7 @@ export class OrganizationsPageComponent {
   protected readonly totalCount = signal(0);
   protected readonly loading = signal(true);
   protected readonly creating = signal(false);
+  protected readonly savingSeatLimitFor = signal<string | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
   protected draft = {
@@ -38,6 +39,7 @@ export class OrganizationsPageComponent {
     phone: '',
     email: '',
     currencyCode: 'USD',
+    staffSeatLimit: 10,
   };
 
   constructor() {
@@ -74,6 +76,7 @@ export class OrganizationsPageComponent {
       phone: this.optional(this.draft.phone),
       email: this.optional(this.draft.email),
       currencyCode: this.draft.currencyCode.trim().toUpperCase(),
+      staffSeatLimit: this.draft.staffSeatLimit,
     };
     this.creating.set(true);
     this.errorMessage.set(null);
@@ -89,12 +92,44 @@ export class OrganizationsPageComponent {
     });
   }
 
+  protected updateStaffSeatLimit(organization: OrganizationSummary): void {
+    if (
+      !Number.isInteger(organization.staffSeatLimit) ||
+      organization.staffSeatLimit < 1 ||
+      this.savingSeatLimitFor()
+    ) {
+      return;
+    }
+
+    this.savingSeatLimitFor.set(organization.id);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.api.updateOrganizationStaffSeatLimit(organization.id, organization.staffSeatLimit)
+      .pipe(finalize(() => this.savingSeatLimitFor.set(null)))
+      .subscribe({
+        next: (capacity) => {
+          organization.staffSeatLimit = capacity.staffSeatLimit;
+          this.successMessage.set(`Staff seat limit updated for ${organization.name}.`);
+        },
+        error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
+      });
+  }
+
   private optional(value: string): string | null {
     return value.trim() || null;
   }
 
   private emptyDraft() {
-    return { code: '', name: '', registrationNumber: '', address: '', phone: '', email: '', currencyCode: 'USD' };
+    return {
+      code: '',
+      name: '',
+      registrationNumber: '',
+      address: '',
+      phone: '',
+      email: '',
+      currencyCode: 'USD',
+      staffSeatLimit: 10,
+    };
   }
 
   private describeError(error: unknown): string {

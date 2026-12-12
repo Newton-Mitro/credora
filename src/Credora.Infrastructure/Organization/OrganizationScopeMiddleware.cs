@@ -92,6 +92,7 @@ public sealed class OrganizationScopeMiddleware(RequestDelegate next)
         path.StartsWithSegments("/health") ||
         path.StartsWithSegments("/openapi") ||
         path.StartsWithSegments("/api/v1/auth") ||
+        path.StartsWithSegments("/api/v1/member") ||
         path.StartsWithSegments("/api/v1/invitations") ||
         path.StartsWithSegments("/api/v1/organizations") ||
         path.StartsWithSegments("/api/v1/admin");

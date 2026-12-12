@@ -7,17 +7,16 @@ using Credora.Infrastructure.Data;
 using Credora.Infrastructure.Identity;
 using Credora.Infrastructure.Organization;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Microsoft.AspNetCore.Identity;
 
 namespace Credora.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = PermissionCodes.PlatformAdministrator)]
-[Route("api/v1/admin/organizations/{organizationId:guid}/invitations")]
+[Route("api/v1")]
 public sealed class OrganizationInvitationsController(
     CredoraDbContext db,
     UserManager<CredoraUser> users,
@@ -28,10 +27,11 @@ public sealed class OrganizationInvitationsController(
 {
     private static readonly TimeSpan InvitationLifetime = TimeSpan.FromDays(7);
 
-    [HttpPost]
-    public async Task<ActionResult<OrganizationInvitationResponse>> Create(
+    [HttpPost("admin/organizations/{organizationId:guid}/owner-invitation")]
+    [Authorize(Policy = PermissionCodes.PlatformAdministrator)]
+    public async Task<IActionResult> CreateOwnerInvitation(
         Guid organizationId,
-        CreateOrganizationInvitationRequest request,
+        CreateOrganizationOwnerInvitationRequest request,
         CancellationToken cancellationToken)
     {
         if (!await db.Organizations.AnyAsync(x => x.Id == organizationId, cancellationToken))
@@ -39,19 +39,84 @@ public sealed class OrganizationInvitationsController(
             return NotFound("Organization was not found.");
         }
 
-        var role = await db.OrganizationRoles.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(
-                x => x.Id == request.RoleId && x.OrganizationId == organizationId,
+        organizationContext.SetOrganization(organizationId);
+        var ownerRole = await db.OrganizationRoles.IgnoreQueryFilters()
+            .Include(x => x.Permissions)
+            .SingleOrDefaultAsync(
+                x => x.OrganizationId == organizationId && x.Code == "OWNER",
                 cancellationToken);
-        if (role is null) return NotFound("Role was not found in the organization.");
+        if (ownerRole is null)
+        {
+            ownerRole = OrganizationPermissionCatalog.CreateOwnerRole(organizationId);
+            db.OrganizationRoles.Add(ownerRole);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
+            var existingPermissions = ownerRole.Permissions
+                .Select(x => x.PermissionCode)
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var permission in OrganizationPermissionCatalog.All.Where(x => !existingPermissions.Contains(x)))
+            {
+                ownerRole.Permissions.Add(new OrganizationRolePermission
+                {
+                    OrganizationId = organizationId,
+                    PermissionCode = permission
+                });
+            }
+            if (ownerRole.Permissions.Any(x => !existingPermissions.Contains(x.PermissionCode)))
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+        }
 
+        return await CreateInvitationAsync(
+            organizationId,
+            ownerRole,
+            request.Email,
+            request.DisplayName,
+            isOwner: true,
+            cancellationToken);
+    }
+
+    [HttpPost("organization-access/{organizationId:guid}/invitations")]
+    [Authorize(Policy = PermissionCodes.OrganizationStaffManage)]
+    public async Task<IActionResult> CreateStaffInvitation(
+        Guid organizationId,
+        CreateOrganizationInvitationRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (organizationContext.OrganizationId != organizationId) return NotFound();
+
+        var role = await db.OrganizationRoles
+            .SingleOrDefaultAsync(x => x.Id == request.RoleId, cancellationToken);
+        if (role is null) return NotFound("Role was not found in the organization.");
+        if (role.Code == "OWNER") return BadRequest("Staff invitations cannot use the organization owner role.");
+
+        return await CreateInvitationAsync(
+            organizationId,
+            role,
+            request.Email,
+            request.DisplayName,
+            isOwner: false,
+            cancellationToken);
+    }
+
+    private async Task<IActionResult> CreateInvitationAsync(
+        Guid organizationId,
+        OrganizationRole role,
+        string emailAddress,
+        string displayName,
+        bool isOwner,
+        CancellationToken cancellationToken)
+    {
         if (!emailDelivery.IsConfigured)
         {
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
                 "Email delivery is not configured. No invitation was created.");
         }
 
-        var email = request.Email.Trim();
+        var email = emailAddress.Trim();
         var normalizedEmail = users.NormalizeEmail(email);
         if (normalizedEmail is null) return BadRequest("Email address is invalid.");
         if (await users.FindByEmailAsync(email) is not null)
@@ -60,34 +125,43 @@ public sealed class OrganizationInvitationsController(
         }
 
         var now = DateTimeOffset.UtcNow;
-        var hasPendingInvitation = await db.OrganizationInvitations.IgnoreQueryFilters()
-            .AnyAsync(x =>
-                x.OrganizationId == organizationId &&
-                x.NormalizedEmail == normalizedEmail &&
-                x.AcceptedAt == null &&
-                x.RevokedAt == null &&
-                x.ExpiresAt > now,
-                cancellationToken);
-        if (hasPendingInvitation)
-        {
-            return Conflict("A pending invitation already exists for this email address.");
-        }
-
         var token = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
         var invitation = new OrganizationInvitation
         {
             OrganizationId = organizationId,
             Email = email,
             NormalizedEmail = normalizedEmail,
-            DisplayName = request.DisplayName.Trim(),
+            DisplayName = displayName.Trim(),
             RoleId = role.Id,
             TokenHash = HashToken(token),
             ExpiresAt = now.Add(InvitationLifetime)
         };
 
-        organizationContext.SetOrganization(organizationId);
-        db.OrganizationInvitations.Add(invitation);
-        await db.SaveChangesAsync(cancellationToken);
+        if (db.Database.IsRelational())
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            if (!await OrganizationStaffSeatCapacity.LockOrganizationRowAsync(db, organizationId, cancellationToken))
+            {
+                return NotFound("Organization was not found.");
+            }
+
+            var conflict = await ValidateSeatAndInvitationAsync(
+                organizationId, role, normalizedEmail, isOwner, now, cancellationToken);
+            if (conflict is not null) return conflict;
+
+            db.OrganizationInvitations.Add(invitation);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        else
+        {
+            var conflict = await ValidateSeatAndInvitationAsync(
+                organizationId, role, normalizedEmail, isOwner, now, cancellationToken);
+            if (conflict is not null) return conflict;
+
+            db.OrganizationInvitations.Add(invitation);
+            await db.SaveChangesAsync(cancellationToken);
+        }
 
         var uriBuilder = new UriBuilder(
             $"{emailOptions.Value.VerificationBaseUrl.TrimEnd('/')}/accept-invitation")
@@ -125,8 +199,62 @@ public sealed class OrganizationInvitationsController(
             invitation.ExpiresAt));
     }
 
-    private static string HashToken(string token)
+    private async Task<IActionResult?> ValidateSeatAndInvitationAsync(
+        Guid organizationId,
+        OrganizationRole role,
+        string normalizedEmail,
+        bool isOwner,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+        var hasPendingInvitation = await db.OrganizationInvitations.IgnoreQueryFilters()
+            .AnyAsync(x =>
+                x.OrganizationId == organizationId &&
+                x.NormalizedEmail == normalizedEmail &&
+                x.AcceptedAt == null &&
+                x.RevokedAt == null &&
+                x.ExpiresAt > now,
+                cancellationToken);
+        if (hasPendingInvitation)
+        {
+            return Conflict("A pending invitation already exists for this email address.");
+        }
+
+        if (isOwner)
+        {
+            var ownerExists = await db.OrganizationUserAssignments.IgnoreQueryFilters()
+                .AnyAsync(x =>
+                    x.OrganizationId == organizationId &&
+                    x.RoleId == role.Id &&
+                    x.IsActive &&
+                    x.User.IsActive &&
+                    x.User.EmailConfirmed,
+                    cancellationToken);
+            var ownerInvitationExists = await db.OrganizationInvitations.IgnoreQueryFilters()
+                .AnyAsync(x =>
+                    x.OrganizationId == organizationId &&
+                    x.RoleId == role.Id &&
+                    x.AcceptedAt == null &&
+                    x.RevokedAt == null &&
+                    x.ExpiresAt > now,
+                    cancellationToken);
+            if (ownerExists || ownerInvitationExists)
+            {
+                return Conflict("This organization already has an active owner or a pending owner invitation.");
+            }
+        }
+
+        var capacity = await OrganizationStaffSeatCapacity.GetAsync(
+            db, organizationId, now, cancellationToken);
+        if (capacity is null) return NotFound("Organization was not found.");
+        if (capacity.AvailableSeats == 0)
+        {
+            return Conflict("The organization has reached its staff seat limit.");
+        }
+
+        return null;
     }
+
+    private static string HashToken(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }

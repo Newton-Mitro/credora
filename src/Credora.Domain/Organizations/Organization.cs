@@ -11,6 +11,7 @@ public sealed class Organization : AuditableEntity
     public string? Phone { get; set; }
     public string? Email { get; set; }
     public string CurrencyCode { get; set; } = "USD";
+    public int StaffSeatLimit { get; set; } = 10;
     public OrganizationStatus Status { get; set; } = OrganizationStatus.PendingVerification;
 }
 
