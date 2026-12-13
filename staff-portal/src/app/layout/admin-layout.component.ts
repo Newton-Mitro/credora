@@ -229,6 +229,7 @@ export class AdminLayoutComponent {
       | 'staff-invitations'
       | 'staff-roles'
       | 'staff-assignments'
+      | 'profile'
       | 'security',
   ): boolean {
     const path = this.activePath();
@@ -306,6 +307,8 @@ export class AdminLayoutComponent {
         return path === '/notifications/templates';
       case 'notification-delivery':
         return path === '/notifications/delivery';
+      case 'profile':
+        return path === '/account/profile';
       case 'security':
         return path === '/account/security';
     }
@@ -372,6 +375,7 @@ export class AdminLayoutComponent {
       { path: '/hr', title: 'HR & payroll', icon: 'peopleGroup' },
       { path: '/notifications/templates', title: 'Notification templates', icon: 'bell' },
       { path: '/notifications/delivery', title: 'Delivery log', icon: 'bell' },
+      { path: '/account/profile', title: 'My profile', icon: 'addressCard' },
       { path: '/account/security', title: 'Security', icon: 'lock' },
       { path: '/admin/organizations', title: 'Organizations', icon: 'building', createTitle: 'Create organization' },
       {

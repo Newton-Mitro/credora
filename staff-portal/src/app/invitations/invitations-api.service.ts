@@ -102,6 +102,17 @@ export class InvitationsApiService {
     );
   }
 
+  getOwnerPermissions(organizationId: string): Observable<string[]> {
+    return this.http.get<string[]>(`/api/v1/organizations/${organizationId}/owner-permissions`);
+  }
+
+  updateOwnerPermissions(organizationId: string, permissions: string[]): Observable<string[]> {
+    return this.http.put<string[]>(
+      `/api/v1/organizations/${organizationId}/owner-permissions`,
+      { permissions },
+    );
+  }
+
   getOrganizationStaffSeatCapacity(
     organizationId: string,
     isPlatformAdministrator: boolean,

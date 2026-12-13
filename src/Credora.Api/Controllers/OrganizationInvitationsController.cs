@@ -51,24 +51,6 @@ public sealed class OrganizationInvitationsController(
             db.OrganizationRoles.Add(ownerRole);
             await db.SaveChangesAsync(cancellationToken);
         }
-        else
-        {
-            var existingPermissions = ownerRole.Permissions
-                .Select(x => x.PermissionCode)
-                .ToHashSet(StringComparer.Ordinal);
-            foreach (var permission in OrganizationPermissionCatalog.All.Where(x => !existingPermissions.Contains(x)))
-            {
-                ownerRole.Permissions.Add(new OrganizationRolePermission
-                {
-                    OrganizationId = organizationId,
-                    PermissionCode = permission
-                });
-            }
-            if (ownerRole.Permissions.Any(x => !existingPermissions.Contains(x.PermissionCode)))
-            {
-                await db.SaveChangesAsync(cancellationToken);
-            }
-        }
 
         return await CreateInvitationAsync(
             organizationId,

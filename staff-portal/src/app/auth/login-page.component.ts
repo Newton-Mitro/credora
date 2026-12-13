@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from './auth.service';
 import { AppIconComponent } from '../shared/app-icon.component';
@@ -15,6 +15,7 @@ import { ThemeService } from '../theme/theme.service';
 })
 export class LoginPageComponent {
   private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly theme = inject(ThemeService);
   protected readonly submitting = signal(false);
@@ -31,6 +32,12 @@ export class LoginPageComponent {
     password: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     secondFactorCode: new FormControl('', { nonNullable: true }),
   });
+
+  constructor() {
+    if (this.route.snapshot.queryParamMap.get('passwordChanged') === 'true') {
+      this.statusMessage.set('Your password has been changed. Sign in with your new password.');
+    }
+  }
 
   protected submit(): void {
     if (this.submitting()) return;

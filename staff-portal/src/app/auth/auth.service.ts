@@ -163,6 +163,14 @@ export class AuthService {
     ) ?? false;
   }
 
+  changePassword(currentPassword: string, newPassword: string): Observable<void> {
+    return this.http.post<void>(
+      '/api/v1/auth/change-password',
+      { currentPassword, newPassword },
+      { withCredentials: true },
+    );
+  }
+
   logout(): Observable<void> {
     return this.http
       .post<void>('/api/v1/auth/logout', {}, { withCredentials: true })

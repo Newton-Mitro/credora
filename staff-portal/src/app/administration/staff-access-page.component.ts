@@ -40,7 +40,7 @@ export class StaffAccessPageComponent {
     }
   });
   protected readonly pageDescription = computed(() => {
-    if (this.isAdministrator()) return 'Set organization staff capacity and invite its owner with all organization permissions.';
+    if (this.isAdministrator()) return 'Set organization staff capacity, configure owner permissions, and invite its owner.';
     switch (this.activeSection()) {
       case 'invitations': return 'Invite organization staff and assign a role before access is granted.';
       case 'roles': return 'Create roles and control the permissions available to your staff.';
@@ -62,6 +62,7 @@ export class StaffAccessPageComponent {
     !this.isAdministrator() && this.canManageOrganizationAccess(),
   );
   protected readonly capacity = signal<OrganizationStaffSeatCapacity | null>(null);
+  protected readonly ownerPermissions = signal<string[]>([]);
   protected readonly organizations = signal<OrganizationSummary[]>([]);
   protected readonly roles = signal<OrganizationRoleSummary[]>([]);
   protected readonly assignments = signal<OrganizationStaffAssignment[]>([]);
@@ -81,6 +82,8 @@ export class StaffAccessPageComponent {
   protected readonly loadingRoles = signal(false);
   protected readonly loadingAssignments = signal(false);
   protected readonly loadingCapacity = signal(false);
+  protected readonly loadingOwnerPermissions = signal(false);
+  protected readonly savingOwnerPermissions = signal(false);
   protected readonly submittingInvitation = signal(false);
   protected readonly creatingRole = signal(false);
   protected readonly updatingRole = signal(false);
@@ -188,11 +191,15 @@ export class StaffAccessPageComponent {
     this.roles.set([]);
     this.assignments.set([]);
     this.capacity.set(null);
+    this.ownerPermissions.set([]);
     this.editingRolePermissions.set([]);
     this.successMessage.set(null);
     this.pageError.set(null);
     if (organizationId) {
       if (this.activeSection() === 'invitations') this.loadCapacity(organizationId);
+      if (this.isAdministrator() && this.activeSection() === 'invitations') {
+        this.loadOwnerPermissions(organizationId);
+      }
       if (!this.isAdministrator()) {
         this.loadRoles(organizationId);
         if (this.activeSection() === 'assignments') this.loadAssignments(organizationId);
@@ -212,6 +219,45 @@ export class StaffAccessPageComponent {
     this.editingRolePermissions.update((items) =>
       checked ? [...new Set([...items, permission])] : items.filter((item) => item !== permission),
     );
+  }
+
+  protected setOwnerPermission(permission: string, checked: boolean): void {
+    this.ownerPermissions.update((items) =>
+      checked ? [...new Set([...items, permission])] : items.filter((item) => item !== permission),
+    );
+  }
+
+  protected seatUsagePercentage(): number {
+    const seats = this.capacity();
+    return seats?.staffSeatLimit
+      ? Math.min(100, Math.round((seats.occupiedSeats / seats.staffSeatLimit) * 100))
+      : 0;
+  }
+
+  protected saveOwnerPermissions(): void {
+    if (
+      !this.isAdministrator() ||
+      !this.selectedOrganizationId ||
+      this.ownerPermissions().length === 0 ||
+      this.savingOwnerPermissions()
+    ) {
+      return;
+    }
+
+    const organizationId = this.selectedOrganizationId;
+    this.savingOwnerPermissions.set(true);
+    this.pageError.set(null);
+    this.successMessage.set(null);
+    this.api.updateOwnerPermissions(organizationId, this.ownerPermissions())
+      .pipe(finalize(() => this.savingOwnerPermissions.set(false)))
+      .subscribe({
+        next: (permissions) => {
+          if (this.selectedOrganizationId !== organizationId) return;
+          this.ownerPermissions.set(permissions);
+          this.successMessage.set('Organization owner permissions saved.');
+        },
+        error: (error: unknown) => this.pageError.set(this.describeError(error)),
+      });
   }
 
   protected updateRole(form: NgForm): void {
@@ -377,6 +423,22 @@ export class StaffAccessPageComponent {
       .subscribe({
         next: (capacity) => this.capacity.set(capacity),
         error: (error: unknown) => this.pageError.set(this.describeError(error)),
+      });
+  }
+
+  private loadOwnerPermissions(organizationId: string): void {
+    this.loadingOwnerPermissions.set(true);
+    this.api.getOwnerPermissions(organizationId)
+      .pipe(finalize(() => this.loadingOwnerPermissions.set(false)))
+      .subscribe({
+        next: (permissions) => {
+          if (this.selectedOrganizationId === organizationId) this.ownerPermissions.set(permissions);
+        },
+        error: (error: unknown) => {
+          if (this.selectedOrganizationId === organizationId) {
+            this.pageError.set(this.describeError(error));
+          }
+        },
       });
   }
 

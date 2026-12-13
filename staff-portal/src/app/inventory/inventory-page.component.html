@@ -1,11 +1,10 @@
 <section class="space-y-6">
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <div>
-      <p class="m-0 text-xs font-semibold uppercase tracking-[.14em] text-primary">Procurement & inventory</p>
-      <h1 class="mb-0 mt-1 text-2xl font-bold">
-        {{ activeSection() === 'suppliers' ? 'Suppliers' : activeSection() === 'locations' ? 'Stock locations' : 'Inventory items' }}
-      </h1>
-    </div>
+  <div class="page-header">
+    <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">Procurement &amp; inventory</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">
+      {{ activeSection() === 'suppliers' ? 'Suppliers' : activeSection() === 'locations' ? 'Stock locations' : 'Inventory items' }}
+    </h1>
+    <p class="mb-0 mt-2 text-sm leading-6 text-muted">Manage suppliers, storage locations, and stock items for your organization.</p>
   </div>
 
   @if (error()) {

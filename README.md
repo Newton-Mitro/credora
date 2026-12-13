@@ -118,12 +118,21 @@ registration remains closed in this foundation phase.
 ### Organization owners and staff access
 
 Platform administrators create organizations, set each organization's total
-staff-seat limit, and invite its owner. The reserved **Owner** role is created
-with all organization permissions and cannot be assigned or edited by staff.
+staff-seat limit, configure the reserved **Owner** role's permissions for each
+organization, and invite its owner. New organizations start with all
+organization permissions selected for the owner; platform administrators can
+change that selection from **Invite owner** at any time. Owner permissions
+apply to current and future owners and cannot be assigned or edited by staff.
 Organization owners invite their own staff, create and edit staff roles, and
 manage staff assignments within their organization. Organization-scoped access
 administration requires the active organization context and the
 `organization.staff.manage` permission.
+
+New organizations receive editable **Branch Manager**, **Teller / Cashier**,
+**Loan Officer**, **Accountant**, **HR Officer**, and **Read-only Auditor**
+roles. The `SeedDefaultOrganizationRoles` migration creates these roles for
+existing organizations. They are not assigned automatically; owner and
+approval permissions remain excluded from the presets.
 
 Seat usage is the total of active assignments for active users with verified
 email and pending invitations. The owner's active assignment or pending invite
@@ -160,6 +169,11 @@ Access tokens distinguish password-only sessions (`amr=pwd`) from
 TOTP/recovery-verified sessions (`amr=mfa`) and email-fallback sessions
 (`amr=email_otp`). Sensitive API policies can require `amr=mfa` to reject the
 lower-assurance email fallback.
+
+Staff can view their account details and change their password from
+**Account → My profile**. A password change requires the current password and
+revokes all refresh sessions, so the staff member must sign in again on each
+device.
 
 Authenticator secrets are protected in the Identity token store using ASP.NET
 Core Data Protection. Keep the Data Protection key ring stable and private

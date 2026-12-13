@@ -1,19 +1,19 @@
 <div class="grid min-h-screen grid-cols-[272px_minmax(0,1fr)] bg-background text-foreground max-[900px]:grid-cols-1">
   <aside
     id="admin-sidebar"
-    class="sticky top-0 flex h-screen flex-col border-r border-white/10 bg-sidebar-background px-4 py-6 text-sidebar-foreground shadow-[8px_0_30px_rgb(0_0_0_/_5%)] max-[900px]:invisible max-[900px]:fixed max-[900px]:inset-y-0 max-[900px]:left-0 max-[900px]:z-40 max-[900px]:w-[272px] max-[900px]:shadow-2xl max-[900px]:transition-transform max-[900px]:translate-x-[var(--drawer-offset)]"
+    class="sticky top-0 flex h-screen flex-col border-r border-sidebar-foreground/10 bg-sidebar-background px-4 py-6 text-sidebar-foreground shadow-[8px_0_30px_rgb(0_0_0_/_5%)] max-[900px]:invisible max-[900px]:fixed max-[900px]:inset-y-0 max-[900px]:left-0 max-[900px]:z-40 max-[900px]:w-[272px] max-[900px]:shadow-2xl max-[900px]:transition-transform max-[900px]:translate-x-[var(--drawer-offset)]"
     [style.--drawer-offset]="mobileMenuOpen() ? '0px' : '-100%'"
     [style.visibility]="mobileMenuOpen() ? 'visible' : null"
   >
     <div class="mb-7 flex items-center gap-3 px-1">
-      <div class="grid size-11 place-items-center rounded-2xl border border-white/15 bg-gradient-to-br from-secondary to-secondary/75 text-lg font-extrabold text-sidebar-background shadow-lg shadow-black/15">C</div>
+      <div class="grid size-11 place-items-center rounded-2xl border border-sidebar-foreground/15 bg-gradient-to-br from-secondary to-secondary/75 text-lg font-extrabold text-sidebar-background shadow-lg shadow-black/15">C</div>
       <div>
         <p class="m-0 text-lg font-bold tracking-tight">{{ title }}</p>
         <p class="m-0 text-[11px] tracking-wide text-sidebar-foreground/60">CO-OPERATIVE PLATFORM</p>
       </div>
       <button
         type="button"
-        class="ml-auto grid size-9 place-items-center rounded-xl border border-white/10 bg-white/5 text-lg text-sidebar-foreground transition hover:bg-white/10 min-[901px]:hidden"
+        class="ml-auto grid size-9 place-items-center rounded-xl border border-sidebar-foreground/10 bg-white/5 text-lg text-sidebar-foreground transition hover:bg-white/10 min-[901px]:hidden"
         aria-label="Close sidebar drawer"
         (click)="closeMobileMenu()"
       >
@@ -21,7 +21,7 @@
       </button>
     </div>
 
-    <div class="mb-7 rounded-2xl border border-white/10 bg-gradient-to-br from-white/[.09] to-white/[.03] p-3.5 shadow-inner shadow-white/[.02]">
+    <div class="mb-7 rounded-2xl border border-sidebar-foreground/10 bg-gradient-to-br from-white/[.09] to-white/[.03] p-3.5 shadow-inner shadow-white/[.02]">
       <div class="mb-2 flex items-center justify-between">
         <label for="active-organization" class="m-0 text-[10px] font-semibold uppercase tracking-[.14em] text-sidebar-foreground/55">Active workspace</label>
         <span class="flex items-center gap-1.5 rounded-full border border-success/20 bg-success/10 px-2 py-1 text-[9px] font-semibold uppercase tracking-wide text-sidebar-foreground/80"><span class="size-1.5 rounded-full bg-success"></span>Live</span>
@@ -52,71 +52,74 @@
         </a>
       </div>
 
-      <div>
-        <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Organization</p>
-        <div class="space-y-0.5">
-          @if (auth.currentUser()?.isPlatformAdministrator) {
+      @if (auth.currentUser()?.isPlatformAdministrator) {
+        <div>
+          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Platform administration</p>
+          <div class="space-y-0.5">
             <a class="sidebar-link" routerLink="/admin/organizations/index" [class.sidebar-link-active]="isSidebarRouteActive('organizations')" [attr.aria-current]="isSidebarRouteActive('organizations') ? 'page' : null" title="Organizations"><span class="sidebar-link-icon"><app-icon name="building" /></span><span class="min-w-0 truncate">Organizations</span></a>
-          }
-          @if (hasActiveOrganizationPermission('branches.read') || hasActiveOrganizationPermission('branches.manage')) {
-            <a class="sidebar-link" routerLink="/branches/index" [class.sidebar-link-active]="isSidebarRouteActive('branches')" [attr.aria-current]="isSidebarRouteActive('branches') ? 'page' : null" title="Branches"><span class="sidebar-link-icon"><app-icon name="location" /></span><span class="min-w-0 truncate">Branches</span></a>
-          }
-          @if (hasBranchBusinessDayAccess()) {
-            <a class="sidebar-link" routerLink="/branches/business-days" [class.sidebar-link-active]="isSidebarRouteActive('business-days')" [attr.aria-current]="isSidebarRouteActive('business-days') ? 'page' : null" title="Branch business days"><span class="sidebar-link-icon"><app-icon name="calendar" /></span><span class="min-w-0 truncate">Business days</span></a>
-          }
-          @if (hasTellerSessionAccess()) {
-            <a class="sidebar-link" routerLink="/branches/teller-sessions" [class.sidebar-link-active]="isSidebarRouteActive('teller-sessions')" [attr.aria-current]="isSidebarRouteActive('teller-sessions') ? 'page' : null" title="Teller sessions"><span class="sidebar-link-icon"><app-icon name="moneyTransfer" /></span><span class="min-w-0 truncate">Teller sessions</span></a>
-          }
-          @if (hasTellerTransferAccess()) {
-            <a class="sidebar-link" routerLink="/branches/teller-transfers" [class.sidebar-link-active]="isSidebarRouteActive('teller-transfers')" [attr.aria-current]="isSidebarRouteActive('teller-transfers') ? 'page' : null" title="Cash transfers"><span class="sidebar-link-icon"><app-icon name="moneyTransfer" /></span><span class="min-w-0 truncate">Cash transfers</span></a>
-          }
-          @if (hasTellerCashTransactionAccess()) {
-            <a class="sidebar-link" routerLink="/branches/teller-cash-transactions" [class.sidebar-link-active]="isSidebarRouteActive('teller-cash-transactions')" [attr.aria-current]="isSidebarRouteActive('teller-cash-transactions') ? 'page' : null" title="Cash transactions"><span class="sidebar-link-icon"><app-icon name="moneyTransfer" /></span><span class="min-w-0 truncate">Cash transactions</span></a>
-          }
-          @if (auth.currentUser()?.isPlatformAdministrator) {
-            <a class="sidebar-link" routerLink="/admin/staff-access/invitations" [class.sidebar-link-active]="isSidebarRouteActive('staff-invitations')" [attr.aria-current]="isSidebarRouteActive('staff-invitations') ? 'page' : null" title="Invite organization owner"><span class="sidebar-link-icon"><app-icon name="users" /></span><span class="min-w-0 truncate">Invite owner</span></a>
-          } @else if (hasStaffAccessManagement()) {
-            <a class="sidebar-link" routerLink="/admin/staff-access/invitations" [class.sidebar-link-active]="isSidebarRouteActive('staff-invitations')" [attr.aria-current]="isSidebarRouteActive('staff-invitations') ? 'page' : null" title="Staff invitations"><span class="sidebar-link-icon"><app-icon name="users" /></span><span class="min-w-0 truncate">Staff invitations</span></a>
+            <a class="sidebar-link" routerLink="/admin/staff-access/invitations" [class.sidebar-link-active]="isSidebarRouteActive('staff-invitations')" [attr.aria-current]="isSidebarRouteActive('staff-invitations') ? 'page' : null" title="Organization owners and permissions"><span class="sidebar-link-icon"><app-icon name="users" /></span><span class="min-w-0 truncate">Owners &amp; permissions</span></a>
+          </div>
+        </div>
+      } @else if (hasStaffAccessManagement()) {
+        <div>
+          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Staff access</p>
+          <div class="space-y-0.5">
+            <a class="sidebar-link" routerLink="/admin/staff-access/invitations" [class.sidebar-link-active]="isSidebarRouteActive('staff-invitations')" [attr.aria-current]="isSidebarRouteActive('staff-invitations') ? 'page' : null" title="Staff invitations"><span class="sidebar-link-icon"><app-icon name="envelope" /></span><span class="min-w-0 truncate">Invitations</span></a>
             <a class="sidebar-link" routerLink="/admin/staff-access/roles" [class.sidebar-link-active]="isSidebarRouteActive('staff-roles')" [attr.aria-current]="isSidebarRouteActive('staff-roles') ? 'page' : null" title="Staff roles"><span class="sidebar-link-icon"><app-icon name="lock" /></span><span class="min-w-0 truncate">Roles &amp; permissions</span></a>
             <a class="sidebar-link" routerLink="/admin/staff-access/assignments" [class.sidebar-link-active]="isSidebarRouteActive('staff-assignments')" [attr.aria-current]="isSidebarRouteActive('staff-assignments') ? 'page' : null" title="Staff assignments"><span class="sidebar-link-icon"><app-icon name="peopleGroup" /></span><span class="min-w-0 truncate">Staff assignments</span></a>
-          }
+          </div>
         </div>
-      </div>
+      }
 
-      <div>
-        <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">People &amp; membership</p>
-        <div class="space-y-0.5">
-          @if (hasActiveOrganizationPermission('customers.read')) {
-            <a class="sidebar-link" routerLink="/customers" [class.sidebar-link-active]="isSidebarRouteActive('customers')" [attr.aria-current]="isSidebarRouteActive('customers') ? 'page' : null" title="Customers"><span class="sidebar-link-icon"><app-icon name="addressCard" /></span><span class="min-w-0 truncate">Customers</span></a>
-          }
-          @if (hasMembershipApplicationAccess()) {
-            <a class="sidebar-link" routerLink="/membership-applications/index" [class.sidebar-link-active]="isSidebarRouteActive('membership-applications')" [attr.aria-current]="isSidebarRouteActive('membership-applications') ? 'page' : null" title="Membership applications"><span class="sidebar-link-icon"><app-icon name="fileCheck" /></span><span class="min-w-0 truncate">Membership applications</span></a>
-          }
-          @if (hasMemberAccess()) {
-            <a class="sidebar-link" routerLink="/members/index" [class.sidebar-link-active]="isSidebarRouteActive('members')" [attr.aria-current]="isSidebarRouteActive('members') ? 'page' : null" title="Members"><span class="sidebar-link-icon"><app-icon name="userCheck" /></span><span class="min-w-0 truncate">Members</span></a>
-          }
-        </div>
-      </div>
-
-      @if (hasShareProductAccess() || hasDepositProductAccess()) {
+      @if (hasActiveOrganizationPermission('branches.read') || hasActiveOrganizationPermission('branches.manage')) {
         <div>
-          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Products</p>
+          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Branches &amp; cash</p>
           <div class="space-y-0.5">
-            @if (hasShareProductAccess()) {
-                <a class="sidebar-link" routerLink="/share-products/index" [class.sidebar-link-active]="isSidebarRouteActive('share-products')" [attr.aria-current]="isSidebarRouteActive('share-products') ? 'page' : null" title="Share products"><span class="sidebar-link-icon"><app-icon name="coins" /></span><span class="min-w-0 truncate">Share products</span></a>
+            <a class="sidebar-link" routerLink="/branches/index" [class.sidebar-link-active]="isSidebarRouteActive('branches')" [attr.aria-current]="isSidebarRouteActive('branches') ? 'page' : null" title="Branches"><span class="sidebar-link-icon"><app-icon name="location" /></span><span class="min-w-0 truncate">Branches</span></a>
+            @if (hasBranchBusinessDayAccess()) {
+              <a class="sidebar-link" routerLink="/branches/business-days" [class.sidebar-link-active]="isSidebarRouteActive('business-days')" [attr.aria-current]="isSidebarRouteActive('business-days') ? 'page' : null" title="Branch business days"><span class="sidebar-link-icon"><app-icon name="calendar" /></span><span class="min-w-0 truncate">Business days</span></a>
             }
-            @if (hasDepositProductAccess()) {
-                <a class="sidebar-link" routerLink="/deposit-products/index" [class.sidebar-link-active]="isSidebarRouteActive('deposit-products')" [attr.aria-current]="isSidebarRouteActive('deposit-products') ? 'page' : null" title="Deposit products"><span class="sidebar-link-icon"><app-icon name="piggyBank" /></span><span class="min-w-0 truncate">Deposit products</span></a>
+            @if (hasTellerSessionAccess()) {
+              <a class="sidebar-link" routerLink="/branches/teller-sessions" [class.sidebar-link-active]="isSidebarRouteActive('teller-sessions')" [attr.aria-current]="isSidebarRouteActive('teller-sessions') ? 'page' : null" title="Teller sessions"><span class="sidebar-link-icon"><app-icon name="moneyTransfer" /></span><span class="min-w-0 truncate">Teller sessions</span></a>
+              <a class="sidebar-link" routerLink="/branches/teller-transfers" [class.sidebar-link-active]="isSidebarRouteActive('teller-transfers')" [attr.aria-current]="isSidebarRouteActive('teller-transfers') ? 'page' : null" title="Cash transfers"><span class="sidebar-link-icon"><app-icon name="moneyTransfer" /></span><span class="min-w-0 truncate">Cash transfers</span></a>
+            }
+            @if (hasTellerCashTransactionAccess()) {
+              <a class="sidebar-link" routerLink="/branches/teller-cash-transactions" [class.sidebar-link-active]="isSidebarRouteActive('teller-cash-transactions')" [attr.aria-current]="isSidebarRouteActive('teller-cash-transactions') ? 'page' : null" title="Cash transactions"><span class="sidebar-link-icon"><app-icon name="moneyTransfer" /></span><span class="min-w-0 truncate">Cash transactions</span></a>
             }
           </div>
         </div>
       }
 
-      @if (hasDepositAccountAccess()) {
+      @if (hasActiveOrganizationPermission('customers.read') || hasMembershipApplicationAccess() || hasMemberAccess()) {
         <div>
-          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Accounts</p>
+          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">People &amp; membership</p>
           <div class="space-y-0.5">
-            <a class="sidebar-link" routerLink="/deposit-accounts/index" [class.sidebar-link-active]="isSidebarRouteActive('deposit-accounts')" [attr.aria-current]="isSidebarRouteActive('deposit-accounts') ? 'page' : null" title="Deposit accounts"><span class="sidebar-link-icon"><app-icon name="wallet" /></span><span class="min-w-0 truncate">Deposit accounts</span></a>
+            @if (hasActiveOrganizationPermission('customers.read')) {
+              <a class="sidebar-link" routerLink="/customers" [class.sidebar-link-active]="isSidebarRouteActive('customers')" [attr.aria-current]="isSidebarRouteActive('customers') ? 'page' : null" title="Customers"><span class="sidebar-link-icon"><app-icon name="addressCard" /></span><span class="min-w-0 truncate">Customers</span></a>
+            }
+            @if (hasMembershipApplicationAccess()) {
+              <a class="sidebar-link" routerLink="/membership-applications/index" [class.sidebar-link-active]="isSidebarRouteActive('membership-applications')" [attr.aria-current]="isSidebarRouteActive('membership-applications') ? 'page' : null" title="Membership applications"><span class="sidebar-link-icon"><app-icon name="fileCheck" /></span><span class="min-w-0 truncate">Membership applications</span></a>
+            }
+            @if (hasMemberAccess()) {
+              <a class="sidebar-link" routerLink="/members/index" [class.sidebar-link-active]="isSidebarRouteActive('members')" [attr.aria-current]="isSidebarRouteActive('members') ? 'page' : null" title="Members"><span class="sidebar-link-icon"><app-icon name="userCheck" /></span><span class="min-w-0 truncate">Members</span></a>
+            }
+          </div>
+        </div>
+      }
+
+      @if (hasShareProductAccess() || hasDepositProductAccess() || hasDepositAccountAccess()) {
+        <div>
+          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Products &amp; accounts</p>
+          <div class="space-y-0.5">
+            @if (hasShareProductAccess()) {
+              <a class="sidebar-link" routerLink="/share-products/index" [class.sidebar-link-active]="isSidebarRouteActive('share-products')" [attr.aria-current]="isSidebarRouteActive('share-products') ? 'page' : null" title="Share products"><span class="sidebar-link-icon"><app-icon name="coins" /></span><span class="min-w-0 truncate">Share products</span></a>
+            }
+            @if (hasDepositProductAccess()) {
+              <a class="sidebar-link" routerLink="/deposit-products/index" [class.sidebar-link-active]="isSidebarRouteActive('deposit-products')" [attr.aria-current]="isSidebarRouteActive('deposit-products') ? 'page' : null" title="Deposit products"><span class="sidebar-link-icon"><app-icon name="piggyBank" /></span><span class="min-w-0 truncate">Deposit products</span></a>
+            }
+            @if (hasDepositAccountAccess()) {
+              <a class="sidebar-link" routerLink="/deposit-accounts/index" [class.sidebar-link-active]="isSidebarRouteActive('deposit-accounts')" [attr.aria-current]="isSidebarRouteActive('deposit-accounts') ? 'page' : null" title="Deposit accounts"><span class="sidebar-link-icon"><app-icon name="wallet" /></span><span class="min-w-0 truncate">Deposit accounts</span></a>
+            }
           </div>
         </div>
       }
@@ -137,7 +140,7 @@
 
       @if (hasChartOfAccountsAccess() || hasJournalVoucherAccess() || hasAccountingPeriodAccess()) {
         <div>
-          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Accounting</p>
+          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Finance</p>
           <div class="space-y-0.5">
             @if (hasChartOfAccountsAccess()) {
               <a class="sidebar-link" routerLink="/accounting/chart-of-accounts" [class.sidebar-link-active]="isSidebarRouteActive('chart-of-accounts')" [attr.aria-current]="isSidebarRouteActive('chart-of-accounts') ? 'page' : null" title="Chart of accounts"><span class="sidebar-link-icon"><app-icon name="bookOpen" /></span><span class="min-w-0 truncate">Chart of accounts</span></a>
@@ -158,7 +161,7 @@
 
       @if (hasInventoryAccess()) {
         <div>
-          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Operations</p>
+          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Inventory &amp; procurement</p>
           <div class="space-y-0.5">
             <a class="sidebar-link" routerLink="/inventory/suppliers" [class.sidebar-link-active]="isSidebarRouteActive('inventory-suppliers')" [attr.aria-current]="isSidebarRouteActive('inventory-suppliers') ? 'page' : null" title="Suppliers"><span class="sidebar-link-icon"><app-icon name="building" /></span><span class="min-w-0 truncate">Suppliers</span></a>
             <a class="sidebar-link" routerLink="/inventory/locations" [class.sidebar-link-active]="isSidebarRouteActive('inventory-locations')" [attr.aria-current]="isSidebarRouteActive('inventory-locations') ? 'page' : null" title="Inventory locations"><span class="sidebar-link-icon"><app-icon name="location" /></span><span class="min-w-0 truncate">Locations</span></a>
@@ -183,7 +186,7 @@
 
       @if (hasNotificationsAccess()) {
         <div>
-          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Communication</p>
+          <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Communications</p>
           <div class="space-y-0.5">
             <a class="sidebar-link" routerLink="/notifications/templates" [class.sidebar-link-active]="isSidebarRouteActive('notification-templates')" [attr.aria-current]="isSidebarRouteActive('notification-templates') ? 'page' : null" title="Notification templates"><span class="sidebar-link-icon"><app-icon name="bell" /></span><span class="min-w-0 truncate">Templates</span></a>
             <a class="sidebar-link" routerLink="/notifications/delivery" [class.sidebar-link-active]="isSidebarRouteActive('notification-delivery')" [attr.aria-current]="isSidebarRouteActive('notification-delivery') ? 'page' : null" title="Notification delivery log"><span class="sidebar-link-icon"><app-icon name="bell" /></span><span class="min-w-0 truncate">Delivery log</span></a>
@@ -194,12 +197,16 @@
       <div>
         <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Insights</p>
         <div class="space-y-0.5">
-          <span class="flex cursor-not-allowed items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground/40" aria-disabled="true"><span class="sidebar-link-icon opacity-60"><app-icon name="chartColumn" /></span><span class="min-w-0 truncate">Reports</span><span class="ml-auto rounded-full border border-white/10 px-2 py-0.5 text-[8px] uppercase tracking-wide text-sidebar-foreground/50">Soon</span></span>
+          <span class="flex cursor-not-allowed items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground/40" aria-disabled="true"><span class="sidebar-link-icon opacity-60"><app-icon name="chartColumn" /></span><span class="min-w-0 truncate">Reports</span><span class="ml-auto rounded-full border border-sidebar-foreground/10 px-2 py-0.5 text-[8px] uppercase tracking-wide text-sidebar-foreground/50">Soon</span></span>
         </div>
       </div>
 
       <div>
         <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Account</p>
+        <a class="sidebar-link" routerLink="/account/profile" [class.sidebar-link-active]="isSidebarRouteActive('profile')" [attr.aria-current]="isSidebarRouteActive('profile') ? 'page' : null" title="My profile">
+          <span class="sidebar-link-icon"><app-icon name="addressCard" /></span>
+          <span class="min-w-0 truncate">My profile</span>
+        </a>
         <a class="sidebar-link" routerLink="/account/security" [class.sidebar-link-active]="isSidebarRouteActive('security')" [attr.aria-current]="isSidebarRouteActive('security') ? 'page' : null" title="Security">
           <span class="sidebar-link-icon"><app-icon name="lock" /></span>
           <span class="min-w-0 truncate">Security</span>
@@ -207,8 +214,8 @@
       </div>
     </nav>
 
-    <div class="mt-6 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[.05] p-3">
-      <div class="grid size-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-accent text-sm font-bold text-primary shadow-sm">{{ userInitials() }}</div>
+    <div class="mt-6 flex items-center gap-3 rounded-2xl border border-sidebar-foreground/10 bg-white/[.05] p-3">
+      <div class="grid size-10 shrink-0 place-items-center rounded-xl border border-sidebar-foreground/10 bg-accent text-sm font-bold text-primary shadow-sm">{{ userInitials() }}</div>
       <div class="min-w-0 flex-1">
         <p class="m-0 truncate text-sm font-semibold">{{ auth.currentUser()?.displayName }}</p>
         <p class="m-0 truncate text-[11px] capitalize text-sidebar-foreground/55">{{ activeRoleName() }}</p>
@@ -222,7 +229,7 @@
   }
 
   <main class="min-w-0 px-8 py-6 max-[1100px]:px-6 max-[900px]:px-4">
-    <header class="sticky top-0 z-20 -mx-8 -mt-6 mb-7 flex min-h-[76px] items-center justify-between gap-5 rounded-b-2xl border border-border/80 bg-gradient-to-r from-surface via-surface to-accent/35 px-8 py-3 shadow-sm backdrop-blur-xl max-[1100px]:-mx-6 max-[1100px]:px-6 max-[900px]:-mx-4 max-[900px]:-mt-6 max-[900px]:px-4 max-[600px]:flex-wrap max-[600px]:gap-3">
+    <header class="sticky top-0 z-20 -mx-8 -mt-6 mb-7 flex min-h-[76px] items-center justify-between gap-5 border-b border-border/70 bg-background/95 px-8 py-3 backdrop-blur-xl max-[1100px]:-mx-6 max-[1100px]:px-6 max-[900px]:-mx-4 max-[900px]:-mt-6 max-[900px]:px-4 max-[600px]:flex-wrap max-[600px]:gap-3">
       <div class="flex min-w-0 items-center gap-3.5">
         <button
           id="mobile-menu-trigger"
@@ -235,8 +242,8 @@
         >
           <app-icon [name]="mobileMenuOpen() ? 'close' : 'bars'" />
         </button>
-        <div class="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-sidebar-background text-lg text-sidebar-foreground shadow-md shadow-primary/15">
-            <app-icon [name]="pageIcon()" />
+        <div class="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-lg text-primary">
+          <app-icon [name]="pageIcon()" />
         </div>
         <div class="min-w-0">
           <p class="m-0 truncate text-[10px] font-semibold uppercase tracking-[.14em] text-muted">{{ activeOrganizationName() }}</p>
@@ -244,8 +251,8 @@
         </div>
       </div>
       <div class="flex shrink-0 items-center gap-2 max-[600px]:ml-auto">
-        <div class="flex min-w-0 items-center gap-2.5 rounded-2xl border border-border/80 bg-background/70 py-1.5 pl-1.5 pr-3 max-[600px]:border-0 max-[600px]:bg-transparent max-[600px]:p-0">
-          <div class="grid size-9 shrink-0 place-items-center rounded-xl border border-primary/15 bg-accent text-xs font-bold text-primary shadow-sm">{{ userInitials() }}</div>
+        <div class="flex min-w-0 items-center gap-2.5 py-1.5">
+          <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-xs font-bold text-primary">{{ userInitials() }}</div>
           <div class="max-w-40 max-[600px]:hidden">
             <p class="m-0 truncate text-xs font-semibold text-foreground">{{ auth.currentUser()?.displayName }}</p>
             <p class="m-0 truncate text-[10px] capitalize text-muted">{{ activeRoleName() }}</p>
@@ -254,7 +261,7 @@
         <button
           id="appearance-trigger"
           type="button"
-          class="group grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-background/80 text-lg text-primary shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:bg-primary hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          class="group grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-background text-lg text-primary transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           aria-haspopup="dialog"
           aria-controls="appearance-popup"
           aria-label="Theme and colors"
@@ -266,7 +273,7 @@
         </button>
         <button
           type="button"
-          class="group grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-background/80 text-lg text-muted shadow-sm transition hover:-translate-y-0.5 hover:border-secondary hover:bg-secondary/15 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          class="group grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-background text-lg text-muted transition hover:-translate-y-0.5 hover:border-secondary hover:bg-secondary/15 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           aria-label="Sign out"
           title="Sign out"
           (click)="signOut()"

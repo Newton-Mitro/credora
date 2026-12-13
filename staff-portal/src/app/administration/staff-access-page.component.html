@@ -1,18 +1,52 @@
 @if (!canAccessCurrentSection()) {
-  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+  <section class="mx-auto max-w-xl rounded-[1.75rem] border border-border bg-surface p-8 text-center shadow-sm" role="status">
+    <span class="mx-auto mb-4 grid size-14 place-items-center rounded-2xl border border-primary/15 bg-accent text-xl text-primary">
+      <app-icon name="lock" />
+    </span>
+    <p class="mb-2 text-xs font-semibold uppercase tracking-[.16em] text-primary">Access restricted</p>
     <h1 class="m-0 text-xl font-semibold">Organization staff management access required</h1>
+    <p class="mb-0 mt-2 text-sm leading-6 text-muted">Ask your organization owner to grant you the staff-management permission.</p>
   </section>
 } @else {
-  <section class="mb-6">
-    <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">
-      {{ isAdministrator() ? 'Platform administration' : 'Organization administration' }}
-    </p>
-    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">{{ pageTitle() }}</h1>
-    <p class="mb-0 mt-2 text-sm text-muted">{{ pageDescription() }}</p>
+  <section class="page-header mb-6">
+    <div class="flex flex-wrap items-end justify-between gap-5">
+      <div class="min-w-0 max-w-3xl">
+        <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">
+          {{ isAdministrator() ? 'Platform administration' : 'Organization administration' }}
+        </p>
+        <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">{{ pageTitle() }}</h1>
+        <p class="mb-0 mt-2 text-sm leading-6 text-muted">{{ pageDescription() }}</p>
+        @if (activeSection() === 'invitations') {
+          <div class="mt-4 flex flex-wrap gap-2">
+            <span class="inline-flex items-center gap-2 rounded-full border border-primary/10 bg-surface/75 px-3 py-1.5 text-xs text-muted">
+              <app-icon name="userCheck" class="text-primary" />
+              Role-based access
+            </span>
+            <span class="inline-flex items-center gap-2 rounded-full border border-primary/10 bg-surface/75 px-3 py-1.5 text-xs text-muted">
+              <app-icon name="clock" class="text-primary" />
+              Invitations expire after 7 days
+            </span>
+          </div>
+        }
+      </div>
+      <div class="hidden size-14 shrink-0 place-items-center rounded-2xl border border-primary/10 bg-accent text-xl text-primary sm:grid" aria-hidden="true">
+        <app-icon [name]="isAdministrator() ? 'building' : 'userGroup'" />
+      </div>
+    </div>
   </section>
 
-  @if (pageError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ pageError() }}</div> }
-  @if (successMessage()) { <div class="mb-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm" role="status">{{ successMessage() }}</div> }
+  @if (pageError()) {
+    <div class="mb-5 flex items-start gap-3 rounded-2xl border border-secondary/40 bg-secondary/10 px-4 py-3.5 text-sm shadow-sm" role="alert">
+      <span class="mt-0.5 text-secondary"><app-icon name="bell" /></span>
+      <p class="m-0 leading-6">{{ pageError() }}</p>
+    </div>
+  }
+  @if (successMessage()) {
+    <div class="mb-5 flex items-start gap-3 rounded-2xl border border-success/30 bg-success/10 px-4 py-3.5 text-sm shadow-sm" role="status">
+      <span class="mt-0.5 text-success"><app-icon name="check" /></span>
+      <p class="m-0 leading-6">{{ successMessage() }}</p>
+    </div>
+  }
 
   @if (isAdministrator() && loadingOrganizations()) {
     <section class="grid min-h-40 place-items-center rounded-2xl border border-border bg-surface text-sm text-muted">Loading organizations…</section>
@@ -20,70 +54,205 @@
     <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted">No organizations are available. Create an organization first.</section>
   } @else {
     @if (isAdministrator()) {
-      <section class="mb-5 max-w-4xl rounded-2xl border border-border bg-surface p-5 shadow-sm">
-        <app-select-field id="staff-access-organization" name="organizationId" label="Organization" [options]="organizationOptions()" [ngModel]="selectedOrganizationId" (ngModelChange)="changeOrganization($event)" required />
+      <section class="mb-5 flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-center gap-3">
+          <span class="grid size-11 shrink-0 place-items-center rounded-xl border border-primary/10 bg-accent text-primary">
+            <app-icon name="building" />
+          </span>
+          <div>
+            <h2 class="m-0 text-sm font-semibold">Choose an organization</h2>
+            <p class="mb-0 mt-1 text-xs text-muted">Manage the owner access for one organization at a time.</p>
+          </div>
+        </div>
+        <app-select-field class="w-full sm:max-w-md" id="staff-access-organization" name="organizationId" label="Organization" [options]="organizationOptions()" [ngModel]="selectedOrganizationId" (ngModelChange)="changeOrganization($event)" required />
       </section>
     }
 
     @if (selectedOrganizationId && activeSection() === 'invitations') {
-      <section class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-5 shadow-sm">
-        <div>
-          <h2 class="m-0 text-base font-semibold">Staff seat capacity</h2>
-          <p class="mb-0 mt-1 text-xs text-muted">
-            @if (loadingCapacity()) {
-              Checking available seats…
-            } @else if (capacity(); as seats) {
-              {{ seats.occupiedSeats }} of {{ seats.staffSeatLimit }} seats occupied · {{ seats.availableSeats }} available
-            } @else {
-              Capacity could not be loaded.
+      <section class="mb-5 grid gap-5 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        <div class="flex min-w-0 items-start gap-3.5">
+          <span class="grid size-11 shrink-0 place-items-center rounded-xl border border-primary/10 bg-accent text-primary">
+            <app-icon name="peopleGroup" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 class="m-0 text-base font-semibold">Staff seat capacity</h2>
+              @if (capacity(); as seats) {
+                <span class="rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
+                  {{ seats.occupiedSeats }} / {{ seats.staffSeatLimit }} in use
+                </span>
+              }
+            </div>
+            <p class="mb-0 mt-1 text-xs leading-5 text-muted">
+              @if (loadingCapacity()) {
+                Checking available seats…
+              } @else if (capacity()) {
+                Pending invitations count toward your organization’s seat limit.
+              } @else {
+                Capacity could not be loaded.
+              }
+            </p>
+            @if (capacity(); as seats) {
+              <div class="mt-3 h-2 overflow-hidden rounded-full bg-background" role="progressbar" [attr.aria-valuenow]="seats.occupiedSeats" [attr.aria-valuemin]="0" [attr.aria-valuemax]="seats.staffSeatLimit" [attr.aria-label]="'Staff seats used: ' + seats.occupiedSeats + ' of ' + seats.staffSeatLimit">
+                <span class="block h-full rounded-full bg-gradient-to-r from-primary to-success transition-[width] duration-500" [style.width.%]="seatUsagePercentage()"></span>
+              </div>
             }
-          </p>
+          </div>
         </div>
-        <span class="grid size-10 place-items-center rounded-xl border border-border bg-accent text-primary" aria-hidden="true">
-          <app-icon name="peopleGroup" />
-        </span>
+        @if (capacity(); as seats) {
+          <div class="flex items-center justify-between gap-6 border-t border-border pt-4 sm:min-w-36 sm:flex-col sm:items-end sm:justify-center sm:border-l sm:border-t-0 sm:py-1 sm:pl-6 sm:pr-1">
+            <span class="text-xs font-medium text-muted">Seats available</span>
+            <span class="text-3xl font-semibold tracking-tight text-primary">{{ seats.availableSeats }}</span>
+          </div>
+        } @else if (loadingCapacity()) {
+          <div class="flex items-center gap-2 text-xs text-muted sm:border-l sm:border-border sm:pl-6">
+            <span class="size-2 animate-pulse rounded-full bg-primary/50"></span>
+            Loading capacity
+          </div>
+        }
       </section>
     }
 
     @if (activeSection() === 'invitations' && isAdministrator()) {
-      <section class="mb-5 max-w-4xl rounded-2xl border border-border bg-surface p-5 shadow-sm">
-        <div class="mb-4">
-          <h2 class="m-0 text-base font-semibold">Invite owner</h2>
-          <p class="mb-0 mt-1 text-xs text-muted">The owner invitation reserves one seat and grants all organization permissions.</p>
-        </div>
-        <form #ownerInvitationForm="ngForm" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="createOwnerInvitation(ownerInvitationForm)">
-          <app-text-field id="owner-invite-name" name="displayName" label="Owner name" required minlength="2" maxlength="100" autocomplete="name" [(ngModel)]="displayName" />
-          <app-text-field id="owner-invite-email" name="email" label="Owner work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="email" />
-          <div class="flex items-center justify-between gap-3 border-t border-border pt-4 sm:col-span-2">
-            <p class="m-0 text-xs text-muted">Owner invitations expire after seven days.</p>
-            <button type="submit" [disabled]="ownerInvitationForm.invalid || submittingInvitation() || loadingCapacity() || !capacity()?.availableSeats" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50">
-              {{ submittingInvitation() ? 'Sending invitation…' : 'Invite owner' }}
-            </button>
+      <div class="grid items-start gap-5 2xl:grid-cols-[minmax(320px,.82fr)_minmax(0,1.18fr)]">
+        <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+          <div class="border-b border-border bg-gradient-to-r from-accent/65 to-surface px-5 py-4">
+            <div class="flex items-center gap-3">
+              <span class="grid size-10 place-items-center rounded-xl border border-primary/10 bg-surface text-primary shadow-sm">
+                <app-icon name="envelope" />
+              </span>
+              <div>
+                <h2 class="m-0 text-base font-semibold">Invite organization owner</h2>
+                <p class="mb-0 mt-1 text-xs text-muted">Send a secure, time-limited invitation.</p>
+              </div>
+            </div>
           </div>
-        </form>
-      </section>
+          <form #ownerInvitationForm="ngForm" class="grid gap-4 p-5 sm:grid-cols-2" (ngSubmit)="createOwnerInvitation(ownerInvitationForm)">
+            <app-text-field class="sm:col-span-2" id="owner-invite-name" name="displayName" label="Owner name" required minlength="2" maxlength="100" autocomplete="name" [(ngModel)]="displayName" />
+            <app-text-field class="sm:col-span-2" id="owner-invite-email" name="email" label="Owner work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="email" />
+            <div class="flex flex-col gap-4 border-t border-border pt-4 sm:col-span-2">
+              <p class="m-0 flex items-center gap-2 text-xs leading-5 text-muted">
+                <app-icon name="clock" class="text-primary" />
+                Invitation expires after seven days and reserves one staff seat.
+              </p>
+              <button type="submit" [disabled]="ownerInvitationForm.invalid || submittingInvitation() || loadingCapacity() || !capacity()?.availableSeats" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-md disabled:translate-y-0 disabled:opacity-50">
+                <app-icon [name]="submittingInvitation() ? 'clock' : 'envelope'" />
+                {{ submittingInvitation() ? 'Sending invitation…' : 'Invite owner' }}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+          <div class="flex flex-wrap items-start justify-between gap-3 border-b border-border bg-gradient-to-r from-accent/65 to-surface px-5 py-4">
+            <div class="flex items-center gap-3">
+              <span class="grid size-10 place-items-center rounded-xl border border-primary/10 bg-surface text-primary shadow-sm">
+                <app-icon name="lock" />
+              </span>
+              <div>
+                <h2 class="m-0 text-base font-semibold">Owner permissions</h2>
+                <p class="mb-0 mt-1 text-xs text-muted">Set access for this organization.</p>
+              </div>
+            </div>
+            <span class="rounded-full border border-primary/15 bg-accent px-2.5 py-1 text-xs font-semibold text-primary">
+              {{ ownerPermissions().length }} selected
+            </span>
+          </div>
+          @if (loadingOwnerPermissions()) {
+            <div class="grid min-h-48 place-items-center p-5 text-sm text-muted">
+              <span class="flex items-center gap-2"><span class="size-2 animate-pulse rounded-full bg-primary/50"></span>Loading owner permissions…</span>
+            </div>
+          } @else {
+            <div class="max-h-[34rem] overflow-y-auto p-4 sm:p-5">
+              <fieldset class="m-0 border-0 p-0">
+                <legend class="mb-3 text-xs font-semibold uppercase tracking-[.12em] text-muted">Available permissions</legend>
+                <div class="grid gap-2 sm:grid-cols-2">
+                  @for (permission of permissionOptions; track permission.code) {
+                    <app-checkbox-field
+                      class="block rounded-xl border border-border bg-background p-3 transition hover:border-primary/30 hover:bg-accent/30"
+                      [class.border-primary]="ownerPermissions().includes(permission.code)"
+                      [class.bg-accent]="ownerPermissions().includes(permission.code)"
+                      [id]="'owner-permission-' + permission.code"
+                      [name]="'owner-permission-' + permission.code"
+                      [label]="permission.label"
+                      [ngModel]="ownerPermissions().includes(permission.code)"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="setOwnerPermission(permission.code, $event)"
+                    />
+                  }
+                </div>
+              </fieldset>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/70 px-5 py-4">
+              <p class="m-0 max-w-md text-xs leading-5 text-muted">Changes apply to the existing owner and any future owner. Staff cannot edit this role.</p>
+              <button type="button" (click)="saveOwnerPermissions()" [disabled]="ownerPermissions().length === 0 || loadingOwnerPermissions() || savingOwnerPermissions()" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:translate-y-0 disabled:opacity-50">
+                <app-icon [name]="savingOwnerPermissions() ? 'clock' : 'check'" />
+                {{ savingOwnerPermissions() ? 'Saving…' : 'Save permissions' }}
+              </button>
+            </div>
+          }
+        </section>
+      </div>
     } @else if (canManageRoles()) {
       @if (activeSection() === 'invitations') {
-        <section class="mb-5 max-w-4xl rounded-2xl border border-border bg-surface p-5 shadow-sm">
-        <div class="mb-4 flex items-center justify-between gap-3">
-          <div>
-            <h2 class="m-0 text-base font-semibold">Invite staff</h2>
-            <p class="mb-0 mt-1 text-xs text-muted">Choose a role to set permissions before sending the invitation.</p>
-          </div>
-          <a routerLink="/admin/staff-access/create" class="rounded-xl border border-border px-3 py-2 text-xs font-semibold">Create role</a>
+        <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(260px,.55fr)]">
+          <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+            <div class="border-b border-border bg-gradient-to-r from-accent/65 to-surface px-5 py-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <span class="grid size-10 place-items-center rounded-xl border border-primary/10 bg-surface text-primary shadow-sm">
+                    <app-icon name="envelope" />
+                  </span>
+                  <div>
+                    <h2 class="m-0 text-base font-semibold">Invite staff member</h2>
+                    <p class="mb-0 mt-1 text-xs text-muted">Assign the right role before sending access.</p>
+                  </div>
+                </div>
+                <a routerLink="/admin/staff-access/create" class="inline-flex min-h-9 items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/30 hover:bg-accent/50">
+                  <app-icon name="plus" class="text-primary" />
+                  Create role
+                </a>
+              </div>
+            </div>
+            <form #invitationForm="ngForm" class="grid gap-4 p-5 sm:grid-cols-2" (ngSubmit)="createInvitation(invitationForm)">
+              <app-select-field class="sm:col-span-2" id="invite-role" name="roleId" label="Organization role" [options]="roleOptions()" [placeholder]="loadingRoles() ? 'Loading roles…' : 'Choose a role'" [(ngModel)]="selectedRoleId" [disabled]="loadingRoles() || roleOptions().length === 0" required />
+              <app-text-field id="invite-name" name="displayName" label="Invitee name" required minlength="2" maxlength="100" autocomplete="name" [(ngModel)]="displayName" />
+              <app-text-field id="invite-email" name="email" label="Work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="email" />
+              <div class="flex flex-col gap-4 border-t border-border pt-4 sm:col-span-2">
+                <p class="m-0 flex items-center justify-between gap-3 text-xs text-muted">
+                  <span class="flex items-center gap-2"><app-icon name="peopleGroup" class="text-primary" />{{ capacity()?.availableSeats ?? 0 }} seats available</span>
+                  <span>Invitation link valid for 7 days</span>
+                </p>
+                <button type="submit" [disabled]="invitationForm.invalid || submittingInvitation() || loadingRoles() || loadingCapacity() || roleOptions().length === 0 || !capacity()?.availableSeats" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-md disabled:translate-y-0 disabled:opacity-50">
+                  <app-icon [name]="submittingInvitation() ? 'clock' : 'envelope'" />
+                  {{ submittingInvitation() ? 'Sending invitation…' : 'Send staff invitation' }}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <aside class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+            <span class="mb-4 grid size-11 place-items-center rounded-xl border border-primary/10 bg-accent text-primary">
+              <app-icon name="userGroup" />
+            </span>
+            <h2 class="m-0 text-base font-semibold">What happens next?</h2>
+            <p class="mb-5 mt-1 text-xs leading-5 text-muted">Your invitee will get an email with a personal link to activate their organization access.</p>
+            <ol class="m-0 grid list-none gap-4 p-0">
+              <li class="flex gap-3">
+                <span class="grid size-7 shrink-0 place-items-center rounded-full border border-primary/15 bg-accent text-xs font-semibold text-primary">1</span>
+                <span class="pt-1 text-xs leading-5 text-muted"><strong class="font-semibold text-foreground">Choose a role.</strong> It controls which Credora features they can use.</span>
+              </li>
+              <li class="flex gap-3">
+                <span class="grid size-7 shrink-0 place-items-center rounded-full border border-primary/15 bg-accent text-xs font-semibold text-primary">2</span>
+                <span class="pt-1 text-xs leading-5 text-muted"><strong class="font-semibold text-foreground">They accept the invite.</strong> The link expires after seven days.</span>
+              </li>
+              <li class="flex gap-3">
+                <span class="grid size-7 shrink-0 place-items-center rounded-full border border-primary/15 bg-accent text-xs font-semibold text-primary">3</span>
+                <span class="pt-1 text-xs leading-5 text-muted"><strong class="font-semibold text-foreground">Manage access anytime.</strong> Update their role or disable their assignment later.</span>
+              </li>
+            </ol>
+          </aside>
         </div>
-        <form #invitationForm="ngForm" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="createInvitation(invitationForm)">
-          <app-select-field id="invite-role" name="roleId" label="Organization role" [options]="roleOptions()" [placeholder]="loadingRoles() ? 'Loading roles…' : 'Choose a role'" [(ngModel)]="selectedRoleId" [disabled]="loadingRoles() || roleOptions().length === 0" required />
-          <app-text-field id="invite-name" name="displayName" label="Invitee name" required minlength="2" maxlength="100" autocomplete="name" [(ngModel)]="displayName" />
-          <app-text-field id="invite-email" name="email" label="Work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="email" />
-          <div class="flex items-center justify-between gap-3 border-t border-border pt-4 sm:col-span-2">
-            <p class="m-0 text-xs text-muted">{{ capacity()?.availableSeats ?? 0 }} seats available.</p>
-            <button type="submit" [disabled]="invitationForm.invalid || submittingInvitation() || loadingRoles() || loadingCapacity() || roleOptions().length === 0 || !capacity()?.availableSeats" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50">
-              {{ submittingInvitation() ? 'Sending invitation…' : 'Send staff invitation' }}
-            </button>
-          </div>
-        </form>
-        </section>
       }
 
       @if (activeSection() === 'roles') {
@@ -175,7 +344,7 @@
                     </td>
                     <td class="px-5 py-4">
                       @if (assignment.roleCode === 'OWNER') {
-                        <span class="text-xs text-muted">Full organization access</span>
+                        <span class="text-xs text-muted">Platform-managed owner access</span>
                       } @else {
                         <app-checkbox-field
                           [id]="'assignment-active-' + assignment.userId"

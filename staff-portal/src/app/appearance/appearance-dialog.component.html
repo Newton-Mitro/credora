@@ -47,20 +47,20 @@
 
       <fieldset class="mt-6 min-w-0 border-0 p-0">
         <legend class="mb-2.5 text-sm font-semibold">Color scheme</legend>
-        <div class="flex flex-wrap gap-2.5">
+        <div class="theme-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-1">
           @for (scheme of theme.schemes; track scheme.id) {
             <button
               type="button"
-              class="grid min-w-28 gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-left text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              class="flex w-[108px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 py-2 text-left text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               [class.border-primary]="theme.selectedScheme() === scheme.id"
               [class.ring-1]="theme.selectedScheme() === scheme.id"
               [attr.aria-pressed]="theme.selectedScheme() === scheme.id"
               (click)="theme.selectScheme(scheme.id)"
             >
-              <span class="flex" aria-hidden="true">
-                <i class="size-5 rounded-full border-2 border-surface" [style.background-color]="scheme.light.primary"></i>
-                <i class="-ml-1.5 size-5 rounded-full border-2 border-surface" [style.background-color]="scheme.light.secondary"></i>
-                <i class="-ml-1.5 size-5 rounded-full border-2 border-surface" [style.background-color]="scheme.light.accent"></i>
+              <span class="flex shrink-0" aria-hidden="true">
+                <i class="size-4 rounded-full border-2 border-surface" [style.background-color]="scheme.light.primary"></i>
+                <i class="-ml-1 size-4 rounded-full border-2 border-surface" [style.background-color]="scheme.light.secondary"></i>
+                <i class="-ml-1 size-4 rounded-full border-2 border-surface" [style.background-color]="scheme.light.accent"></i>
               </span>
               {{ scheme.name }}
             </button>

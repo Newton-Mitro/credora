@@ -27,6 +27,11 @@ export const routes: Routes = [
     children: [
       { path: '', component: DashboardPageComponent },
       {
+        path: 'account/profile',
+        loadComponent: () => import('./auth/account-profile-page.component')
+          .then((component) => component.AccountProfilePageComponent),
+      },
+      {
         path: 'account/security',
         loadComponent: () => import('./auth/mfa-security-page.component')
           .then((component) => component.MfaSecurityPageComponent),

@@ -120,7 +120,7 @@
   }
 
   .sidebar-link-active {
-    border-color: rgb(255 255 255 / 10%);
+    border-color: color-mix(in srgb, var(--credora-sidebar-foreground, #fff) 10%, transparent);
     background: rgb(255 255 255 / 9%);
     box-shadow: inset 3px 0 var(--credora-secondary, #e1ad38), 0 5px 16px rgb(0 0 0 / 8%);
     color: var(--credora-sidebar-foreground, #fff);
@@ -132,7 +132,7 @@
     height: 1.8rem;
     flex: none;
     place-items: center;
-    border: 1px solid rgb(255 255 255 / 8%);
+    border: 1px solid color-mix(in srgb, var(--credora-sidebar-foreground, #fff) 8%, transparent);
     border-radius: 0.65rem;
     background: rgb(255 255 255 / 5%);
     color: color-mix(in srgb, var(--credora-sidebar-foreground, #fff) 76%, transparent);
@@ -143,6 +143,63 @@
   .sidebar-link-active .sidebar-link-icon {
     background: color-mix(in srgb, var(--credora-secondary, #e1ad38) 17%, transparent);
     color: var(--credora-secondary, #e1ad38);
+  }
+
+  .dashboard-hero {
+    isolation: isolate;
+    border: 1px solid var(--credora-border);
+    border-radius: 1.5rem;
+    background: linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--credora-primary) 10%, var(--credora-surface)) 0%,
+      var(--credora-surface) 58%,
+      color-mix(in srgb, var(--credora-accent) 34%, var(--credora-surface)) 100%
+    );
+    color: var(--credora-foreground);
+    box-shadow: 0 18px 44px color-mix(in srgb, var(--credora-primary) 12%, transparent);
+  }
+
+  .dashboard-hero::before,
+  .dashboard-hero::after {
+    position: absolute;
+    z-index: 0;
+    width: 16rem;
+    height: 16rem;
+    border: 2.125rem solid color-mix(in srgb, var(--credora-primary) 9%, transparent);
+    border-radius: 50%;
+    content: "";
+    pointer-events: none;
+  }
+
+  .dashboard-hero::before {
+    top: -5rem;
+    right: -2.5rem;
+  }
+
+  .dashboard-hero::after {
+    right: 10rem;
+    bottom: -7rem;
+  }
+
+  .dashboard-hero-content {
+    position: relative;
+    z-index: 1;
+  }
+
+  .dashboard-hero-badge {
+    border: 1px solid var(--credora-border);
+    background: color-mix(in srgb, var(--credora-accent) 55%, var(--credora-surface));
+    color: var(--credora-foreground);
+  }
+
+  .dashboard-hero-action {
+    border: 1px solid var(--credora-border);
+    background: color-mix(in srgb, var(--credora-primary) 8%, var(--credora-surface));
+    color: var(--credora-foreground);
+  }
+
+  .dashboard-hero-action:hover {
+    background: color-mix(in srgb, var(--credora-primary) 14%, var(--credora-surface));
   }
 }
 

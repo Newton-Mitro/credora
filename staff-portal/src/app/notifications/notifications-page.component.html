@@ -1,7 +1,8 @@
 <section class="space-y-6">
-  <div>
-    <p class="m-0 text-xs font-semibold uppercase tracking-[.14em] text-primary">Communication</p>
-    <h1 class="mb-0 mt-1 text-2xl font-bold">{{ pageTitle() }}</h1>
+  <div class="page-header">
+    <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">Communications</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">{{ pageTitle() }}</h1>
+    <p class="mb-0 mt-2 text-sm leading-6 text-muted">Manage message templates, delivery activity, and organization notifications.</p>
   </div>
 
   @if (error()) { <div class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{{ error() }}</div> }

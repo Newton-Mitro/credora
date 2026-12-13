@@ -2,6 +2,7 @@ using Credora.Api.Contracts;
 using Credora.Api.Authorization;
 using Credora.Domain.Organizations;
 using Credora.Infrastructure.Data;
+using Credora.Infrastructure.Identity;
 using Credora.Infrastructure.Organization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -52,6 +53,74 @@ public sealed class OrganizationsController(
         return organization is null ? NotFound() : organization;
     }
 
+    [HttpGet("{id:guid}/owner-permissions")]
+    public async Task<ActionResult<IReadOnlyList<string>>> GetOwnerPermissions(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        if (!await db.Organizations.AnyAsync(x => x.Id == id, cancellationToken)) return NotFound();
+
+        organizationContext.SetOrganization(id);
+        var role = await db.OrganizationRoles.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Include(x => x.Permissions)
+            .SingleOrDefaultAsync(x => x.OrganizationId == id && x.Code == "OWNER", cancellationToken);
+
+        return Ok(role is null
+            ? OrganizationPermissionCatalog.All.Order(StringComparer.Ordinal).ToArray()
+            : role.Permissions.Select(x => x.PermissionCode).Order(StringComparer.Ordinal).ToArray());
+    }
+
+    [HttpPut("{id:guid}/owner-permissions")]
+    public async Task<ActionResult<IReadOnlyList<string>>> UpdateOwnerPermissions(
+        Guid id,
+        UpdateOrganizationOwnerPermissionsRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!await db.Organizations.AnyAsync(x => x.Id == id, cancellationToken))
+        {
+            return NotFound("Organization was not found.");
+        }
+
+        var permissions = OrganizationPermissionCatalog.NormalizePermissions(request.Permissions);
+        if (permissions is null)
+        {
+            return BadRequest("One or more permissions are invalid or duplicated.");
+        }
+
+        organizationContext.SetOrganization(id);
+        var ownerRole = await db.OrganizationRoles.IgnoreQueryFilters()
+            .Include(x => x.Permissions)
+            .SingleOrDefaultAsync(x => x.OrganizationId == id && x.Code == "OWNER", cancellationToken);
+        if (ownerRole is null)
+        {
+            ownerRole = OrganizationPermissionCatalog.CreateOwnerRole(id);
+            db.OrganizationRoles.Add(ownerRole);
+        }
+
+        var requestedPermissions = permissions.ToHashSet(StringComparer.Ordinal);
+        foreach (var existingPermission in ownerRole.Permissions
+                     .Where(x => !requestedPermissions.Contains(x.PermissionCode))
+                     .ToArray())
+        {
+            ownerRole.Permissions.Remove(existingPermission);
+            db.OrganizationRolePermissions.Remove(existingPermission);
+        }
+
+        var existingCodes = ownerRole.Permissions.Select(x => x.PermissionCode).ToHashSet(StringComparer.Ordinal);
+        foreach (var permission in requestedPermissions.Where(x => !existingCodes.Contains(x)))
+        {
+            ownerRole.Permissions.Add(new OrganizationRolePermission
+            {
+                OrganizationId = id,
+                PermissionCode = permission
+            });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(requestedPermissions.Order(StringComparer.Ordinal).ToArray());
+    }
+
     [HttpPost]
     public async Task<ActionResult<Organization>> Create(CreateOrganizationRequest request, CancellationToken cancellationToken)
     {
@@ -76,6 +145,7 @@ public sealed class OrganizationsController(
         db.Organizations.Add(organization);
         organizationContext.SetOrganization(organization.Id);
         db.OrganizationRoles.Add(OrganizationPermissionCatalog.CreateOwnerRole(organization.Id));
+        db.OrganizationRoles.AddRange(DefaultOrganizationRoleCatalog.CreateForOrganization(organization.Id));
         await db.SaveChangesAsync(cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = organization.Id }, organization);
     }

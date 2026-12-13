@@ -79,6 +79,17 @@ public static class OrganizationPermissionCatalog
 
     public static bool IsAllowed(string permission) => AllowedPermissions.Contains(permission);
 
+    public static string[]? NormalizePermissions(IReadOnlyList<string>? requested)
+    {
+        if (requested is null || requested.Count == 0 || requested.Any(string.IsNullOrWhiteSpace)) return null;
+
+        var permissions = requested.Select(x => x.Trim()).ToArray();
+        return permissions.Distinct(StringComparer.Ordinal).Count() == permissions.Length &&
+               permissions.All(IsAllowed)
+            ? permissions
+            : null;
+    }
+
     public static OrganizationRole CreateOwnerRole(Guid organizationId) => new()
     {
         OrganizationId = organizationId,

@@ -536,6 +536,57 @@ public sealed class AuthenticationController(
         return NoContent();
     }
 
+    [HttpPost("change-password")]
+    [Authorize]
+    public async Task<IActionResult> ChangePassword(
+        ChangePasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        SetNoStoreHeaders();
+        if (User.HasClaim("member_portal", "true")) return Forbid();
+
+        var user = await GetAuthenticatedUser();
+        if (user is null) return Unauthorized();
+        if (!user.IsPlatformAdministrator &&
+            !await db.OrganizationUserAssignments.IgnoreQueryFilters()
+                .AnyAsync(x => x.UserId == user.Id && x.IsActive, cancellationToken))
+        {
+            return Forbid();
+        }
+        if (IsLocked(user))
+            return StatusCode(StatusCodes.Status423Locked, "The account is temporarily locked.");
+        if (!await users.CheckPasswordAsync(user, request.CurrentPassword))
+        {
+            await RecordFailedAttempt(user);
+            return BadRequest("Current password is incorrect.");
+        }
+        if (request.CurrentPassword == request.NewPassword)
+            return BadRequest("Choose a new password that is different from your current password.");
+
+        EnsureSucceeded(await users.ResetAccessFailedCountAsync(user));
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        var result = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            return BadRequest(result.Errors.Select(error => error.Description).ToArray());
+        }
+
+        await RevokeAllRefreshTokens(user.Id, cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+
+        ClearRefreshCookie();
+        Response.Cookies.Delete(RefreshCookieName, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = !environment.IsDevelopment(),
+            SameSite = SameSiteMode.Strict,
+            Path = "/api/v1/member"
+        });
+        return NoContent();
+    }
+
     [HttpGet("me")]
     [Authorize]
     public async Task<ActionResult<CurrentUserResponse>> GetCurrentUser(CancellationToken cancellationToken)

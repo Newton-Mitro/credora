@@ -208,12 +208,5 @@ public sealed class AccessAdministrationController(
     }
 
     private static string[]? NormalizePermissions(IReadOnlyList<string>? requested)
-    {
-        if (requested is null || requested.Count == 0 || requested.Any(string.IsNullOrWhiteSpace)) return null;
-        var permissions = requested.Select(x => x.Trim()).ToArray();
-        return permissions.Distinct(StringComparer.Ordinal).Count() == permissions.Length &&
-               permissions.All(OrganizationPermissionCatalog.IsAllowed)
-            ? permissions
-            : null;
-    }
+        => OrganizationPermissionCatalog.NormalizePermissions(requested);
 }

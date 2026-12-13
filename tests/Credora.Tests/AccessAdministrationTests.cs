@@ -131,6 +131,111 @@ public sealed class AccessAdministrationTests
         Assert.Equal(
             OrganizationPermissionCatalog.All.Order().ToArray(),
             ownerRole.Permissions.Select(x => x.PermissionCode).Order().ToArray());
+
+        var defaultRoles = await db.OrganizationRoles
+            .Include(x => x.Permissions)
+            .Where(x => x.OrganizationId == organization.Id && x.Code != "OWNER")
+            .ToListAsync();
+        Assert.Equal(
+            DefaultOrganizationRoleCatalog.All.Select(x => x.Code).Order().ToArray(),
+            defaultRoles.Select(x => x.Code).Order().ToArray());
+        foreach (var template in DefaultOrganizationRoleCatalog.All)
+        {
+            Assert.All(template.Permissions, permission =>
+                Assert.True(OrganizationPermissionCatalog.IsAllowed(permission), permission));
+            var role = Assert.Single(defaultRoles, x => x.Code == template.Code);
+            Assert.Equal(template.Name, role.Name);
+            Assert.Equal(
+                template.Permissions.Order().ToArray(),
+                role.Permissions.Select(x => x.PermissionCode).Order().ToArray());
+            Assert.DoesNotContain(
+                PermissionCodes.OrganizationStaffManage,
+                role.Permissions.Select(x => x.PermissionCode));
+        }
+
+        var restrictedPermissions = new[]
+        {
+            PermissionCodes.TellerCashTransactionsApprove,
+            PermissionCodes.MembershipSubscriptionApprove,
+            PermissionCodes.MembershipFinalApprove,
+            PermissionCodes.DepositAccountApprove,
+            PermissionCodes.LoanApplicationApprove,
+            PermissionCodes.LoanApplicationSanction,
+            PermissionCodes.LoanApplicationRecordDisbursement,
+            PermissionCodes.LoanApplicationConfirmRepayment,
+            PermissionCodes.JournalVouchersPost,
+            PermissionCodes.AccountingPeriodsClose,
+            PermissionCodes.PaymentsConfirm,
+            PermissionCodes.HRPayrollApprove
+        };
+        Assert.DoesNotContain(
+            defaultRoles.SelectMany(x => x.Permissions),
+            x => restrictedPermissions.Contains(x.PermissionCode));
+    }
+
+    [Fact]
+    public async Task PlatformAdministratorCanSetOwnerPermissionsForOneOrganization()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+        var otherOrganizationId = Guid.NewGuid();
+        fixture.Context.SetOrganization(otherOrganizationId);
+        db.Organizations.Add(new Organization
+        {
+            Id = otherOrganizationId,
+            Code = $"ORG-{otherOrganizationId:N}",
+            Name = "Another organization",
+            CurrencyCode = "BDT"
+        });
+        db.OrganizationRoles.Add(OrganizationPermissionCatalog.CreateOwnerRole(otherOrganizationId));
+        await db.SaveChangesAsync();
+        fixture.Context.SetOrganization(fixture.OrganizationId);
+
+        var controller = new OrganizationsController(db, fixture.Context);
+        var result = await controller.UpdateOwnerPermissions(
+            fixture.OrganizationId,
+            new UpdateOrganizationOwnerPermissionsRequest(
+                ["organization.staff.manage", "customers.read"]),
+            CancellationToken.None);
+
+        Assert.Equal(
+            ["customers.read", "organization.staff.manage"],
+            Assert.IsType<string[]>(Assert.IsType<OkObjectResult>(result.Result).Value));
+        var ownerRole = await db.OrganizationRoles
+            .Include(x => x.Permissions)
+            .SingleAsync(x => x.OrganizationId == fixture.OrganizationId && x.Code == "OWNER");
+        Assert.Equal(
+            ["customers.read", "organization.staff.manage"],
+            ownerRole.Permissions.Select(x => x.PermissionCode).Order().ToArray());
+        var otherOwnerRole = await db.OrganizationRoles.IgnoreQueryFilters()
+            .Include(x => x.Permissions)
+            .SingleAsync(x => x.OrganizationId == otherOrganizationId && x.Code == "OWNER");
+        Assert.Equal(
+            OrganizationPermissionCatalog.All.Order().ToArray(),
+            otherOwnerRole.Permissions.Select(x => x.PermissionCode).Order().ToArray());
+
+        var getResult = await controller.GetOwnerPermissions(fixture.OrganizationId, CancellationToken.None);
+        Assert.Equal(
+            ["customers.read", "organization.staff.manage"],
+            Assert.IsType<string[]>(Assert.IsType<OkObjectResult>(getResult.Result).Value));
+    }
+
+    [Fact]
+    public async Task UpdateOwnerPermissionsRejectsUnknownPermissions()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+
+        var result = await new OrganizationsController(db, fixture.Context).UpdateOwnerPermissions(
+            fixture.OrganizationId,
+            new UpdateOrganizationOwnerPermissionsRequest(["not.a.permission"]),
+            CancellationToken.None);
+
+        Assert.Equal(
+            "One or more permissions are invalid or duplicated.",
+            Assert.IsType<BadRequestObjectResult>(result.Result).Value);
+        Assert.False(await db.OrganizationRoles.AnyAsync(
+            x => x.OrganizationId == fixture.OrganizationId && x.Code == "OWNER"));
     }
 
     [Fact]
