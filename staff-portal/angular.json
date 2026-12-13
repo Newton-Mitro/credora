@@ -50,6 +50,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "sweetalert2.min.css",
+                "input": "node_modules/sweetalert2/dist",
+                "output": "assets"
               }
             ],
             "styles": [

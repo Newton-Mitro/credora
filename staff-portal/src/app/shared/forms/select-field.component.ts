@@ -41,6 +41,7 @@ export class SelectFieldComponent implements ControlValueAccessor, OnChanges, On
   @Input({ required: true }) id = '';
   @Input() name = '';
   @Input() label = '';
+  @Input() labelClass = '';
   @Input() options: readonly SelectFieldOption[] = [];
   @Input() placeholder = 'Select an option';
   @Input() searchPlaceholder = 'Filter options…';

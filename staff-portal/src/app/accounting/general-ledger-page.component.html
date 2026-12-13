@@ -11,11 +11,11 @@
 }
 
 <section class="mb-5 rounded-2xl border border-border bg-surface p-5 shadow-sm">
-  <form class="grid gap-4 md:grid-cols-4" (ngSubmit)="applyFilters()">
+  <form class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(160px,.75fr)_minmax(160px,.75fr)_minmax(0,2fr)]" (ngSubmit)="applyFilters()">
     <app-text-field id="general-ledger-from-date" name="fromDate" label="Posting date from" type="date" [(ngModel)]="filters.fromDate" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
     <app-text-field id="general-ledger-to-date" name="toDate" label="Posting date to" type="date" [(ngModel)]="filters.toDate" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
-    <app-text-field class="md:col-span-2" id="general-ledger-search" name="search" label="Account, reference, or description" maxlength="100" [(ngModel)]="filters.search" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
-    <div class="md:col-span-4 flex justify-end">
+    <app-text-field class="sm:col-span-2 lg:col-span-2" id="general-ledger-search" name="search" label="Account, reference, or description" maxlength="100" [(ngModel)]="filters.search" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+    <div class="sm:col-span-2 lg:col-span-3 flex justify-end">
       <button type="submit" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground">Apply filters</button>
     </div>
   </form>
@@ -43,7 +43,7 @@
       </div>
     </div>
   } @else {
-    <div class="overflow-x-auto">
+    <div class="table-responsive relative w-full min-w-0 max-w-full">
       <table class="w-full border-collapse text-left text-sm">
         <thead class="bg-background/70 text-xs text-muted">
           <tr>

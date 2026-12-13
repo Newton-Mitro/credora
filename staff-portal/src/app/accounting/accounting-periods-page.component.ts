@@ -5,6 +5,7 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
+import { UserFeedbackService } from '../shared/user-feedback.service';
 import {
   AccountingPeriod,
   AccountingPeriodsApiService,
@@ -18,6 +19,7 @@ import {
 export class AccountingPeriodsPageComponent {
   private readonly auth = inject(AuthService);
   private readonly api = inject(AccountingPeriodsApiService);
+  private readonly feedback = inject(UserFeedbackService);
   protected readonly periods = signal<AccountingPeriod[]>([]);
   protected readonly page = signal(1);
   protected readonly pageSize = DEFAULT_PAGE_SIZE;
@@ -25,7 +27,6 @@ export class AccountingPeriodsPageComponent {
   protected readonly loading = signal(true);
   protected readonly closingId = signal<string | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
-  protected readonly successMessage = signal<string | null>(null);
   protected readonly canManage = signal(
     this.auth.hasActiveOrganizationPermission('accounting.periods.manage'),
   );
@@ -34,7 +35,7 @@ export class AccountingPeriodsPageComponent {
   );
   constructor() {
     const successMessage = window.history.state?.successMessage;
-    if (typeof successMessage === 'string') this.successMessage.set(successMessage);
+    if (typeof successMessage === 'string') this.feedback.success(successMessage);
     this.load();
   }
 
@@ -55,14 +56,17 @@ export class AccountingPeriodsPageComponent {
     this.load();
   }
 
-  protected close(period: AccountingPeriod): void {
-    if (!window.confirm(`Close accounting period "${period.name}"? This cannot be undone.`)) return;
+  protected async close(period: AccountingPeriod): Promise<void> {
+    if (!await this.feedback.confirm(
+      'Close accounting period?',
+      `Close "${period.name}"? This cannot be undone.`,
+      'Close period',
+    )) return;
     this.errorMessage.set(null);
-    this.successMessage.set(null);
     this.closingId.set(period.id);
     this.api.close(period.id).pipe(finalize(() => this.closingId.set(null))).subscribe({
       next: () => {
-        this.successMessage.set('Accounting period closed.');
+        this.feedback.success('Accounting period closed.');
         this.load();
       },
       error: (error: unknown) => this.errorMessage.set(this.describeError(error)),

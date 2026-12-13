@@ -26,13 +26,13 @@
 } @else if (formAvailable()) {
   <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
     <form #voucherForm="ngForm" (ngSubmit)="save(voucherForm)" class="grid gap-4">
-      <div class="grid gap-4 md:grid-cols-3">
+      <div class="grid gap-4 md:grid-cols-[minmax(160px,.7fr)_minmax(0,2fr)_minmax(180px,1fr)]">
         <app-text-field id="voucher-transaction-date" name="transactionDate" label="Transaction date" type="date" [(ngModel)]="draft.transactionDate" required controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
-        <app-text-field class="md:col-span-2" id="voucher-description" name="description" label="Description" [(ngModel)]="draft.description" required maxlength="300" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+        <app-text-field id="voucher-description" name="description" label="Description" [(ngModel)]="draft.description" required maxlength="300" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
         <app-text-field id="voucher-reference" name="reference" label="Reference (optional)" [(ngModel)]="draft.reference" maxlength="100" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
       </div>
 
-      <div class="overflow-x-auto rounded-xl border border-border">
+      <div class="table-responsive relative w-full min-w-0 max-w-full rounded-xl border border-border">
         <table class="w-full border-collapse text-left text-sm">
           <thead class="bg-background/70 text-xs text-muted">
             <tr>
@@ -51,23 +51,25 @@
                     [id]="'voucher-account-' + index"
                     [name]="'account-' + index"
                     label="Account"
+                    labelClass="sr-only"
                     [options]="accountOptions()"
                     [(ngModel)]="line.chartOfAccountId"
                     required
                   />
                 </td>
-                <td class="min-w-36 px-3 py-3">
+                <td class="min-w-28 px-3 py-3">
                   <app-select-field
                     [id]="'voucher-side-' + index"
                     [name]="'side-' + index"
                     label="Side"
+                    labelClass="sr-only"
                     [options]="sideOptions"
                     [(ngModel)]="line.side"
                     [searchable]="false"
                     required
                   />
                 </td>
-                <td class="min-w-44 px-3 py-3">
+                <td class="min-w-36 px-3 py-3">
                   <app-text-field
                     [id]="'voucher-amount-' + index"
                     [name]="'amount-' + index"

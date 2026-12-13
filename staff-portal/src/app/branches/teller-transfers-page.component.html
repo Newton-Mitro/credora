@@ -1,0 +1,91 @@
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Branch operations</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Cash transfer history</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Review transfers between tellers on the same open branch day and currency.</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a routerLink="/branches/teller-sessions" class="inline-flex min-h-10 items-center rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-accent/50">Teller sessions</a>
+    @if (canTransfer) {
+      <a routerLink="/branches/teller-transfers/create" class="inline-flex min-h-10 items-center rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm hover:opacity-90">Request transfer</a>
+    }
+  </div>
+</section>
+
+@if (errorMessage()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+}
+
+@if (!canReadSessions) {
+  <section class="grid min-h-48 place-items-center rounded-2xl border border-border bg-surface px-6 text-center shadow-sm" role="status">
+    <div>
+      <h2 class="m-0 text-lg font-semibold">Teller transfer access required</h2>
+      <p class="mb-0 mt-2 text-sm text-muted">You need branch read access and teller transfer permission to view this page.</p>
+    </div>
+  </section>
+} @else {
+  <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+    <div class="border-b border-border px-5 py-4">
+      <h2 class="m-0 text-lg font-semibold">Transfer history</h2>
+      <p class="mb-0 mt-1 text-xs text-muted">Review pending and completed teller cash transfers.</p>
+    </div>
+    @if (loading()) {
+      <div class="grid min-h-40 place-items-center text-sm text-muted">Loading transfers…</div>
+    } @else if (transfers().length === 0) {
+      <div class="grid min-h-40 place-items-center px-5 text-center">
+        <div>
+          <p class="mb-1 text-sm font-medium">No teller cash transfers</p>
+          <p class="m-0 text-xs text-muted">Transfer requests will appear here.</p>
+        </div>
+      </div>
+    } @else {
+      <div class="table-responsive relative w-full min-w-0 max-w-full">
+        <table class="w-full border-collapse text-left text-sm">
+          <thead class="bg-background/70 text-xs text-muted">
+            <tr>
+              <th class="px-5 py-3 font-medium">Branch / date</th>
+              <th class="px-5 py-3 font-medium">From → To</th>
+              <th class="px-5 py-3 text-right font-medium">Amount</th>
+              <th class="px-5 py-3 font-medium">Reason / requested</th>
+              <th class="px-5 py-3 font-medium">Status</th>
+              @if (canTransfer) { <th class="px-5 py-3 font-medium">Action</th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (transfer of transfers(); track transfer.id) {
+              <tr class="border-t border-border">
+                <td class="px-5 py-4">
+                  <p class="m-0 font-medium">{{ transfer.branchCode }} — {{ transfer.branchName }}</p>
+                  <p class="mb-0 mt-1 text-xs text-muted">{{ transfer.businessDate }}</p>
+                </td>
+                <td class="px-5 py-4 text-xs">{{ transfer.fromTellerUserId }} → {{ transfer.toTellerUserId }}</td>
+                <td class="px-5 py-4 text-right font-medium tabular-nums">{{ transfer.amount }} {{ transfer.currencyCode }}</td>
+                <td class="px-5 py-4">
+                  <p class="m-0">{{ transfer.reason }}</p>
+                  <p class="mb-0 mt-1 text-xs text-muted">{{ transfer.requestedAt | date:'medium' }}</p>
+                </td>
+                <td class="px-5 py-4"><span class="rounded-full border border-border px-2 py-1 text-[11px]" [class.text-success]="transfer.status === 'Accepted'">{{ transfer.status }}</span></td>
+                @if (canTransfer) {
+                  <td class="px-5 py-4">
+                    @if (transfer.status === 'Pending' && transfer.toTellerUserId === currentUserId) {
+                      <button type="button" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50" [disabled]="transferActionId() !== null" (click)="resolveTransfer(transfer, 'accept')">
+                        {{ transferActionId() === transfer.id ? 'Saving…' : 'Accept' }}
+                      </button>
+                    } @else if (transfer.status === 'Pending' && transfer.fromTellerUserId === currentUserId) {
+                      <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-danger disabled:opacity-50" [disabled]="transferActionId() !== null" (click)="resolveTransfer(transfer, 'cancel')">
+                        {{ transferActionId() === transfer.id ? 'Saving…' : 'Cancel' }}
+                      </button>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (!loading() && transferTotalCount() > 0) {
+      <app-pagination [page]="transferPage()" [pageSize]="transferPageSize" [totalCount]="transferTotalCount()" (pageChange)="changeTransferPage($event)" />
+    }
+  </section>
+}

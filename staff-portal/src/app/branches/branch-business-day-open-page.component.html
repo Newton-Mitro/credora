@@ -23,7 +23,7 @@
   <div class="grid min-h-36 place-items-center text-sm text-muted">Loading branches…</div>
 } @else {
   <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <form #openForm="ngForm" class="grid gap-4 md:grid-cols-2" (ngSubmit)="open(openForm)">
+    <form #openForm="ngForm" class="grid gap-4 md:grid-cols-[minmax(0,1.5fr)_minmax(180px,.65fr)]" (ngSubmit)="open(openForm)">
       <app-select-field id="business-day-branch" name="branchId" label="Branch" [options]="activeBranchOptions()" [(ngModel)]="selectedBranchId" required placeholder="Choose a branch" />
       <app-text-field id="business-day-date" name="businessDate" label="Business date" type="date" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" [(ngModel)]="businessDate" required />
       <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">

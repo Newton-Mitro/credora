@@ -1,9 +1,10 @@
 <div class="grid min-h-screen grid-cols-[272px_minmax(0,1fr)] bg-background text-foreground max-[900px]:grid-cols-1">
   <aside
     id="admin-sidebar"
-    class="sticky top-0 flex h-screen flex-col border-r border-sidebar-foreground/10 bg-sidebar-background px-4 py-6 text-sidebar-foreground shadow-[8px_0_30px_rgb(0_0_0_/_5%)] max-[900px]:invisible max-[900px]:fixed max-[900px]:inset-y-0 max-[900px]:left-0 max-[900px]:z-40 max-[900px]:w-[272px] max-[900px]:shadow-2xl max-[900px]:transition-transform max-[900px]:translate-x-[var(--drawer-offset)]"
+    class="sticky top-0 flex h-screen flex-col border-r border-sidebar-foreground/10 bg-sidebar-background px-4 py-6 text-sidebar-foreground shadow-[8px_0_30px_rgb(0_0_0_/_5%)] max-[900px]:invisible max-[900px]:fixed max-[900px]:inset-y-0 max-[900px]:left-0 max-[900px]:z-40 max-[900px]:w-[272px] max-[900px]:shadow-2xl max-[900px]:transition-transform max-[900px]:duration-300 max-[900px]:ease-in-out max-[900px]:translate-x-[var(--drawer-offset)]"
     [style.--drawer-offset]="mobileMenuOpen() ? '0px' : '-100%'"
-    [style.visibility]="mobileMenuOpen() ? 'visible' : null"
+    [style.visibility]="mobileMenuOpen() || mobileMenuClosing() ? 'visible' : null"
+    (transitionend)="finishMobileMenuClose($event)"
   >
     <div class="mb-7 flex items-center gap-3 px-1">
       <div class="grid size-11 place-items-center rounded-2xl border border-sidebar-foreground/15 bg-gradient-to-br from-secondary to-secondary/75 text-lg font-extrabold text-sidebar-background shadow-lg shadow-black/15">C</div>
@@ -78,10 +79,10 @@
             }
             @if (hasTellerSessionAccess()) {
               <app-sidebar-nav-link route="/branches/teller-sessions" icon="moneyTransfer" [active]="isSidebarRouteActive('teller-sessions')" title="Teller sessions">Teller sessions</app-sidebar-nav-link>
-              <app-sidebar-nav-link route="/branches/teller-transfers" icon="moneyTransfer" [active]="isSidebarRouteActive('teller-transfers')" title="Cash transfers">Cash transfers</app-sidebar-nav-link>
+              <app-sidebar-nav-link route="/branches/teller-transfers/index" icon="moneyTransfer" [active]="isSidebarRouteActive('teller-transfers')" title="Cash transfers">Cash transfers</app-sidebar-nav-link>
             }
             @if (hasTellerCashTransactionAccess()) {
-              <app-sidebar-nav-link route="/branches/teller-cash-transactions" icon="moneyTransfer" [active]="isSidebarRouteActive('teller-cash-transactions')" title="Cash transactions">Cash transactions</app-sidebar-nav-link>
+              <app-sidebar-nav-link route="/branches/teller-cash-transactions/index" icon="moneyTransfer" [active]="isSidebarRouteActive('teller-cash-transactions')" title="Cash transactions">Cash transactions</app-sidebar-nav-link>
             }
           </div>
         </div>
@@ -224,7 +225,7 @@
     </button>
   </aside>
 
-  @if (mobileMenuOpen()) {
+  @if (mobileMenuOpen() || mobileMenuClosing()) {
     <div class="fixed inset-0 z-30 bg-black/55 min-[901px]:hidden" role="presentation" (click)="closeMobileMenu()"></div>
   }
 

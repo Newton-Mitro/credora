@@ -1,0 +1,102 @@
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Branch operations</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Cash transaction history</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Review cash deposits and withdrawals recorded against teller sessions.</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a routerLink="/branches/teller-sessions" class="inline-flex min-h-10 items-center rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-accent/50">Teller sessions</a>
+    @if (canRecordCashTransaction) {
+      <a routerLink="/branches/teller-cash-transactions/create" class="inline-flex min-h-10 items-center rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm hover:opacity-90">Record transaction</a>
+    }
+  </div>
+</section>
+
+@if (errorMessage()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+}
+
+@if (!canRecordCashTransaction && !canApproveCashTransactions) {
+  <section class="grid min-h-48 place-items-center rounded-2xl border border-border bg-surface px-6 text-center shadow-sm" role="status">
+    <div>
+      <h2 class="m-0 text-lg font-semibold">Cash transaction access required</h2>
+      <p class="mb-0 mt-2 text-sm text-muted">You need permission to record or approve teller cash transactions.</p>
+    </div>
+  </section>
+} @else {
+  <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+    <div class="border-b border-border px-5 py-4">
+      <h2 class="m-0 text-lg font-semibold">Cash deposits and withdrawals</h2>
+      <p class="mb-0 mt-1 text-xs text-muted">Pending transactions require approval from a different authorized staff member.</p>
+    </div>
+    @if (loading()) {
+      <div class="grid min-h-40 place-items-center text-sm text-muted">Loading cash transactions…</div>
+    } @else if (cashTransactions().length === 0) {
+      <div class="grid min-h-40 place-items-center px-5 text-center">
+        <div>
+          <p class="mb-1 text-sm font-medium">No cash transactions</p>
+          <p class="m-0 text-xs text-muted">Recorded deposits and withdrawals will appear here.</p>
+        </div>
+      </div>
+    } @else {
+      <div class="table-responsive relative w-full min-w-0 max-w-full">
+        <table class="w-full border-collapse text-left text-sm">
+          <thead class="bg-background/70 text-xs text-muted">
+            <tr>
+              <th class="px-5 py-3 font-medium">Branch / date</th>
+              <th class="px-5 py-3 font-medium">Account / customer</th>
+              <th class="px-5 py-3 font-medium">Type / amount</th>
+              <th class="px-5 py-3 font-medium">Reference / status</th>
+              <th class="px-5 py-3 font-medium">Recorded</th>
+              @if (canApproveCashTransactions) { <th class="px-5 py-3 font-medium">Action</th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (transaction of cashTransactions(); track transaction.id) {
+              <tr class="border-t border-border">
+                <td class="px-5 py-4">
+                  <p class="m-0 font-medium">{{ transaction.branchCode }} — {{ transaction.branchName }}</p>
+                  <p class="mb-0 mt-1 text-xs text-muted">{{ transaction.businessDate }}</p>
+                </td>
+                <td class="px-5 py-4">
+                  <p class="m-0 font-medium">{{ transaction.accountReference }}</p>
+                  <p class="mb-0 mt-1 text-xs text-muted">{{ transaction.customerName }} · {{ transaction.productName }}</p>
+                </td>
+                <td class="px-5 py-4">
+                  <p class="m-0 font-medium">{{ transactionTypeLabel(transaction.type) }}</p>
+                  <p class="mb-0 mt-1 text-xs text-muted">{{ transaction.amount }} {{ transaction.currencyCode }}</p>
+                </td>
+                <td class="px-5 py-4">
+                  <p class="m-0 font-mono text-xs">{{ transaction.reference }}</p>
+                  <p class="mb-0 mt-1 text-xs" [class.text-success]="transaction.status === DepositCashTransactionStatus.Posted" [class.text-muted]="transaction.status !== DepositCashTransactionStatus.Posted">{{ transactionStatusLabel(transaction.status) }}</p>
+                  @if (transaction.rejectionReason) {
+                    <p class="mb-0 mt-1 text-xs text-danger">{{ transaction.rejectionReason }}</p>
+                  }
+                </td>
+                <td class="px-5 py-4">
+                  <p class="m-0 text-xs">{{ transaction.recordedAt | date:'medium' }}</p>
+                  <p class="mb-0 mt-1 font-mono text-[10px] text-muted">{{ transaction.recordedById }}</p>
+                </td>
+                @if (canApproveCashTransactions) {
+                  <td class="px-5 py-4">
+                    @if (transaction.status === DepositCashTransactionStatus.PendingApproval && transaction.recordedById !== currentUserId) {
+                      <div class="flex gap-2">
+                        <button type="button" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50" [disabled]="cashTransactionActionId() !== null" (click)="resolveCashTransaction(transaction, 'approve')">{{ cashTransactionActionId() === transaction.id ? 'Saving…' : 'Approve' }}</button>
+                        <button type="button" class="rounded-lg border border-danger/40 px-3 py-1.5 text-xs font-medium text-danger disabled:opacity-50" [disabled]="cashTransactionActionId() !== null" (click)="resolveCashTransaction(transaction, 'reject')">Reject</button>
+                      </div>
+                    } @else if (transaction.journalPostingId) {
+                      <span class="text-xs text-muted">Posted</span>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (!loading() && cashTransactionTotalCount() > 0) {
+      <app-pagination [page]="cashTransactionPage()" [pageSize]="cashTransactionPageSize" [totalCount]="cashTransactionTotalCount()" (pageChange)="changeCashTransactionPage($event)" />
+    }
+  </section>
+}

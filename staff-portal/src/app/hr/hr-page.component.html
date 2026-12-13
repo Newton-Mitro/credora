@@ -24,7 +24,7 @@
   }
 
   @if (canRead() && activeSection() === 'employees') {
-    <div class="overflow-x-auto rounded-2xl border border-border bg-surface">
+    <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
       <table class="w-full text-left text-sm">
         <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Number</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Status</th></tr></thead>
         <tbody>@for (employee of employees(); track employee.id) { <tr class="border-b border-border/60"><td class="px-4 py-3 font-semibold">{{ employee.employeeNumber }}</td><td class="px-4 py-3">{{ employee.displayName }}</td><td class="px-4 py-3">{{ employee.email || '-' }}</td><td class="px-4 py-3">{{ employee.status }}</td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="4">No employees configured.</td></tr> }</tbody>
@@ -34,14 +34,14 @@
 
   @if (canRead() && activeSection() === 'payroll') {
     @if (canPayrollManage()) {
-      <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-4" (ngSubmit)="savePayroll()">
+      <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-2 lg:grid-cols-[minmax(160px,.7fr)_minmax(160px,.7fr)_minmax(0,1.6fr)_auto]" (ngSubmit)="savePayroll()">
         <app-text-field id="payroll-period-start" name="periodStart" label="Period start" type="date" [(ngModel)]="payrollDraft.periodStart" required controlClass="rounded-xl border border-border px-3 py-2" />
         <app-text-field id="payroll-period-end" name="periodEnd" label="Period end" type="date" [(ngModel)]="payrollDraft.periodEnd" required controlClass="rounded-xl border border-border px-3 py-2" />
         <app-text-field id="payroll-notes" name="notes" label="Notes" [(ngModel)]="payrollDraft.notes" controlClass="rounded-xl border border-border px-3 py-2" />
         <button type="submit" class="min-h-[2.625rem] self-end rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Create draft</button>
       </form>
     }
-    <div class="overflow-x-auto rounded-2xl border border-border bg-surface">
+    <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
       <table class="w-full text-left text-sm">
         <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Reference</th><th class="px-4 py-3">Period</th><th class="px-4 py-3 text-right">Gross</th><th class="px-4 py-3 text-right">Deductions</th><th class="px-4 py-3 text-right">Net</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Actions</th></tr></thead>
         <tbody>@for (run of payrollRuns(); track run.id) { <tr class="border-b border-border/60"><td class="px-4 py-3 font-semibold">{{ run.reference }}</td><td class="px-4 py-3">{{ run.periodStart }} to {{ run.periodEnd }}</td><td class="px-4 py-3 text-right tabular-nums">{{ run.grossPay }}</td><td class="px-4 py-3 text-right tabular-nums">{{ run.deductions }}</td><td class="px-4 py-3 text-right tabular-nums">{{ run.netPay }}</td><td class="px-4 py-3">{{ run.status }}</td><td class="px-4 py-3"><div class="flex flex-wrap gap-2">@if (run.status === 'Draft' && canPayrollManage()) { <button type="button" class="rounded-lg border px-2 py-1" (click)="submitPayroll(run)">Submit</button> } @if (run.status === 'Submitted' && canPayrollApprove()) { <button type="button" class="rounded-lg border px-2 py-1" (click)="approvePayroll(run)">Approve</button><button type="button" class="rounded-lg border px-2 py-1" (click)="rejectPayroll(run)">Reject</button> }</div></td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="7">No payroll runs.</td></tr> }</tbody>

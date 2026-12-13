@@ -115,15 +115,39 @@ export const routes: Routes = [
           },
           {
             path: 'teller-transfers',
-            loadComponent: () => import('./branches/teller-sessions-page.component')
-              .then((component) => component.TellerSessionsPageComponent),
-            data: { operation: 'transfers' },
+            children: [
+              { path: '', pathMatch: 'full', redirectTo: 'index' },
+              {
+                path: 'index',
+                loadComponent: () => import('./branches/teller-transfers-page.component')
+                  .then((component) => component.TellerTransfersPageComponent),
+                data: { operation: 'transfers' },
+              },
+              {
+                path: 'create',
+                loadComponent: () => import('./branches/teller-transfer-create-page.component')
+                  .then((component) => component.TellerTransferCreatePageComponent),
+                data: { operation: 'transfers', operationPage: 'create' },
+              },
+            ],
           },
           {
             path: 'teller-cash-transactions',
-            loadComponent: () => import('./branches/teller-sessions-page.component')
-              .then((component) => component.TellerSessionsPageComponent),
-            data: { operation: 'cash-transactions' },
+            children: [
+              { path: '', pathMatch: 'full', redirectTo: 'index' },
+              {
+                path: 'index',
+                loadComponent: () => import('./branches/teller-cash-transactions-page.component')
+                  .then((component) => component.TellerCashTransactionsPageComponent),
+                data: { operation: 'cash-transactions', operationPage: 'index' },
+              },
+              {
+                path: 'create',
+                loadComponent: () => import('./branches/teller-cash-transaction-create-page.component')
+                  .then((component) => component.TellerCashTransactionCreatePageComponent),
+                data: { operation: 'cash-transactions', operationPage: 'create' },
+              },
+            ],
           },
           { path: 'index', component: BranchesPageComponent },
           { path: 'create', component: BranchCreatePageComponent },

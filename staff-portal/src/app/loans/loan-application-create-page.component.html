@@ -24,7 +24,7 @@
   @if (actionError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ actionError() }}</div> }
 
   <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <form #applicationForm="ngForm" class="grid grid-cols-2 gap-4 max-[650px]:grid-cols-1" (ngSubmit)="saveApplication(applicationForm)">
+    <form #applicationForm="ngForm" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" (ngSubmit)="saveApplication(applicationForm)">
       <app-select-field
         id="loan-applicant"
         name="customerId"
@@ -34,6 +34,7 @@
         [(ngModel)]="draft.customerId"
         required
         [disabled]="isLoadingCustomers() || isSaving() || customers().length === 0"
+        class="min-w-0 sm:col-span-2"
       />
       <app-select-field
         id="loan-product"
@@ -44,6 +45,7 @@
         [(ngModel)]="draft.loanProductId"
         required
         [disabled]="isLoadingProducts() || isSaving()"
+        class="min-w-0 sm:col-span-2"
       />
       <app-text-field
         id="loan-requested-amount"
@@ -55,6 +57,7 @@
         min="0.0001"
         max="99999999999999.9999"
         step="0.0001"
+        class="min-w-0"
       />
       <app-textarea-field
         id="loan-purpose"
@@ -64,8 +67,9 @@
         maxlength="1000"
         [rows]="3"
         placeholder="Optional notes about the request"
+        class="col-span-full min-w-0"
       />
-      <div class="col-span-2 flex flex-wrap justify-end gap-3 max-[650px]:col-span-1">
+      <div class="col-span-full flex flex-wrap justify-end gap-3">
         <a routerLink="/loan-applications/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
         <button type="submit" [disabled]="isSaving() || isLoadingCustomers() || isLoadingProducts()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">{{ isSaving() ? 'Creating…' : 'Create draft' }}</button>
       </div>

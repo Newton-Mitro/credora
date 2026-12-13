@@ -25,6 +25,8 @@ export class AdminLayoutComponent {
   protected readonly pageIcon = signal<AppIconName>('house');
   private readonly activePath = signal('/');
   protected readonly mobileMenuOpen = signal(false);
+  protected readonly mobileMenuClosing = signal(false);
+  private sidebarCloseTimeout: number | undefined;
   protected readonly userInitials = computed(() => {
     const name = this.auth.currentUser()?.displayName.trim() ?? '';
     return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'U';
@@ -253,9 +255,9 @@ export class AdminLayoutComponent {
       case 'teller-sessions':
         return this.matchesResourceRoute(path, '/branches/teller-sessions');
       case 'teller-transfers':
-        return path === '/branches/teller-transfers';
+        return this.matchesResourceRoute(path, '/branches/teller-transfers');
       case 'teller-cash-transactions':
-        return path === '/branches/teller-cash-transactions';
+        return this.matchesResourceRoute(path, '/branches/teller-cash-transactions');
       case 'staff-invitations':
         return path === '/admin/staff-access/invitations';
       case 'staff-roles':
@@ -320,13 +322,41 @@ export class AdminLayoutComponent {
   }
 
   protected openMobileMenu(): void {
+    this.cancelSidebarCloseTimeout();
+    this.mobileMenuClosing.set(false);
     this.mobileMenuOpen.set(true);
     queueMicrotask(() => this.document.querySelector<HTMLElement>('#admin-sidebar a')?.focus());
   }
 
   protected closeMobileMenu(): void {
+    if (!this.mobileMenuOpen()) return;
+    this.mobileMenuClosing.set(true);
     this.mobileMenuOpen.set(false);
+    this.cancelSidebarCloseTimeout();
+    this.sidebarCloseTimeout = this.document.defaultView?.setTimeout(() => this.finishMobileMenuClose(), 350);
     queueMicrotask(() => this.document.getElementById('mobile-menu-trigger')?.focus());
+  }
+
+  protected finishMobileMenuClose(event?: TransitionEvent): void {
+    if (
+      !this.mobileMenuClosing() ||
+      (event &&
+        (
+          event.target !== event.currentTarget ||
+          !['transform', 'translate'].includes(event.propertyName)
+        ))
+    ) {
+      return;
+    }
+
+    this.mobileMenuClosing.set(false);
+    this.cancelSidebarCloseTimeout();
+  }
+
+  private cancelSidebarCloseTimeout(): void {
+    if (this.sidebarCloseTimeout === undefined) return;
+    this.document.defaultView?.clearTimeout(this.sidebarCloseTimeout);
+    this.sidebarCloseTimeout = undefined;
   }
 
   protected changeOrganization(organizationId: string): void {
@@ -479,6 +509,8 @@ export class AdminLayoutComponent {
   protected closeWhenDesktop(): void {
     if ((this.document.defaultView?.innerWidth ?? 0) > 900) {
       this.mobileMenuOpen.set(false);
+      this.mobileMenuClosing.set(false);
+      this.cancelSidebarCloseTimeout();
     }
   }
 }

@@ -14,10 +14,6 @@
 @if (errorMessage()) {
   <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
 }
-@if (successMessage()) {
-  <div class="mb-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success" role="status">{{ successMessage() }}</div>
-}
-
 <section class="mb-5 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm">
   <div>
     <h2 class="m-0 text-sm font-semibold">Filter history</h2>
@@ -37,7 +33,7 @@
       </div>
     </div>
   } @else {
-    <div class="overflow-x-auto">
+    <div class="table-responsive relative w-full min-w-0 max-w-full">
       <table class="w-full border-collapse text-left text-sm">
         <thead class="bg-background/70 text-xs text-muted">
           <tr>
@@ -84,22 +80,9 @@
               @if (canClose) {
                 <td class="px-5 py-4">
                   @if (!businessDay.isClosed) {
-                    @if (closeFormDayId() === businessDay.id) {
-                      <form class="min-w-52" #closeForm="ngForm" (ngSubmit)="close(businessDay, closeForm)">
-                        @if (businessDay.cashVarianceCount > 0) {
-                          <p class="mb-2 text-xs text-muted">Acknowledge {{ businessDay.cashVarianceCount }} teller variance(s).</p>
-                        }
-                        <app-text-field [id]="'variance-acknowledgement-' + businessDay.id" [name]="'cashVarianceAcknowledgementReason-' + businessDay.id" label="Variance acknowledgement" labelClass="text-xs" controlClass="rounded-lg border border-border bg-background px-2 py-1.5 text-xs" [(ngModel)]="cashVarianceAcknowledgementReason" [required]="businessDay.cashVarianceCount > 0" maxlength="500" />
-                        <button type="submit" class="mt-2 rounded-lg border border-danger/40 px-3 py-1.5 text-xs font-medium text-danger disabled:opacity-50" [disabled]="closingId() !== null">
-                          {{ closingId() === businessDay.id ? 'Closing…' : 'Confirm close' }}
-                        </button>
-                        <button type="button" class="ml-2 mt-2 rounded-lg border border-border px-3 py-1.5 text-xs" (click)="closeFormDayId.set(null)">Cancel</button>
-                      </form>
-                    } @else {
-                      <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-danger disabled:opacity-50" [disabled]="closingId() !== null" (click)="beginClose(businessDay)">
-                        Close day
-                      </button>
-                    }
+                    <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-danger disabled:opacity-50" [disabled]="closingId() !== null" (click)="close(businessDay)">
+                      {{ closingId() === businessDay.id ? 'Confirming…' : 'Close day' }}
+                    </button>
                   }
                 </td>
               }

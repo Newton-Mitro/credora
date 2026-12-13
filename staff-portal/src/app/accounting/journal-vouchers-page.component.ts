@@ -8,6 +8,7 @@ import { PaginationComponent } from '../shared/pagination.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
+import { UserFeedbackService } from '../shared/user-feedback.service';
 import {
   JournalVoucher,
   JournalVoucherStatus,
@@ -22,6 +23,7 @@ import {
 export class JournalVouchersPageComponent {
   private readonly auth = inject(AuthService);
   private readonly api = inject(JournalVouchersApiService);
+  private readonly feedback = inject(UserFeedbackService);
   protected readonly vouchers = signal<JournalVoucher[]>([]);
   protected readonly page = signal(1);
   protected readonly pageSize = DEFAULT_PAGE_SIZE;
@@ -31,7 +33,6 @@ export class JournalVouchersPageComponent {
   protected readonly reversalSource = signal<JournalVoucher | null>(null);
   protected readonly reversalSaving = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
-  protected readonly successMessage = signal<string | null>(null);
   protected readonly canManage = signal(
     this.auth.hasActiveOrganizationPermission('accounting.journal-vouchers.manage') &&
       (
@@ -69,13 +70,16 @@ export class JournalVouchersPageComponent {
     this.load();
   }
 
-  protected discard(voucher: JournalVoucher): void {
-    if (!window.confirm(`Discard draft voucher "${voucher.description}"?`)) return;
+  protected async discard(voucher: JournalVoucher): Promise<void> {
+    if (!await this.feedback.confirm(
+      'Discard draft voucher?',
+      `Discard "${voucher.description}"? This cannot be undone.`,
+      'Discard voucher',
+    )) return;
     this.errorMessage.set(null);
-    this.successMessage.set(null);
     this.api.discard(voucher.id).subscribe({
       next: () => {
-        this.successMessage.set('Draft voucher discarded.');
+        this.feedback.success('Draft voucher discarded.');
         if (this.vouchers().length === 1 && this.page() > 1) this.page.update((value) => value - 1);
         this.load();
       },
@@ -83,22 +87,25 @@ export class JournalVouchersPageComponent {
     });
   }
 
-  protected post(voucher: JournalVoucher): void {
+  protected async post(voucher: JournalVoucher): Promise<void> {
     if (voucher.status !== JournalVoucherStatus.Draft || !this.postingDate || this.postingId()) return;
-    if (!window.confirm(`Post "${voucher.description}" to the ledger on ${this.postingDate}? Posted entries cannot be edited.`)) return;
+    if (!await this.feedback.confirm(
+      'Post journal voucher?',
+      `Post "${voucher.description}" to the ledger on ${this.postingDate}? Posted entries cannot be edited.`,
+      'Post voucher',
+    )) return;
 
     const idempotencyKey = this.postingRequestKeys.get(voucher.id) ?? window.crypto.randomUUID();
     this.postingRequestKeys.set(voucher.id, idempotencyKey);
     this.postingId.set(voucher.id);
     this.errorMessage.set(null);
-    this.successMessage.set(null);
     this.api.post(voucher.id, {
       postingDate: this.postingDate,
       idempotencyKey,
     }).pipe(finalize(() => this.postingId.set(null))).subscribe({
       next: () => {
         this.postingRequestKeys.delete(voucher.id);
-        this.successMessage.set('Voucher posted to the ledger.');
+        this.feedback.success('Voucher posted to the ledger.');
         this.load();
       },
       error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
@@ -117,7 +124,6 @@ export class JournalVouchersPageComponent {
     this.reversalTransactionDate = this.localDate();
     this.reversalReason = '';
     this.errorMessage.set(null);
-    this.successMessage.set(null);
   }
 
   protected createReversal(form: NgForm): void {
@@ -128,7 +134,6 @@ export class JournalVouchersPageComponent {
     }
     this.reversalSaving.set(true);
     this.errorMessage.set(null);
-    this.successMessage.set(null);
     this.api.createReversal(source.id, {
       transactionDate: this.reversalTransactionDate,
       reason: this.reversalReason.trim(),
@@ -136,7 +141,7 @@ export class JournalVouchersPageComponent {
       next: () => {
         this.reversalSource.set(null);
         this.reversalReason = '';
-        this.successMessage.set('Reversal draft created. A different staff member must post it.');
+        this.feedback.success('Reversal draft created. A different staff member must post it.');
         this.load();
       },
       error: (error: unknown) => this.errorMessage.set(this.describeError(error)),

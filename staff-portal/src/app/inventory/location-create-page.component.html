@@ -17,11 +17,11 @@
   </section>
 } @else {
   <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <form #locationForm="ngForm" class="grid gap-4 md:grid-cols-2" (ngSubmit)="create(locationForm)">
+    <form #locationForm="ngForm" class="grid gap-4 md:grid-cols-3" (ngSubmit)="create(locationForm)">
       <app-text-field id="location-code" name="locationCode" label="Location code" [(ngModel)]="draft.code" required controlClass="rounded-xl border border-border px-3 py-2.5" />
-      <app-text-field id="location-name" name="locationName" label="Location name" [(ngModel)]="draft.name" required controlClass="rounded-xl border border-border px-3 py-2.5" />
-      <app-text-field id="location-address" name="locationAddress" label="Address" [(ngModel)]="draft.address" controlClass="rounded-xl border border-border px-3 py-2.5" />
-      <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
+      <app-text-field class="md:col-span-2" id="location-name" name="locationName" label="Location name" [(ngModel)]="draft.name" required controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-text-field class="md:col-span-3" id="location-address" name="locationAddress" label="Address" [(ngModel)]="draft.address" controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-3">
         <a routerLink="/inventory/locations" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
         <button type="submit" [disabled]="locationForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
           {{ saving() ? 'Saving…' : 'Create location' }}

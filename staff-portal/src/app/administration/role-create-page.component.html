@@ -1,32 +1,68 @@
 @if (!canManageRoles()) {
-  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+  <section class="grid w-full place-items-center rounded-2xl border border-border bg-surface px-6 py-12 text-center shadow-sm" role="status">
+    <span class="mb-4 grid size-12 place-items-center rounded-2xl bg-accent text-primary"><app-icon name="lock" /></span>
     <h1 class="m-0 text-xl font-semibold">Organization owner access required</h1>
+    <p class="mb-0 mt-2 max-w-md text-sm leading-6 text-muted">Ask your organization owner to grant you staff-management permission before creating roles.</p>
   </section>
 } @else {
-  <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
-    <div>
+  <section class="mb-6 flex w-full flex-wrap items-end justify-between gap-4">
+    <div class="min-w-0">
       <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Organization administration</p>
       <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Create staff role</h1>
-      <p class="mb-0 mt-2 text-sm text-muted">Choose the permissions staff need in this organization.</p>
+      <p class="mb-0 mt-2 text-sm leading-6 text-muted">Create a role, then choose the permissions staff need in this organization.</p>
     </div>
-    <a routerLink="/admin/staff-access/roles" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to roles</a>
+    <a routerLink="/admin/staff-access/roles" class="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-foreground transition hover:border-primary/30 hover:bg-accent/50">
+      <app-icon name="arrowRight" class="-rotate-180 text-primary" />
+      Back to roles
+    </a>
   </section>
 
-  @if (pageError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ pageError() }}</div> }
+  @if (pageError()) {
+    <div class="mb-5 flex items-start gap-3 rounded-2xl border border-secondary/40 bg-secondary/10 px-4 py-3.5 text-sm shadow-sm" role="alert">
+      <app-icon name="bell" class="mt-0.5 text-secondary" />
+      <p class="m-0 leading-6">{{ pageError() }}</p>
+    </div>
+  }
 
   @if (!selectedOrganizationId) {
-    <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted">Select an active organization where you manage staff access.</section>
+    <section class="grid w-full place-items-center rounded-2xl border border-border bg-surface px-6 py-12 text-center shadow-sm">
+      <span class="mb-4 grid size-12 place-items-center rounded-2xl bg-accent text-primary"><app-icon name="building" /></span>
+      <h2 class="m-0 text-lg font-semibold">Select an organization</h2>
+      <p class="mb-0 mt-2 max-w-md text-sm leading-6 text-muted">Choose an active organization where you manage staff access, then return to create its role.</p>
+      <a routerLink="/admin/staff-access/roles" class="mt-5 inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-accent/50">Back to roles</a>
+    </section>
   } @else {
-    <section class="max-w-4xl rounded-2xl border border-border bg-surface p-5 shadow-sm">
-      <form #roleForm="ngForm" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="createRole(roleForm)">
-        <app-text-field id="role-code" name="roleCode" label="Role code" [uppercase]="true" required minlength="2" maxlength="50" [(ngModel)]="roleDraft.code" />
-        <app-text-field id="role-name" name="roleName" label="Role name" required minlength="2" maxlength="100" [(ngModel)]="roleDraft.name" />
-        <fieldset class="m-0 border-t border-border p-0 pt-3 sm:col-span-2">
-          <legend class="text-xs font-medium text-muted">Permissions</legend>
-          <div class="grid gap-2 sm:grid-cols-2">
+    <section class="w-full overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-gradient-to-r from-accent/65 to-surface px-5 py-5 sm:px-6">
+        <div class="flex min-w-0 items-center gap-3">
+          <span class="grid size-11 shrink-0 place-items-center rounded-xl border border-primary/10 bg-surface text-primary shadow-sm"><app-icon name="plus" /></span>
+          <div class="min-w-0">
+            <h2 class="m-0 text-lg font-semibold">Role details</h2>
+            <p class="mb-0 mt-1 text-xs leading-5 text-muted">Give the role a clear identifier and name before selecting its access.</p>
+          </div>
+        </div>
+        <span class="rounded-full border border-primary/15 bg-accent px-3 py-1.5 text-xs font-semibold text-primary">New role</span>
+      </div>
+
+      <form #roleForm="ngForm" class="grid gap-6 p-4 sm:p-6" (ngSubmit)="createRole(roleForm)">
+        <div class="grid gap-4 rounded-2xl border border-border bg-background/50 p-4 sm:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] sm:p-5">
+          <app-text-field id="role-code" name="roleCode" label="Role code" hint="A short identifier used internally. It will be saved in uppercase." placeholder="e.g. FINANCE" [uppercase]="true" required minlength="2" maxlength="50" [(ngModel)]="roleDraft.code" />
+          <app-text-field id="role-name" name="roleName" label="Role name" hint="This name is shown when assigning a role to staff." placeholder="e.g. Finance team" required minlength="2" maxlength="100" [(ngModel)]="roleDraft.name" />
+        </div>
+
+        <fieldset class="m-0 min-w-0 border-0 p-0">
+          <legend class="mb-1 text-sm font-semibold">Permissions</legend>
+          <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <p class="m-0 text-xs leading-5 text-muted">Select the features this role should be able to access.</p>
+            <span class="rounded-full border border-primary/15 bg-accent px-3 py-1.5 text-xs font-semibold text-primary">{{ rolePermissions().length }} selected</span>
+          </div>
+          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             @for (permission of permissionOptions; track permission.code) {
               <app-checkbox-field
-                class="rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                class="block h-full rounded-xl border border-border bg-background p-3 text-sm transition hover:border-primary/30 hover:bg-accent/30"
+                [class.border-primary]="rolePermissions().includes(permission.code)"
+                [class.bg-accent]="rolePermissions().includes(permission.code)"
+                [class.ring-1]="rolePermissions().includes(permission.code)"
                 [id]="'role-permission-' + permission.code"
                 [name]="'permission-' + permission.code"
                 [label]="permission.label"
@@ -37,11 +73,18 @@
             }
           </div>
         </fieldset>
-        <div class="flex items-center justify-between border-t border-border pt-4 sm:col-span-2">
-          <span class="text-xs text-muted">{{ rolePermissions().length }} permissions selected</span>
-          <div class="flex gap-2">
-            <a routerLink="/admin/staff-access/roles" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
-            <button type="submit" [disabled]="roleForm.invalid || rolePermissions().length === 0 || creatingRole()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50">{{ creatingRole() ? 'Creating…' : 'Create role' }}</button>
+
+        <div class="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p class="m-0 text-xs leading-5 text-muted">
+            <span class="font-semibold text-foreground">{{ rolePermissions().length }}</span>
+            of {{ permissionOptions.length }} permissions selected
+          </p>
+          <div class="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+            <a routerLink="/admin/staff-access/roles" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-foreground transition hover:bg-accent/50">Cancel</a>
+            <button type="submit" [disabled]="roleForm.invalid || rolePermissions().length === 0 || creatingRole()" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-md disabled:translate-y-0 disabled:opacity-50">
+              <app-icon [name]="creatingRole() ? 'clock' : 'plus'" />
+              {{ creatingRole() ? 'Creating role…' : 'Create role' }}
+            </button>
           </div>
         </div>
       </form>

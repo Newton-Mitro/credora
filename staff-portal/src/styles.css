@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@ngxpert/hot-toast/styles.css";
 
 @theme inline {
   --color-background: var(--credora-background);
@@ -54,6 +55,90 @@
 
 :focus-visible {
   outline-color: var(--color-primary, #174c3b);
+}
+
+.swal2-popup.credora-swal-popup {
+  border: 1px solid var(--credora-border, #dde6e1);
+  border-radius: 1rem;
+  background: var(--credora-surface, #fff);
+  color: var(--credora-foreground, #18221e);
+  font-family: inherit;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 24%);
+}
+
+.credora-swal-title {
+  color: var(--credora-foreground, #18221e);
+}
+
+.credora-swal-content {
+  color: var(--credora-muted, #64746c);
+}
+
+.swal2-icon.swal2-warning {
+  border-color: color-mix(in srgb, var(--credora-secondary) 35%, transparent);
+  color: var(--credora-secondary);
+}
+
+.swal2-validation-message {
+  background: var(--credora-accent);
+  color: var(--credora-foreground);
+}
+
+.swal2-actions.credora-swal-actions {
+  gap: 0.625rem;
+}
+
+.swal2-confirm.credora-swal-confirm,
+.swal2-cancel.credora-swal-cancel {
+  min-height: 2.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.swal2-confirm.credora-swal-confirm {
+  background: var(--credora-primary, #174c3b);
+  color: var(--credora-sidebar-foreground, #fff);
+}
+
+.swal2-cancel.credora-swal-cancel {
+  border-color: var(--credora-border, #dde6e1);
+  background: var(--credora-surface, #fff);
+  color: var(--credora-foreground, #18221e);
+}
+
+.swal2-textarea.credora-swal-input {
+  border-color: var(--credora-border, #dde6e1);
+  border-radius: 0.75rem;
+  background: var(--credora-background, #f4f7f5);
+  color: var(--credora-foreground, #18221e);
+  box-shadow: none;
+}
+
+.swal2-textarea.credora-swal-input:focus {
+  border-color: var(--credora-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--credora-primary) 20%, transparent);
+}
+
+.credora-swal-fields {
+  margin-top: 0.75rem;
+  text-align: left;
+}
+
+.credora-swal-field-label {
+  display: block;
+  color: var(--credora-foreground);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.swal2-textarea.credora-swal-textarea {
+  display: block;
+  width: 100%;
+  min-height: 5rem;
+  margin: 0.5rem 0 0;
 }
 
 * {

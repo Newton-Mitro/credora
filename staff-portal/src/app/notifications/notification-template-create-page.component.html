@@ -17,13 +17,13 @@
   </section>
 } @else {
   <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <form #templateForm="ngForm" class="grid gap-4 md:grid-cols-2" (ngSubmit)="create(templateForm)">
+    <form #templateForm="ngForm" class="grid gap-4 md:grid-cols-4" (ngSubmit)="create(templateForm)">
       <app-text-field id="notification-template-code" name="code" label="Template code" [(ngModel)]="draft.code" required controlClass="rounded-xl border border-border px-3 py-2.5" />
-      <app-text-field id="notification-template-name" name="name" label="Template name" [(ngModel)]="draft.name" required controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-text-field class="md:col-span-2" id="notification-template-name" name="name" label="Template name" [(ngModel)]="draft.name" required controlClass="rounded-xl border border-border px-3 py-2.5" />
       <app-select-field id="notification-template-channel" name="channel" label="Channel" [options]="channels" [(ngModel)]="draft.channel" [searchable]="false" />
-      <app-text-field id="notification-template-subject" name="subject" label="Subject" [(ngModel)]="draft.subject" required controlClass="rounded-xl border border-border px-3 py-2.5" />
-      <app-textarea-field class="md:col-span-2" id="notification-template-body" name="body" label="Message body" [(ngModel)]="draft.body" required controlClass="min-h-32 rounded-xl border border-border px-3 py-2.5" />
-      <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
+      <app-text-field class="md:col-span-2" id="notification-template-subject" name="subject" label="Subject" [(ngModel)]="draft.subject" required controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-textarea-field class="md:col-span-4" id="notification-template-body" name="body" label="Message body" [(ngModel)]="draft.body" required controlClass="min-h-32 rounded-xl border border-border px-3 py-2.5" />
+      <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-4">
         <a routerLink="/notifications/templates" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
         <button type="submit" [disabled]="templateForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
           {{ saving() ? 'Saving…' : 'Create template' }}

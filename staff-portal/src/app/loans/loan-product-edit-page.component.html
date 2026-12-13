@@ -13,23 +13,23 @@
     <section class="grid min-h-40 place-items-center rounded-2xl border border-border bg-surface text-sm text-muted">Loading product…</section>
   } @else if (editingProductId()) {
     <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-      <form #productForm="ngForm" class="grid grid-cols-2 gap-4 max-[650px]:grid-cols-1" (ngSubmit)="saveProduct(productForm)">
-        <p class="col-span-2 m-0 text-xs text-muted max-[650px]:col-span-1">Product code: <span class="font-mono font-semibold text-foreground">{{ draft.code }}</span></p>
-        <app-text-field id="loan-product-name" name="name" label="Product name" [(ngModel)]="draft.name" required minlength="2" maxlength="120" />
-        <app-select-field id="loan-product-type" name="type" label="Loan category" [options]="productTypes" [(ngModel)]="draft.type" required />
-        <p class="col-span-2 mb-0 text-sm font-semibold text-foreground max-[650px]:col-span-1">Optional policy terms</p>
-        <app-text-field id="loan-policy-effective-from" name="policyEffectiveFrom" label="Policy effective from (local time; blank means now)" type="datetime-local" [(ngModel)]="draft.policyEffectiveFrom" />
-        <app-text-field id="loan-rate" name="annualRatePercent" label="Annual rate (%)" type="number" [(ngModel)]="draft.annualRatePercent" min="0" max="100" step="0.0001" />
-        <app-select-field id="loan-rate-method" name="interestCalculationMethod" label="Rate calculation" [options]="interestCalculationMethods" [(ngModel)]="draft.interestCalculationMethod" placeholder="Choose a method" />
-        <app-text-field id="loan-min-term" name="minimumTermMonths" label="Minimum term (months)" type="number" [(ngModel)]="draft.minimumTermMonths" min="1" step="1" />
-        <app-text-field id="loan-max-term" name="maximumTermMonths" label="Maximum term (months)" type="number" [(ngModel)]="draft.maximumTermMonths" min="1" step="1" />
-        <app-select-field id="loan-repayment-frequency" name="repaymentFrequency" label="Repayment frequency" [options]="repaymentFrequencies" [(ngModel)]="draft.repaymentFrequency" placeholder="Choose a frequency" />
-        <app-text-field id="loan-grace-days" name="gracePeriodDays" label="Grace period (days)" type="number" [(ngModel)]="draft.gracePeriodDays" min="0" step="1" />
-        <app-text-field id="loan-processing-fee" name="processingFeePercent" label="Processing fee (%)" type="number" [(ngModel)]="draft.processingFeePercent" min="0" max="100" step="0.0001" />
-        <app-text-field id="loan-late-fee" name="lateFeePercent" label="Late fee (%)" type="number" [(ngModel)]="draft.lateFeePercent" min="0" max="100" step="0.0001" />
-        <app-select-field id="loan-guarantor-required" name="requiresGuarantor" label="Guarantor policy" [options]="booleanOptions" [(ngModel)]="draft.requiresGuarantor" placeholder="Choose a policy" />
-        <app-select-field id="loan-collateral-required" name="requiresCollateral" label="Collateral policy" [options]="booleanOptions" [(ngModel)]="draft.requiresCollateral" placeholder="Choose a policy" />
-        <div class="col-span-2 flex justify-end gap-3 max-[650px]:col-span-1">
+      <form #productForm="ngForm" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" (ngSubmit)="saveProduct(productForm)">
+        <p class="col-span-full m-0 text-xs text-muted">Product code: <span class="font-mono font-semibold text-foreground">{{ draft.code }}</span></p>
+        <app-text-field id="loan-product-name" name="name" label="Product name" [(ngModel)]="draft.name" required minlength="2" maxlength="120" class="min-w-0 sm:col-span-2" />
+        <app-select-field id="loan-product-type" name="type" label="Loan category" [options]="productTypes" [(ngModel)]="draft.type" required class="min-w-0 sm:col-span-2" />
+        <p class="col-span-full mb-0 text-sm font-semibold text-foreground">Optional policy terms</p>
+        <app-text-field id="loan-policy-effective-from" name="policyEffectiveFrom" label="Policy effective from (local time; blank means now)" type="datetime-local" [(ngModel)]="draft.policyEffectiveFrom" class="min-w-0 sm:col-span-2" />
+        <app-text-field id="loan-rate" name="annualRatePercent" label="Annual rate (%)" type="number" [(ngModel)]="draft.annualRatePercent" min="0" max="100" step="0.0001" class="min-w-0" />
+        <app-select-field id="loan-rate-method" name="interestCalculationMethod" label="Rate calculation" [options]="interestCalculationMethods" [(ngModel)]="draft.interestCalculationMethod" placeholder="Choose a method" class="min-w-0 sm:col-span-2" />
+        <app-text-field id="loan-min-term" name="minimumTermMonths" label="Minimum term (months)" type="number" [(ngModel)]="draft.minimumTermMonths" min="1" step="1" class="min-w-0" />
+        <app-text-field id="loan-max-term" name="maximumTermMonths" label="Maximum term (months)" type="number" [(ngModel)]="draft.maximumTermMonths" min="1" step="1" class="min-w-0" />
+        <app-select-field id="loan-repayment-frequency" name="repaymentFrequency" label="Repayment frequency" [options]="repaymentFrequencies" [(ngModel)]="draft.repaymentFrequency" placeholder="Choose a frequency" class="min-w-0 sm:col-span-2" />
+        <app-text-field id="loan-grace-days" name="gracePeriodDays" label="Grace period (days)" type="number" [(ngModel)]="draft.gracePeriodDays" min="0" step="1" class="min-w-0" />
+        <app-text-field id="loan-processing-fee" name="processingFeePercent" label="Processing fee (%)" type="number" [(ngModel)]="draft.processingFeePercent" min="0" max="100" step="0.0001" class="min-w-0" />
+        <app-text-field id="loan-late-fee" name="lateFeePercent" label="Late fee (%)" type="number" [(ngModel)]="draft.lateFeePercent" min="0" max="100" step="0.0001" class="min-w-0" />
+        <app-select-field id="loan-guarantor-required" name="requiresGuarantor" label="Guarantor policy" [options]="booleanOptions" [(ngModel)]="draft.requiresGuarantor" placeholder="Choose a policy" class="min-w-0 sm:col-span-2" />
+        <app-select-field id="loan-collateral-required" name="requiresCollateral" label="Collateral policy" [options]="booleanOptions" [(ngModel)]="draft.requiresCollateral" placeholder="Choose a policy" class="min-w-0 sm:col-span-2" />
+        <div class="col-span-full flex justify-end gap-3">
           <a routerLink="/loan-products/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
           <button type="submit" [disabled]="isSaving()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">{{ isSaving() ? 'Saving…' : 'Save changes' }}</button>
         </div>

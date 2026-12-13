@@ -47,7 +47,7 @@
   @if (loading()) {
     <div class="grid min-h-48 place-items-center text-sm text-muted">Loading chart of accounts…</div>
   } @else {
-    <div class="overflow-x-auto">
+    <div class="table-responsive relative w-full min-w-0 max-w-full">
       <table class="w-full border-collapse text-left text-sm">
         <thead class="bg-background/70 text-xs text-muted">
           <tr>
@@ -230,9 +230,9 @@
         <div class="mb-4 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
       }
 
-      <form #accountForm="ngForm" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="save(accountForm)">
-        <app-text-field id="chart-account-code" name="code" label="Account code" [(ngModel)]="draft.code" required minlength="2" maxlength="30" [disabled]="!!editingId()" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
-        <app-text-field id="chart-account-name" name="name" label="Account name" [(ngModel)]="draft.name" required minlength="2" maxlength="150" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+      <form #accountForm="ngForm" class="grid gap-4 sm:grid-cols-[minmax(10rem,.7fr)_minmax(0,1.3fr)]" (ngSubmit)="save(accountForm)">
+        <app-text-field class="min-w-0" id="chart-account-code" name="code" label="Account code" [(ngModel)]="draft.code" required minlength="2" maxlength="30" [disabled]="!!editingId()" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+        <app-text-field class="min-w-0" id="chart-account-name" name="name" label="Account name" [(ngModel)]="draft.name" required minlength="2" maxlength="150" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
         <app-select-field
           id="chart-account-type"
           name="accountType"

@@ -46,8 +46,8 @@
         <p class="m-0 text-sm text-muted">KYC-verified customers can request an account for an active deposit product.</p>
       </div>
     } @else {
-      <div class="overflow-x-auto">
-        <table class="w-full min-w-[850px] text-left text-sm">
+      <div class="table-responsive relative w-full min-w-0 max-w-full">
+        <table class="w-full text-left text-sm">
           <thead class="bg-background text-xs uppercase tracking-wide text-muted">
             <tr>
               <th class="px-5 py-3 font-medium">Customer / product</th>
@@ -86,6 +86,7 @@
                         [id]="'deposit-account-notes-' + account.id"
                         [name]="'deposit-account-notes-' + account.id"
                         label="Decision notes"
+                        labelClass="sr-only"
                         [rows]="2"
                         [maxlength]="1000"
                         [required]="true"

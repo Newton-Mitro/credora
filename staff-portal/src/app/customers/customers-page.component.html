@@ -98,18 +98,18 @@
             <form
               id="customer-address-form"
               #addressForm="ngForm"
-              class="mb-5 grid grid-cols-2 gap-3 border-b border-border pb-5 max-[650px]:grid-cols-1"
+              class="mb-5 grid grid-cols-1 gap-3 border-b border-border pb-5 sm:grid-cols-12"
               (ngSubmit)="addAddress(addressForm)"
             >
-              <app-select-field class="col-span-2 max-[650px]:col-span-1" id="customer-address-type" name="addressType" label="Address type" [options]="availableAddressTypes()" [(ngModel)]="addressDraft.addressType" />
-              <app-text-field class="col-span-2 max-[650px]:col-span-1" id="customer-address-line1" name="line1" label="Address line 1" required maxlength="200" autocomplete="address-line1" [(ngModel)]="addressDraft.line1" />
-              <app-text-field class="col-span-2 max-[650px]:col-span-1" id="customer-address-line2" name="line2" label="Address line 2 (optional)" maxlength="200" autocomplete="address-line2" [(ngModel)]="addressDraft.line2" />
-              <app-text-field id="customer-address-city" name="city" label="City" required maxlength="100" autocomplete="address-level2" [(ngModel)]="addressDraft.city" />
-              <app-text-field id="customer-address-district" name="district" label="District (optional)" maxlength="100" [(ngModel)]="addressDraft.district" />
-              <app-text-field id="customer-address-region" name="region" label="Region / state (optional)" maxlength="100" autocomplete="address-level1" [(ngModel)]="addressDraft.region" />
-              <app-text-field id="customer-address-postal" name="postalCode" label="Postal code (optional)" maxlength="30" autocomplete="postal-code" [(ngModel)]="addressDraft.postalCode" />
-              <app-text-field id="customer-address-country" name="countryCode" label="Country code" [uppercase]="true" required minlength="2" maxlength="3" autocomplete="country" placeholder="2–3 letters" [(ngModel)]="addressDraft.countryCode" />
-              <div class="col-span-2 flex justify-end gap-2 border-t border-border pt-3 max-[650px]:col-span-1">
+              <app-select-field class="min-w-0 sm:col-span-4" id="customer-address-type" name="addressType" label="Address type" [options]="availableAddressTypes()" [(ngModel)]="addressDraft.addressType" />
+              <app-text-field class="min-w-0 sm:col-span-8" id="customer-address-line1" name="line1" label="Address line 1" required maxlength="200" autocomplete="address-line1" [(ngModel)]="addressDraft.line1" />
+              <app-text-field class="min-w-0 sm:col-span-8" id="customer-address-line2" name="line2" label="Address line 2 (optional)" maxlength="200" autocomplete="address-line2" [(ngModel)]="addressDraft.line2" />
+              <app-text-field class="min-w-0 sm:col-span-4" id="customer-address-city" name="city" label="City" required maxlength="100" autocomplete="address-level2" [(ngModel)]="addressDraft.city" />
+              <app-text-field class="min-w-0 sm:col-span-4" id="customer-address-district" name="district" label="District (optional)" maxlength="100" [(ngModel)]="addressDraft.district" />
+              <app-text-field class="min-w-0 sm:col-span-4" id="customer-address-region" name="region" label="Region / state (optional)" maxlength="100" autocomplete="address-level1" [(ngModel)]="addressDraft.region" />
+              <app-text-field class="min-w-0 sm:col-span-4" id="customer-address-postal" name="postalCode" label="Postal code (optional)" maxlength="30" autocomplete="postal-code" [(ngModel)]="addressDraft.postalCode" />
+              <app-text-field class="min-w-0 sm:col-span-4" id="customer-address-country" name="countryCode" label="Country code" [uppercase]="true" required minlength="2" maxlength="3" autocomplete="country" placeholder="2–3 letters" [(ngModel)]="addressDraft.countryCode" />
+              <div class="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:col-span-12 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   class="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground"
@@ -181,15 +181,15 @@
             <form
               id="customer-related-party-form"
               #relatedPartyForm="ngForm"
-              class="mb-5 grid grid-cols-2 gap-3 border-b border-border pb-5 max-[650px]:grid-cols-1"
+              class="mb-5 grid grid-cols-1 gap-3 border-b border-border pb-5 sm:grid-cols-12"
               (ngSubmit)="addRelatedParty(relatedPartyForm)"
             >
-              <app-select-field id="related-party-type" name="partyType" label="Record type" [options]="relatedPartyTypes" placeholder="Choose a record type" [(ngModel)]="relatedPartyDraft.partyType" required />
-              <app-text-field id="related-party-name" name="relatedPartyName" label="Person name" required minlength="2" maxlength="150" autocomplete="off" [(ngModel)]="relatedPartyDraft.name" />
-              <app-text-field id="related-party-relationship" name="relationship" label="Relationship to customer" required minlength="2" maxlength="100" [(ngModel)]="relatedPartyDraft.relationship" />
-              <app-text-field id="related-party-email" name="relatedPartyEmail" label="Email (optional)" type="email" maxlength="256" autocomplete="off" [(ngModel)]="relatedPartyDraft.email" />
-              <app-text-field id="related-party-phone" name="relatedPartyPhone" label="Phone (optional)" type="tel" maxlength="30" autocomplete="off" [(ngModel)]="relatedPartyDraft.phone" />
-              <div class="col-span-2 flex justify-end gap-2 border-t border-border pt-3 max-[650px]:col-span-1">
+              <app-select-field class="min-w-0 sm:col-span-4" id="related-party-type" name="partyType" label="Record type" [options]="relatedPartyTypes" placeholder="Choose a record type" [(ngModel)]="relatedPartyDraft.partyType" required />
+              <app-text-field class="min-w-0 sm:col-span-8" id="related-party-name" name="relatedPartyName" label="Person name" required minlength="2" maxlength="150" autocomplete="off" [(ngModel)]="relatedPartyDraft.name" />
+              <app-text-field class="min-w-0 sm:col-span-6" id="related-party-relationship" name="relationship" label="Relationship to customer" required minlength="2" maxlength="100" [(ngModel)]="relatedPartyDraft.relationship" />
+              <app-text-field class="min-w-0 sm:col-span-3" id="related-party-email" name="relatedPartyEmail" label="Email (optional)" type="email" maxlength="256" autocomplete="off" [(ngModel)]="relatedPartyDraft.email" />
+              <app-text-field class="min-w-0 sm:col-span-3" id="related-party-phone" name="relatedPartyPhone" label="Phone (optional)" type="tel" maxlength="30" autocomplete="off" [(ngModel)]="relatedPartyDraft.phone" />
+              <div class="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:col-span-12 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   class="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground"
@@ -358,11 +358,11 @@
               <p class="mb-4 rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-sm text-foreground" role="alert">{{ reviewError() }}</p>
             }
 
-            <form #reviewForm="ngForm" class="space-y-3" (ngSubmit)="submitReview(reviewForm)">
-              <app-select-field id="kyc-decision" name="decision" label="Decision" [options]="reviewDecisionOptions" [(ngModel)]="reviewDraft.decision" />
-              <app-textarea-field id="kyc-evidence-summary" name="evidenceSummary" label="Evidence summary" required minlength="1" maxlength="2000" [rows]="3" placeholder="Summarize the verification steps completed" [(ngModel)]="reviewDraft.evidenceSummary" />
-              <app-textarea-field id="kyc-notes" name="notes" label="Notes (optional)" maxlength="1000" [rows]="2" placeholder="Add concise follow-up context" [(ngModel)]="reviewDraft.notes" />
-              <div class="flex justify-end border-t border-border pt-3">
+            <form #reviewForm="ngForm" class="grid grid-cols-1 gap-3 sm:grid-cols-12" (ngSubmit)="submitReview(reviewForm)">
+              <app-select-field class="min-w-0 sm:col-span-4" id="kyc-decision" name="decision" label="Decision" [options]="reviewDecisionOptions" [(ngModel)]="reviewDraft.decision" />
+              <app-textarea-field class="min-w-0 sm:col-span-12" id="kyc-evidence-summary" name="evidenceSummary" label="Evidence summary" required minlength="1" maxlength="2000" [rows]="3" placeholder="Summarize the verification steps completed" [(ngModel)]="reviewDraft.evidenceSummary" />
+              <app-textarea-field class="min-w-0 sm:col-span-12" id="kyc-notes" name="notes" label="Notes (optional)" maxlength="1000" [rows]="2" placeholder="Add concise follow-up context" [(ngModel)]="reviewDraft.notes" />
+              <div class="flex justify-end border-t border-border pt-3 sm:col-span-12">
                 <button
                   type="submit"
                   class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50"

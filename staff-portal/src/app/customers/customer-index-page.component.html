@@ -79,8 +79,8 @@
     } @else if (customers().length === 0) {
       <div class="grid min-h-48 place-items-center px-5 text-sm text-muted">No customer profiles yet.</div>
     } @else {
-      <div class="overflow-x-auto">
-        <table class="w-full min-w-[760px] border-collapse text-left text-sm">
+      <div class="table-responsive relative w-full min-w-0 max-w-full">
+        <table class="w-full border-collapse text-left text-sm">
           <thead class="bg-background/70 text-xs text-muted">
             <tr>
               <th scope="col" class="px-5 py-3 font-medium">Customer</th>

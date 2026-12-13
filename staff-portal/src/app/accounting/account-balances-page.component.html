@@ -9,7 +9,7 @@
 }
 
 <section class="mb-4 rounded-2xl border border-border bg-surface p-4 shadow-sm">
-  <form class="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_auto]" (ngSubmit)="load()">
+  <form class="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(160px,.8fr)_minmax(160px,.8fr)_minmax(0,2fr)_auto]" (ngSubmit)="load()">
     <app-text-field id="account-balances-from-date" name="fromDate" label="Period from" type="date" [(ngModel)]="filters.fromDate" controlClass="rounded-lg border border-border bg-background px-2.5 py-2 text-sm" />
     <app-text-field id="account-balances-to-date" name="toDate" label="Period to" type="date" [(ngModel)]="filters.toDate" controlClass="rounded-lg border border-border bg-background px-2.5 py-2 text-sm" />
     <app-text-field id="account-balances-search" name="search" label="Account code or name" maxlength="100" [(ngModel)]="filters.search" controlClass="rounded-lg border border-border bg-background px-2.5 py-2 text-sm" />
@@ -52,7 +52,7 @@
       <p class="m-0 text-sm text-muted">No active accounts match the filters.</p>
     </div>
   } @else {
-    <div class="overflow-x-auto">
+    <div class="table-responsive relative w-full min-w-0 max-w-full">
       <table class="w-full border-collapse text-left text-sm">
         <thead class="bg-background/70 text-xs text-muted">
           <tr>

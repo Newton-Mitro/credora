@@ -26,6 +26,7 @@ export class TextareaFieldComponent implements ControlValueAccessor {
   @Input() placeholder = '';
   @Input() hint = '';
   @Input() controlClass = '';
+  @Input() labelClass = '';
   @Input({ transform: numberAttribute }) rows = 4;
   @Input({ transform: numberAttribute }) minlength: number | null = null;
   @Input({ transform: numberAttribute }) maxlength: number | null = null;

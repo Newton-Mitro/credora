@@ -17,12 +17,12 @@
   </section>
 } @else {
   <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <form #messageForm="ngForm" class="grid gap-4 md:grid-cols-2" (ngSubmit)="enqueue(messageForm)">
+    <form #messageForm="ngForm" class="grid gap-4 md:grid-cols-[minmax(160px,.65fr)_minmax(0,1.35fr)_minmax(0,1.4fr)]" (ngSubmit)="enqueue(messageForm)">
       <app-select-field id="notification-message-channel" name="messageChannel" label="Channel" [options]="channels" [(ngModel)]="draft.channel" [searchable]="false" />
       <app-text-field id="notification-recipient" name="recipient" label="Recipient" [(ngModel)]="draft.recipient" required controlClass="rounded-xl border border-border px-3 py-2.5" />
       <app-text-field id="notification-subject" name="messageSubject" label="Subject" [(ngModel)]="draft.subject" required controlClass="rounded-xl border border-border px-3 py-2.5" />
-      <app-textarea-field class="md:col-span-2" id="notification-message-body" name="messageBody" label="Message body" [(ngModel)]="draft.body" required controlClass="min-h-32 rounded-xl border border-border px-3 py-2.5" />
-      <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
+      <app-textarea-field class="md:col-span-3" id="notification-message-body" name="messageBody" label="Message body" [(ngModel)]="draft.body" required controlClass="min-h-32 rounded-xl border border-border px-3 py-2.5" />
+      <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-3">
         <a routerLink="/notifications/delivery" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
         <button type="submit" [disabled]="messageForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
           {{ saving() ? 'Queuing…' : 'Queue notification' }}

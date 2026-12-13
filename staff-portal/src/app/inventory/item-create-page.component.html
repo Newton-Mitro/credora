@@ -17,14 +17,14 @@
   </section>
 } @else {
   <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <form #itemForm="ngForm" class="grid gap-4 md:grid-cols-2" (ngSubmit)="create(itemForm)">
+    <form #itemForm="ngForm" class="grid gap-4 md:grid-cols-4" (ngSubmit)="create(itemForm)">
       <app-text-field id="inventory-item-code" name="itemCode" label="Item code" [(ngModel)]="draft.code" required controlClass="rounded-xl border border-border px-3 py-2.5" />
-      <app-text-field id="inventory-item-name" name="itemName" label="Item name" [(ngModel)]="draft.name" required controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-text-field class="md:col-span-2" id="inventory-item-name" name="itemName" label="Item name" [(ngModel)]="draft.name" required controlClass="rounded-xl border border-border px-3 py-2.5" />
       <app-text-field id="inventory-unit-code" name="unitCode" label="Unit (PCS, KG)" [(ngModel)]="draft.unitCode" required controlClass="rounded-xl border border-border px-3 py-2.5" />
-      <app-select-field id="inventory-valuation-method" name="valuationMethod" label="Valuation method" [options]="valuationMethods" [(ngModel)]="draft.valuationMethod" [searchable]="false" />
+      <app-select-field class="md:col-span-2" id="inventory-valuation-method" name="valuationMethod" label="Valuation method" [options]="valuationMethods" [(ngModel)]="draft.valuationMethod" [searchable]="false" />
       <app-text-field id="inventory-unit-cost" name="unitCost" label="Unit cost" type="number" min="0" step="0.0001" [(ngModel)]="draft.unitCost" required controlClass="rounded-xl border border-border px-3 py-2.5" />
       <app-text-field id="inventory-reorder-level" name="reorderLevel" label="Reorder level" type="number" min="0" step="0.0001" [(ngModel)]="draft.reorderLevel" required controlClass="rounded-xl border border-border px-3 py-2.5" />
-      <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
+      <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-4">
         <a routerLink="/inventory/items" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
         <button type="submit" [disabled]="itemForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
           {{ saving() ? 'Saving…' : 'Create item' }}

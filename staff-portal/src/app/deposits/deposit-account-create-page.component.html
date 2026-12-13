@@ -32,7 +32,7 @@
     <section class="grid min-h-40 place-items-center rounded-2xl border border-border bg-surface text-sm text-muted" role="status">Loading verified customers and products…</section>
   } @else {
     <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-      <form #accountForm="ngForm" class="grid max-w-2xl gap-4" (ngSubmit)="openAccount(accountForm)">
+      <form #accountForm="ngForm" class="grid max-w-3xl gap-4" (ngSubmit)="openAccount(accountForm)">
         @if (customerOptions().length === 0) {
           <p class="m-0 rounded-xl border border-border bg-background px-4 py-3 text-sm text-muted">There are no KYC-verified customers available in this organization.</p>
         } @else {
@@ -44,6 +44,7 @@
             [(ngModel)]="customerIdDraft"
             placeholder="Choose a customer"
             required
+            class="min-w-0"
           />
         }
         @if (productOptions().length === 0) {
@@ -57,6 +58,7 @@
             [(ngModel)]="depositProductIdDraft"
             placeholder="Choose a product"
             required
+            class="min-w-0"
           />
         }
         @if (selectedProduct(); as product) {

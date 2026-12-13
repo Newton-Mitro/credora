@@ -21,7 +21,7 @@
   </section>
 } @else {
   <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <form #periodForm="ngForm" (ngSubmit)="create(periodForm)" class="grid gap-4 md:grid-cols-2">
+    <form #periodForm="ngForm" (ngSubmit)="create(periodForm)" class="grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_minmax(160px,.8fr)_minmax(160px,.8fr)]">
       <app-text-field id="accounting-period-code" name="code" label="Period code" [(ngModel)]="draft.code" required minlength="2" maxlength="30" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
       <app-text-field id="accounting-period-name" name="name" label="Period name" [(ngModel)]="draft.name" required minlength="2" maxlength="150" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
       <app-text-field id="accounting-period-start-date" name="startDate" label="Start date" type="date" [(ngModel)]="draft.startDate" required controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />

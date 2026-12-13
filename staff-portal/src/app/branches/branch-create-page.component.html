@@ -14,10 +14,10 @@
     <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
   }
   <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <form #branchForm="ngForm" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="create(branchForm)">
+    <form #branchForm="ngForm" class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" (ngSubmit)="create(branchForm)">
       <app-text-field id="branch-code" name="code" label="Code" [uppercase]="true" required minlength="2" maxlength="30" [(ngModel)]="draft.code" />
       <app-text-field id="branch-name" name="name" label="Name" required minlength="2" maxlength="120" [(ngModel)]="draft.name" />
-      <app-text-field id="branch-address" name="address" label="Address" maxlength="300" [(ngModel)]="draft.address" />
+      <app-text-field class="sm:col-span-2" id="branch-address" name="address" label="Address" maxlength="300" [(ngModel)]="draft.address" />
       <app-text-field id="branch-phone" name="phone" label="Phone" type="tel" maxlength="50" [(ngModel)]="draft.phone" />
       @if (canConfigureCashAccounts()) {
         <app-select-field class="sm:col-span-2" id="branch-cash-account" name="cashAccountId" label="Cash asset account (optional; required before cash transactions)" [options]="cashAccountOptions()" [(ngModel)]="draft.cashAccountId" />

@@ -2,13 +2,13 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
-import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { SelectFieldComponent } from '../shared/forms/select-field.component';
+import { UserFeedbackService } from '../shared/user-feedback.service';
 import { Branch, BranchesApiService } from './branches-api.service';
 import {
   DepositCashTransaction,
@@ -30,14 +30,16 @@ import {
 
 @Component({
   selector: 'app-teller-sessions-page',
-  imports: [DatePipe, FormsModule, PaginationComponent, RouterLink, SelectFieldComponent, TextFieldComponent],
+  imports: [DatePipe, FormsModule, PaginationComponent, RouterLink, SelectFieldComponent],
   templateUrl: './teller-sessions-page.component.html',
 })
 export class TellerSessionsPageComponent {
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly branchesApi = inject(BranchesApiService);
   private readonly api = inject(TellerSessionsApiService);
+  private readonly feedback = inject(UserFeedbackService);
   private readonly cashTransactionsApi = inject(DepositCashTransactionsApiService);
   private readonly depositAccountsApi = inject(DepositAccountsApiService);
   protected readonly activeOperation = signal<'sessions' | 'transfers' | 'cash-transactions'>('sessions');
@@ -103,9 +105,7 @@ export class TellerSessionsPageComponent {
   protected readonly closingId = signal<string | null>(null);
   protected readonly transferActionId = signal<string | null>(null);
   protected readonly cashTransactionActionId = signal<string | null>(null);
-  protected readonly closeFormSessionId = signal<string | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
-  protected readonly successMessage = signal<string | null>(null);
   protected readonly canOpen = this.auth.hasActiveOrganizationPermission('branches.teller-sessions.open');
   protected readonly canClose = this.auth.hasActiveOrganizationPermission('branches.teller-sessions.close');
   protected readonly canReadSessions = this.auth.hasActiveOrganizationPermission('branches.read') &&
@@ -122,8 +122,6 @@ export class TellerSessionsPageComponent {
   protected readonly DepositCashTransactionStatus = DepositCashTransactionStatus;
   protected readonly currentUserId = this.auth.currentUser()?.id;
   protected selectedBranchId = '';
-  protected closingCash = '';
-  protected varianceReason = '';
   protected fromTellerSessionId = '';
   protected toTellerSessionId = '';
   protected transferAmount = '';
@@ -141,7 +139,7 @@ export class TellerSessionsPageComponent {
     }
     if (this.activeOperation() === 'sessions') {
       const successMessage = window.history.state?.successMessage;
-      if (typeof successMessage === 'string') this.successMessage.set(successMessage);
+      if (typeof successMessage === 'string') this.feedback.success(successMessage);
     }
     this.loadBranches();
   }
@@ -150,7 +148,11 @@ export class TellerSessionsPageComponent {
     this.branchesApi.list().subscribe({
       next: (branches) => {
         this.branches.set(branches);
-        if (this.activeOperation() === 'cash-transactions' && this.canRecordCashTransaction) {
+        if (
+          this.activeOperation() === 'cash-transactions' &&
+          this.route.snapshot.data['operationPage'] === 'create' &&
+          this.canRecordCashTransaction
+        ) {
           this.loadDepositAccounts();
         }
         this.load();
@@ -181,8 +183,9 @@ export class TellerSessionsPageComponent {
         },
         error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
       });
-    if (this.activeOperation() === 'transfers') this.loadTransfers();
-    if (this.activeOperation() === 'cash-transactions') this.loadCashTransactions();
+    const isCreatePage = this.route.snapshot.data['operationPage'] === 'create';
+    if (this.activeOperation() === 'transfers' && !isCreatePage) this.loadTransfers();
+    if (this.activeOperation() === 'cash-transactions' && !isCreatePage) this.loadCashTransactions();
   }
 
   protected loadTransfers(): void {
@@ -257,7 +260,6 @@ export class TellerSessionsPageComponent {
 
     this.saving.set(true);
     this.errorMessage.set(null);
-    this.successMessage.set(null);
     this.cashTransactionsApi.create(
       source.id,
       this.selectedDepositAccountId,
@@ -267,38 +269,42 @@ export class TellerSessionsPageComponent {
       this.cashTransactionNotes.trim(),
     ).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
-        this.successMessage.set('Cash transaction submitted for a different staff member to approve.');
-        this.cashTransactionAmount = '';
-        this.cashTransactionNotes = '';
-        this.load();
+        this.feedback.success('Cash transaction submitted for a different staff member to approve.');
+        void this.router.navigateByUrl('/branches/teller-cash-transactions/index');
       },
       error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
     });
   }
 
-  protected resolveCashTransaction(
+  protected async resolveCashTransaction(
     transaction: DepositCashTransaction,
     action: 'approve' | 'reject',
-  ): void {
+  ): Promise<void> {
     if (transaction.status !== DepositCashTransactionStatus.PendingApproval ||
         transaction.recordedById === this.currentUserId ||
         this.cashTransactionActionId()) return;
 
     let request = this.cashTransactionsApi.approve(transaction.id);
     if (action === 'reject') {
-      const reason = window.prompt('Enter a reason for rejecting this transaction:')?.trim();
+      const reason = await this.feedback.requestReason(
+        'Reject cash transaction?',
+        'Enter the reason for rejecting this transaction',
+      );
       if (!reason) return;
       request = this.cashTransactionsApi.reject(transaction.id, reason);
-    } else if (!window.confirm('Approve and post this cash transaction to the general ledger?')) {
+    } else if (!await this.feedback.confirm(
+      'Approve cash transaction?',
+      'This will post the transaction to the general ledger.',
+      'Approve and post',
+    )) {
       return;
     }
 
     this.cashTransactionActionId.set(transaction.id);
     this.errorMessage.set(null);
-    this.successMessage.set(null);
     request.pipe(finalize(() => this.cashTransactionActionId.set(null))).subscribe({
       next: () => {
-        this.successMessage.set(action === 'approve' ? 'Cash transaction approved and posted.' : 'Cash transaction rejected.');
+        this.feedback.success(action === 'approve' ? 'Cash transaction approved and posted.' : 'Cash transaction rejected.');
         this.load();
       },
       error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
@@ -325,7 +331,6 @@ export class TellerSessionsPageComponent {
 
     this.saving.set(true);
     this.errorMessage.set(null);
-    this.successMessage.set(null);
     this.api.createCashTransfer(
       this.fromTellerSessionId,
       this.toTellerSessionId,
@@ -335,58 +340,68 @@ export class TellerSessionsPageComponent {
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: () => {
-          this.successMessage.set('Cash transfer requested. It will affect session balances after the receiving teller accepts it.');
+          this.feedback.success('Cash transfer requested. It will affect session balances after the receiving teller accepts it.');
           this.transferAmount = '';
           this.transferReason = '';
-          this.load();
+          void this.router.navigateByUrl('/branches/teller-transfers/index');
         },
         error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
       });
   }
 
-  protected resolveTransfer(transfer: TellerCashTransfer, action: 'accept' | 'cancel'): void {
+  protected async resolveTransfer(transfer: TellerCashTransfer, action: 'accept' | 'cancel'): Promise<void> {
     if (transfer.status !== 'Pending' || this.transferActionId()) return;
     if (action === 'accept' && transfer.toTellerUserId !== this.currentUserId) return;
     if (action === 'cancel' && transfer.fromTellerUserId !== this.currentUserId) return;
-    if (!window.confirm(`${action === 'accept' ? 'Accept' : 'Cancel'} this cash transfer?`)) return;
+    if (!await this.feedback.confirm(
+      `${action === 'accept' ? 'Accept' : 'Cancel'} cash transfer?`,
+      action === 'accept'
+        ? 'Accept this transfer and update the teller session balances.'
+        : 'Cancel this pending cash transfer?',
+      `${action === 'accept' ? 'Accept' : 'Cancel'} transfer`,
+    )) return;
 
     this.transferActionId.set(transfer.id);
     this.errorMessage.set(null);
-    this.successMessage.set(null);
     const request = action === 'accept'
       ? this.api.acceptCashTransfer(transfer.id)
       : this.api.cancelCashTransfer(transfer.id);
     request.pipe(finalize(() => this.transferActionId.set(null))).subscribe({
       next: () => {
-        this.successMessage.set(`Cash transfer ${action === 'accept' ? 'accepted' : 'cancelled'}.`);
+        this.feedback.success(`Cash transfer ${action === 'accept' ? 'accepted' : 'cancelled'}.`);
         this.load();
       },
       error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
     });
   }
 
-  protected beginClose(session: TellerSession): void {
+  protected async close(session: TellerSession): Promise<void> {
     if (session.isClosed || session.tellerUserId !== this.currentUserId || this.closingId()) return;
-    this.closeFormSessionId.set(
-      this.closeFormSessionId() === session.id ? null : session.id,
-    );
-    this.closingCash = session.expectedClosingCash;
-    this.varianceReason = '';
-  }
-
-  protected close(session: TellerSession): void {
-    if (session.isClosed || session.tellerUserId !== this.currentUserId || this.closingId()) return;
-    if (!window.confirm(`Close your teller session for ${session.branchName} on ${session.businessDate}?`)) return;
-
     this.closingId.set(session.id);
+    let closingDetails: { closingCash: string; varianceReason: string } | null;
+    try {
+      closingDetails = await this.feedback.requestTellerSessionClose(
+        session.branchName,
+        session.businessDate,
+        session.expectedClosingCash,
+        session.currencyCode,
+      );
+    } catch (error) {
+      this.closingId.set(null);
+      this.errorMessage.set('The close confirmation could not be opened. Please try again.');
+      throw error;
+    }
+    if (!closingDetails) {
+      this.closingId.set(null);
+      return;
+    }
+
     this.errorMessage.set(null);
-    this.successMessage.set(null);
-    this.api.close(session.id, this.closingCash.trim(), this.varianceReason.trim())
+    this.api.close(session.id, closingDetails.closingCash, closingDetails.varianceReason)
       .pipe(finalize(() => this.closingId.set(null)))
       .subscribe({
         next: () => {
-          this.successMessage.set('Teller session closed and cash count recorded.');
-          this.closeFormSessionId.set(null);
+          this.feedback.success('Teller session closed and cash count recorded.');
           this.load();
         },
         error: (error: unknown) => this.errorMessage.set(this.describeError(error)),

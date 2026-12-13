@@ -1,13 +1,14 @@
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { AppIconComponent } from '../shared/app-icon.component';
 import { CheckboxFieldComponent } from '../shared/forms/checkbox-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { StaffAccessPageComponent } from './staff-access-page.component';
 
 @Component({
   selector: 'app-role-create-page',
-  imports: [FormsModule, RouterLink, CheckboxFieldComponent, TextFieldComponent],
+  imports: [FormsModule, RouterLink, AppIconComponent, CheckboxFieldComponent, TextFieldComponent],
   templateUrl: './role-create-page.component.html',
 })
 export class RoleCreatePageComponent extends StaffAccessPageComponent {

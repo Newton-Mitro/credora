@@ -208,10 +208,8 @@ export class ThemeService {
     this.customColors.set({});
   }
 
-  updateColor(key: ColorKey, event: Event): void {
-    const input = event.target;
-    if (!(input instanceof HTMLInputElement)) return;
-    this.customColors.update((current) => ({ ...current, [key]: input.value }));
+  updateColor(key: ColorKey, value: string): void {
+    this.customColors.update((current) => ({ ...current, [key]: value }));
   }
 
   resetColors(): void {

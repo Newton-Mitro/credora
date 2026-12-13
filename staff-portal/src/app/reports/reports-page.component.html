@@ -270,11 +270,11 @@
       <div class="flex flex-wrap items-end gap-3">
         <label class="grid gap-1.5 text-xs font-medium">
           From date
-          <input type="date" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary" [value]="fromDate()" (change)="updateFromDate($event)">
+          <input type="date" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm max-[600px]:text-base text-foreground focus-visible:outline-2 focus-visible:outline-primary" [value]="fromDate()" (change)="updateFromDate($event)">
         </label>
         <label class="grid gap-1.5 text-xs font-medium">
           To date
-          <input type="date" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary" [value]="toDate()" (change)="updateToDate($event)">
+          <input type="date" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm max-[600px]:text-base text-foreground focus-visible:outline-2 focus-visible:outline-primary" [value]="toDate()" (change)="updateToDate($event)">
         </label>
         <button type="button" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-semibold text-sidebar-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" [disabled]="invalidExportDates() || exporting()" (click)="exportTrialBalance()">
           <app-icon name="arrowRight" />

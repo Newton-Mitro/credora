@@ -40,7 +40,7 @@
   }
 
   @if (canRead() && activeSection() === 'suppliers') {
-    <div class="overflow-x-auto rounded-2xl border border-border bg-surface">
+    <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
       <table class="w-full text-left text-sm">
         <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Code</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Contact</th><th class="px-4 py-3">Status</th></tr></thead>
         <tbody>@for (supplier of suppliers(); track supplier.id) { <tr class="border-b border-border/60"><td class="px-4 py-3 font-semibold">{{ supplier.code }}</td><td class="px-4 py-3">{{ supplier.name }}</td><td class="px-4 py-3">{{ supplier.contactName || supplier.email || '-' }}</td><td class="px-4 py-3">{{ supplier.isActive ? 'Active' : 'Inactive' }}</td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="4">No suppliers configured.</td></tr> }</tbody>
@@ -49,7 +49,7 @@
   }
 
   @if (canRead() && activeSection() === 'locations') {
-    <div class="overflow-x-auto rounded-2xl border border-border bg-surface">
+    <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
       <table class="w-full text-left text-sm">
         <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Code</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Address</th><th class="px-4 py-3">Status</th></tr></thead>
         <tbody>@for (location of locations(); track location.id) { <tr class="border-b border-border/60"><td class="px-4 py-3 font-semibold">{{ location.code }}</td><td class="px-4 py-3">{{ location.name }}</td><td class="px-4 py-3">{{ location.address || '-' }}</td><td class="px-4 py-3">{{ location.isActive ? 'Active' : 'Inactive' }}</td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="4">No stock locations configured.</td></tr> }</tbody>
@@ -58,7 +58,7 @@
   }
 
   @if (canRead() && activeSection() === 'items') {
-    <div class="overflow-x-auto rounded-2xl border border-border bg-surface">
+    <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
       <table class="w-full text-left text-sm">
         <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Code</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Unit</th><th class="px-4 py-3">Valuation</th><th class="px-4 py-3 text-right">Unit cost</th><th class="px-4 py-3 text-right">Reorder</th></tr></thead>
         <tbody>@for (item of items(); track item.id) { <tr class="border-b border-border/60"><td class="px-4 py-3 font-semibold">{{ item.code }}</td><td class="px-4 py-3">{{ item.name }}</td><td class="px-4 py-3">{{ item.unitCode }}</td><td class="px-4 py-3">{{ item.valuationMethod === 0 ? 'Weighted average' : 'FIFO' }}</td><td class="px-4 py-3 text-right tabular-nums">{{ item.unitCost }}</td><td class="px-4 py-3 text-right tabular-nums">{{ item.reorderLevel }}</td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="6">No inventory items configured.</td></tr> }</tbody>
