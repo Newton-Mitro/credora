@@ -13,13 +13,24 @@ Credora is a multi-organization co-operative credit-union management platform.
 
 ## Local development
 
-Requirements: .NET 10 SDK, Node.js 22+, npm, and native PostgreSQL.
+Requirements: .NET 10 SDK, Node.js 22+, npm, native PostgreSQL, and ClamAV for
+customer document uploads and downloads.
 
 ```bash
 dotnet build Credora.slnx
 dotnet run --project src/Credora.Api
 cd staff-portal && npm start
 ```
+
+For local development, start ClamAV on the API's default loopback address:
+
+```bash
+docker run --detach --name credora-documents-clamav --restart unless-stopped \
+  -p 127.0.0.1:3310:3310 clamav/clamav:stable
+```
+
+The scanner must finish initializing before document uploads and downloads are
+available. Stop it with `docker stop credora-documents-clamav`.
 
 Configure the PostgreSQL connection in `src/Credora.Api/appsettings.Development.json`
 or through the `ConnectionStrings__Credora` environment variable.

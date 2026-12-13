@@ -24,9 +24,9 @@
     <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ pageError() }}</div>
   }
 
-  <section class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+  <section class="space-y-4">
       @if (selectedCustomer(); as customer) {
-        <article class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm xl:col-span-2">
+        <article class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
           <div class="border-b border-border bg-gradient-to-br from-primary/10 via-surface to-accent/40 p-5 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-4">
               <div class="flex min-w-0 items-center gap-4">
@@ -36,7 +36,6 @@
                 <div class="min-w-0">
                   <p class="mb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-primary">{{ customerTypeLabel(customer.customerType) }} customer</p>
                   <h2 class="m-0 break-words text-2xl font-semibold tracking-tight">{{ customerName(customer) }}</h2>
-                  <p class="mb-0 mt-1 break-all text-sm text-muted">{{ customer.email || customer.phone || 'No contact details provided' }}</p>
                 </div>
               </div>
               <span class="rounded-full border px-3 py-1.5 text-xs font-semibold" [class]="statusClasses(customer.status)">
@@ -68,6 +67,8 @@
           </nav>
         </article>
 
+        <div class="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(18rem,.85fr)]">
+          <div class="min-w-0 space-y-4">
         <article id="addresses" class="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 shadow-sm">
           <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -302,6 +303,8 @@
           }
         </article>
 
+          </div>
+          <aside class="min-w-0 space-y-4" aria-label="KYC and customer history">
         <article id="activity" class="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 shadow-sm">
           <div class="mb-4 flex items-center justify-between gap-3">
             <div>
@@ -415,10 +418,12 @@
             </ol>
           }
         </article>
+          </aside>
+        </div>
       } @else if (isLoadingProfile()) {
-        <div class="grid min-h-64 place-items-center rounded-2xl border border-border bg-surface text-sm text-muted">Loading customer profile…</div>
+        <div class="grid min-h-64 w-full place-items-center rounded-2xl border border-border bg-surface text-sm text-muted">Loading customer profile…</div>
       } @else {
-        <div class="grid min-h-64 place-items-center rounded-2xl border border-border bg-surface px-6 text-center">
+        <div class="grid min-h-64 w-full place-items-center rounded-2xl border border-border bg-surface px-6 text-center">
           <p class="m-0 text-sm text-muted">This customer profile could not be found.</p>
         </div>
       }
