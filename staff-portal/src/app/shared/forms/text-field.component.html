@@ -1,6 +1,6 @@
-<div class="credora-field">
+<div>
   @if (label) {
-    <label [for]="id" [class]="'credora-field-label ' + labelClass">
+    <label [for]="id" [class]="'mb-1.5 block text-xs font-semibold text-foreground ' + labelClass">
       {{ label }}
       @if (required) { <span aria-hidden="true" class="text-primary">*</span> }
     </label>
@@ -23,7 +23,7 @@
       [attr.step]="step"
       [required]="required"
       [disabled]="isDisabled"
-      [class]="('credora-field-control ' + controlClass).trim()"
+      [class]="('block min-h-[2.625rem] w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground transition-[border-color,box-shadow] duration-150 placeholder:text-muted/70 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:text-muted disabled:opacity-70 ' + controlClass).trim()"
       [class.uppercase]="uppercase"
       [attr.aria-label]="ariaLabel || null"
       [attr.aria-invalid]="invalid ? 'true' : null"
@@ -34,6 +34,6 @@
     <ng-content select="[field-trailing]" />
   </span>
   @if (hint) {
-    <span [id]="id + '-hint'" class="credora-field-hint">{{ hint }}</span>
+    <span [id]="id + '-hint'" class="mt-1.5 block text-xs font-normal leading-5 text-muted">{{ hint }}</span>
   }
 </div>

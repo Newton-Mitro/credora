@@ -4,7 +4,7 @@
     <p class="mb-0 mt-2 text-sm text-muted">Select an assigned organization to view its member certificate.</p>
   </section>
 } @else {
-  <div class="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
+  <div class="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
     <a routerLink="/members/index" class="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground">Back to members</a>
     <button
       type="button"
@@ -19,7 +19,7 @@
   } @else if (errorMessage()) {
     <section class="rounded-2xl border border-secondary/40 bg-secondary/15 p-5 text-sm" role="alert">{{ errorMessage() }}</section>
   } @else if (certificate(); as item) {
-    <article class="certificate-shell mx-auto max-w-4xl rounded-2xl border border-border bg-surface p-8 shadow-sm sm:p-12">
+    <article class="mx-auto max-w-4xl rounded-2xl border border-border bg-surface p-8 shadow-sm print:m-0 print:max-w-none print:border-0 print:shadow-none sm:p-12">
       <header class="border-b border-border pb-6 text-center">
         <p class="mb-2 text-xs font-semibold uppercase tracking-[.18em] text-primary">{{ item.organizationCode }}</p>
         <h1 class="m-0 text-2xl font-semibold tracking-tight sm:text-3xl">{{ item.organizationName }}</h1>

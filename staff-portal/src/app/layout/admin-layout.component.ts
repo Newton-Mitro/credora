@@ -1,17 +1,18 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { AppIconComponent, AppIconName } from '../shared/app-icon.component';
 import { SelectFieldComponent } from '../shared/forms/select-field.component';
 import { AuthService } from '../auth/auth.service';
 import { ThemeService } from '../theme/theme.service';
+import { SidebarNavLinkComponent } from './sidebar-nav-link.component';
 
 @Component({
   selector: 'app-admin-layout',
-  imports: [FormsModule, RouterLink, AppIconComponent, SelectFieldComponent],
+  imports: [FormsModule, AppIconComponent, SelectFieldComponent, SidebarNavLinkComponent],
   templateUrl: './admin-layout.component.html',
 })
 export class AdminLayoutComponent {

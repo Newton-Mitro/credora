@@ -1,5 +1,6 @@
 using Credora.Api.Contracts;
 using Credora.Api.Authorization;
+using Credora.Api.Accounting;
 using Credora.Domain.Organizations;
 using Credora.Infrastructure.Data;
 using Credora.Infrastructure.Identity;
@@ -146,6 +147,7 @@ public sealed class OrganizationsController(
         organizationContext.SetOrganization(organization.Id);
         db.OrganizationRoles.Add(OrganizationPermissionCatalog.CreateOwnerRole(organization.Id));
         db.OrganizationRoles.AddRange(DefaultOrganizationRoleCatalog.CreateForOrganization(organization.Id));
+        db.ChartOfAccounts.AddRange(DefaultChartOfAccountsCatalog.CreateForOrganization(organization.Id));
         await db.SaveChangesAsync(cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = organization.Id }, organization);
     }

@@ -2,7 +2,7 @@
   <div class="fixed inset-0 z-20 grid place-items-center bg-black/60 p-4" role="presentation" (click)="theme.closeAppearance()">
     <section
       id="appearance-popup"
-      class="theme-scrollbar max-h-[calc(100dvh-32px)] w-full max-w-[760px] overflow-auto rounded-xl border border-border bg-surface p-6 text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_28%)] max-[520px]:p-4"
+      class="max-h-[calc(100dvh-32px)] w-full max-w-[760px] overflow-auto rounded-xl border border-border bg-surface p-6 text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_28%)] [scrollbar-color:var(--color-border)_var(--color-surface)] [&::-webkit-scrollbar-track]:bg-surface [&::-webkit-scrollbar-thumb]:border-surface max-[520px]:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="theme-title"
@@ -47,7 +47,7 @@
 
       <fieldset class="mt-6 min-w-0 border-0 p-0">
         <legend class="mb-2.5 text-sm font-semibold">Color scheme</legend>
-        <div class="theme-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-1">
+        <div class="flex flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-color:var(--color-border)_var(--color-surface)] [&::-webkit-scrollbar-track]:bg-surface [&::-webkit-scrollbar-thumb]:border-surface">
           @for (scheme of theme.schemes; track scheme.id) {
             <button
               type="button"

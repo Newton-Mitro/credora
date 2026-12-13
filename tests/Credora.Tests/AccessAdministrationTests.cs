@@ -1,10 +1,12 @@
 using Credora.Api.Contracts;
 using Credora.Api.Controllers;
 using Credora.Api.Authorization;
+using Credora.Api.Accounting;
 using Credora.Infrastructure.Data;
 using Credora.Infrastructure.Identity;
 using Credora.Infrastructure.Organization;
 using Credora.Domain.Organizations;
+using Credora.Domain.Accounting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -171,6 +173,49 @@ public sealed class AccessAdministrationTests
         Assert.DoesNotContain(
             defaultRoles.SelectMany(x => x.Permissions),
             x => restrictedPermissions.Contains(x.PermissionCode));
+    }
+
+    [Fact]
+    public async Task OrganizationCreationSeedsCooperativeChartOfAccounts()
+    {
+        var context = new RequestOrganizationContext();
+        var options = new DbContextOptionsBuilder<CredoraDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = CreateDbContext(options, context);
+
+        var result = await new OrganizationsController(db, context).Create(
+            new CreateOrganizationRequest(
+                "COOP-CHART",
+                "Cooperative Chart",
+                null,
+                null,
+                null,
+                null,
+                "BDT",
+                10),
+            CancellationToken.None);
+
+        Assert.IsType<CreatedAtActionResult>(result.Result);
+        var organization = await db.Organizations.SingleAsync();
+        var accounts = await db.ChartOfAccounts
+            .Where(account => account.OrganizationId == organization.Id)
+            .ToDictionaryAsync(account => account.Code);
+
+        Assert.Equal(
+            DefaultChartOfAccountsCatalog.All.Select(account => account.Code).Order().ToArray(),
+            accounts.Keys.Order().ToArray());
+        foreach (var template in DefaultChartOfAccountsCatalog.All)
+        {
+            var account = accounts[template.Code];
+            Assert.Equal(template.Name, account.Name);
+            Assert.Equal(template.AccountType, account.AccountType);
+            Assert.Equal(template.NormalBalance, account.NormalBalance);
+            Assert.Equal(template.AllowDirectPosting, account.AllowDirectPosting);
+            Assert.Equal(
+                template.ParentCode is null ? null : accounts[template.ParentCode].Id,
+                account.ParentAccountId);
+        }
     }
 
     [Fact]

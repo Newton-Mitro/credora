@@ -134,6 +134,12 @@ roles. The `SeedDefaultOrganizationRoles` migration creates these roles for
 existing organizations. They are not assigned automatically; owner and
 approval permissions remain excluded from the presets.
 
+New organizations also receive a cooperative starter chart of accounts with
+standard asset, liability, equity, income, and expense groups, including
+member deposits, share capital, and loan accounts. The
+`SeedDefaultChartOfAccounts` migration adds it only to existing organizations
+that have no chart accounts; customized charts are left unchanged.
+
 Seat usage is the total of active assignments for active users with verified
 email and pending invitations. The owner's active assignment or pending invite
 consumes one seat. Invitations reserve seats; expired or revoked invitations

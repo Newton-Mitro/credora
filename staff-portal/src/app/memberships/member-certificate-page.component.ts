@@ -11,7 +11,6 @@ import { MemberCertificate, MembersApiService } from './members-api.service';
   selector: 'app-member-certificate-page',
   imports: [DatePipe, RouterLink],
   templateUrl: './member-certificate-page.component.html',
-  styleUrl: './member-certificate-page.component.css',
 })
 export class MemberCertificatePageComponent {
   private readonly auth = inject(AuthService);
