@@ -15,7 +15,7 @@
     <app-text-field id="general-ledger-from-date" name="fromDate" label="Posting date from" type="date" [(ngModel)]="filters.fromDate" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
     <app-text-field id="general-ledger-to-date" name="toDate" label="Posting date to" type="date" [(ngModel)]="filters.toDate" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
     <app-text-field class="md:col-span-2" id="general-ledger-search" name="search" label="Account, reference, or description" maxlength="100" [(ngModel)]="filters.search" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
-    <div class="md:col-span-4">
+    <div class="md:col-span-4 flex justify-end">
       <button type="submit" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground">Apply filters</button>
     </div>
   </form>

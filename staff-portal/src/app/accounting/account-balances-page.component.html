@@ -1,49 +1,41 @@
-<section class="mb-6">
-  <div class="flex items-start gap-3">
-    <span class="grid size-11 shrink-0 place-items-center rounded-2xl border border-border bg-surface text-lg text-primary shadow-sm"><app-icon name="wallet" /></span>
-    <div>
-      <p class="mb-1 text-xs font-medium uppercase tracking-[.14em] text-primary">Accounting</p>
-      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Account balances</h1>
-      <p class="mb-0 mt-2 text-sm text-muted">Review opening, period movement, and closing balances by chart-of-accounts entry.</p>
-    </div>
-  </div>
+<section class="mb-4">
+  <p class="mb-1 text-xs font-medium uppercase tracking-[.14em] text-primary">Accounting</p>
+  <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Account balances</h1>
+  <p class="mb-0 mt-1 text-sm text-muted">Opening, period movement, and closing balances by account.</p>
 </section>
 
 @if (errorMessage()) {
-  <div class="mb-5 flex items-center gap-2 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert"><app-icon name="bell" />{{ errorMessage() }}</div>
+  <div class="mb-4 flex items-center gap-2 rounded-xl border border-secondary/40 bg-secondary/15 px-3 py-2.5 text-sm" role="alert"><app-icon name="bell" />{{ errorMessage() }}</div>
 }
 
-<section class="mb-5 rounded-2xl border border-border bg-surface p-5 shadow-sm">
-  <form class="grid gap-4 md:grid-cols-4" (ngSubmit)="load()">
-    <app-text-field id="account-balances-from-date" name="fromDate" label="Period from" type="date" [(ngModel)]="filters.fromDate" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
-    <app-text-field id="account-balances-to-date" name="toDate" label="Period to" type="date" [(ngModel)]="filters.toDate" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
-    <app-text-field class="md:col-span-2" id="account-balances-search" name="search" label="Account code or name" maxlength="100" [(ngModel)]="filters.search" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
-    <div class="md:col-span-4">
-      <button type="submit" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"><app-icon name="search" />Apply filters</button>
+<section class="mb-4 rounded-2xl border border-border bg-surface p-4 shadow-sm">
+  <form class="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_auto]" (ngSubmit)="load()">
+    <app-text-field id="account-balances-from-date" name="fromDate" label="Period from" type="date" [(ngModel)]="filters.fromDate" controlClass="rounded-lg border border-border bg-background px-2.5 py-2 text-sm" />
+    <app-text-field id="account-balances-to-date" name="toDate" label="Period to" type="date" [(ngModel)]="filters.toDate" controlClass="rounded-lg border border-border bg-background px-2.5 py-2 text-sm" />
+    <app-text-field id="account-balances-search" name="search" label="Account code or name" maxlength="100" [(ngModel)]="filters.search" controlClass="rounded-lg border border-border bg-background px-2.5 py-2 text-sm" />
+    <div class="flex justify-end sm:col-span-2 lg:col-span-1">
+      <button type="submit" class="inline-flex items-center gap-2 rounded-lg border border-primary bg-primary px-3 py-2 text-sm font-semibold text-sidebar-foreground"><app-icon name="search" />Apply</button>
     </div>
   </form>
 </section>
 
 @if (!loading() && chartRows().length > 0) {
-  <section class="mb-5 rounded-2xl border border-border bg-surface p-5 shadow-sm" aria-label="Largest account balances chart">
-    <div class="mb-5 flex items-start justify-between gap-3">
+  <section class="mb-4 rounded-2xl border border-border bg-surface p-4 shadow-sm" aria-label="Largest account balances chart">
+    <div class="mb-3 flex items-start justify-between gap-3">
       <div>
-        <h2 class="m-0 flex items-center gap-2 text-base font-semibold">
-          <span class="grid size-8 place-items-center rounded-lg bg-accent text-primary"><app-icon name="chartColumn" /></span>
-          Largest closing balances
-        </h2>
-        <p class="mb-0 mt-1 text-xs text-muted">Top accounts by absolute closing balance in the filtered results.</p>
+        <h2 class="m-0 text-sm font-semibold">Largest closing balances</h2>
+        <p class="mb-0 mt-0.5 text-xs text-muted">Top accounts by absolute balance.</p>
       </div>
-      <span class="rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-medium text-muted">Top {{ chartRows().length }}</span>
+      <span class="rounded-full border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-muted">Top {{ chartRows().length }}</span>
     </div>
-    <div class="space-y-4" role="img" aria-label="Horizontal bar chart of the largest account closing balances">
+    <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2" role="img" aria-label="Horizontal bar chart of the largest account closing balances">
       @for (row of chartRows(); track row.accountId) {
         <div>
-          <div class="mb-1.5 flex items-center justify-between gap-3 text-xs">
+          <div class="mb-1 flex items-center justify-between gap-3 text-xs">
             <span class="min-w-0 truncate font-medium">{{ row.accountCode }} · {{ row.accountName }}</span>
             <span class="shrink-0 tabular-nums text-muted">{{ row.closingBalance }}</span>
           </div>
-          <div class="h-2.5 overflow-hidden rounded-full bg-background">
+          <div class="h-2 overflow-hidden rounded-full bg-background">
             <div class="h-full rounded-full bg-gradient-to-r from-primary to-primary/65 transition-[width] duration-500" [style.width.%]="row.width"></div>
           </div>
         </div>
@@ -54,9 +46,9 @@
 
 <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
   @if (loading()) {
-    <div class="grid min-h-48 place-items-center text-sm text-muted">Loading account balances…</div>
+    <div class="grid min-h-36 place-items-center text-sm text-muted">Loading account balances…</div>
   } @else if (rows().length === 0) {
-    <div class="grid min-h-48 place-items-center px-5 text-center">
+    <div class="grid min-h-36 place-items-center px-5 text-center">
       <p class="m-0 text-sm text-muted">No active accounts match the filters.</p>
     </div>
   } @else {
@@ -64,26 +56,28 @@
       <table class="w-full border-collapse text-left text-sm">
         <thead class="bg-background/70 text-xs text-muted">
           <tr>
-            <th class="px-5 py-3 font-medium">Account</th>
-            <th class="px-5 py-3 font-medium">Type / normal</th>
-            <th class="px-5 py-3 text-right font-medium">Opening</th>
-            <th class="px-5 py-3 text-right font-medium">Period debits</th>
-            <th class="px-5 py-3 text-right font-medium">Period credits</th>
-            <th class="px-5 py-3 text-right font-medium">Closing</th>
+            <th class="px-3 py-2.5 font-medium">Account</th>
+            <th class="px-3 py-2.5 font-medium">Type / normal</th>
+            <th class="px-3 py-2.5 text-right font-medium">Opening</th>
+            <th class="px-3 py-2.5 text-right font-medium">Period debits</th>
+            <th class="px-3 py-2.5 text-right font-medium">Period credits</th>
+            <th class="px-3 py-2.5 text-right font-medium">Closing</th>
           </tr>
         </thead>
         <tbody>
           @for (row of rows(); track row.accountId) {
             <tr class="border-t border-border">
-              <td class="px-5 py-4">
-                <p class="m-0 font-medium">{{ row.accountCode }}</p>
-                <p class="mb-0 mt-1 text-xs text-muted">{{ row.accountName }}</p>
+              <td class="min-w-56 px-3 py-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="shrink-0 font-mono text-xs font-medium">{{ row.accountCode }}</span>
+                  <span class="truncate text-xs text-muted">{{ row.accountName }}</span>
+                </div>
               </td>
-              <td class="px-5 py-4">{{ accountTypeLabel(row.accountType) }} / {{ normalBalanceLabel(row.normalBalance) }}</td>
-              <td class="px-5 py-4 text-right">{{ row.openingBalance }}</td>
-              <td class="px-5 py-4 text-right">{{ row.periodDebits }}</td>
-              <td class="px-5 py-4 text-right">{{ row.periodCredits }}</td>
-              <td class="px-5 py-4 text-right font-semibold">{{ row.closingBalance }}</td>
+              <td class="whitespace-nowrap px-3 py-2.5 text-xs">{{ accountTypeLabel(row.accountType) }} / {{ normalBalanceLabel(row.normalBalance) }}</td>
+              <td class="whitespace-nowrap px-3 py-2.5 text-right text-xs tabular-nums">{{ row.openingBalance }}</td>
+              <td class="whitespace-nowrap px-3 py-2.5 text-right text-xs tabular-nums">{{ row.periodDebits }}</td>
+              <td class="whitespace-nowrap px-3 py-2.5 text-right text-xs tabular-nums">{{ row.periodCredits }}</td>
+              <td class="whitespace-nowrap px-3 py-2.5 text-right text-xs font-semibold tabular-nums">{{ row.closingBalance }}</td>
             </tr>
           }
         </tbody>

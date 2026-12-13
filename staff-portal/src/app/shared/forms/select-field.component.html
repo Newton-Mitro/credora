@@ -1,6 +1,6 @@
 <div>
   @if (label) {
-    <label [for]="id" class="mb-1.5 block text-xs font-semibold text-foreground">
+    <label [for]="id" class="mb-1.5 block min-h-5 text-xs font-semibold leading-5 text-foreground">
       {{ label }}
       @if (required) { <span aria-hidden="true" class="text-primary">*</span> }
     </label>
@@ -17,7 +17,7 @@
       [attr.aria-activedescendant]="!showSearch && isOpen ? activeOptionId : null"
       [attr.aria-describedby]="hint ? id + '-hint' : null"
       [attr.aria-required]="required"
-      [attr.aria-label]="label ? null : id"
+      [attr.aria-label]="label ? null : (ariaLabel || id)"
       [class]="('block min-h-[2.625rem] w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground transition-[border-color,box-shadow] duration-150 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:text-muted disabled:opacity-70 flex items-center justify-between gap-3 text-left ' + controlClass).trim()"
       [disabled]="isDisabled"
       (click)="toggleDropdown()"

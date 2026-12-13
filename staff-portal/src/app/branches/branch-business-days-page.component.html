@@ -1,9 +1,14 @@
-<section class="mb-6">
-  <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Branch operations</p>
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
   <div>
+    <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Branch operations</p>
     <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Business days</h1>
     <p class="mb-0 mt-2 text-sm text-muted">Open one business day at a time for each branch, then close it before starting a later day.</p>
   </div>
+  @if (canOpen) {
+    <a routerLink="/branches/business-days/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:opacity-90">
+      Open business day
+    </a>
+  }
 </section>
 
 @if (errorMessage()) {
@@ -13,30 +18,12 @@
   <div class="mb-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success" role="status">{{ successMessage() }}</div>
 }
 
-<section class="mb-5 grid gap-5 lg:grid-cols-2">
-  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <h2 class="m-0 text-lg font-semibold">Open a business day</h2>
-    <p class="mb-4 mt-1 text-xs text-muted">The date must be later than the branch’s most recently recorded business day.</p>
-    <p class="mb-4 rounded-lg bg-primary/5 px-3 py-2 text-xs text-muted">Branch-day closure snapshots expected and counted teller cash, including net variance and the number of sessions with a discrepancy. A different authorized staff member must acknowledge discrepancies with a note before closing; the teller cannot acknowledge their own variance.</p>
-    @if (canOpen) {
-      <form class="grid gap-4 sm:grid-cols-2" #openForm="ngForm" (ngSubmit)="open(openForm)">
-        <app-select-field id="business-day-branch" name="branchId" label="Branch" [options]="activeBranchOptions()" [(ngModel)]="selectedBranchId" required placeholder="Choose a branch" />
-        <app-text-field id="business-day-date" name="businessDate" label="Business date" type="date" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" [(ngModel)]="businessDate" required />
-        <div class="sm:col-span-2">
-          <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
-            {{ saving() ? 'Opening…' : 'Open business day' }}
-          </button>
-        </div>
-      </form>
-    } @else {
-      <p class="m-0 text-sm text-muted">You have read-only access to business-day history.</p>
-    }
-  </section>
-
-  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <h2 class="m-0 text-lg font-semibold">Filter history</h2>
-    <app-select-field class="mt-4" id="business-day-filter-branch" name="filterBranchId" label="Branch" [options]="branchFilterOptions()" [(ngModel)]="selectedBranchId" (ngModelChange)="changeBranch()" />
-  </section>
+<section class="mb-5 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm">
+  <div>
+    <h2 class="m-0 text-sm font-semibold">Filter history</h2>
+    <p class="mb-0 mt-1 text-xs text-muted">View recorded business days for a specific branch or all branches.</p>
+  </div>
+  <app-select-field class="w-full sm:max-w-sm" id="business-day-filter-branch" name="filterBranchId" label="Branch" [options]="branchFilterOptions()" [(ngModel)]="selectedBranchId" (ngModelChange)="changeBranch()" />
 </section>
 
 <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">

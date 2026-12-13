@@ -197,6 +197,7 @@ export class AdminLayoutComponent {
   protected isSidebarRouteActive(
     item:
       | 'dashboard'
+      | 'reports'
       | 'organizations'
       | 'branches'
       | 'business-days'
@@ -237,6 +238,8 @@ export class AdminLayoutComponent {
     switch (item) {
       case 'dashboard':
         return path === '/';
+      case 'reports':
+        return path === '/reports';
       case 'organizations':
         return this.matchesResourceRoute(path, '/admin/organizations');
       case 'branches':
@@ -246,9 +249,9 @@ export class AdminLayoutComponent {
           path !== '/branches/teller-cash-transactions' &&
           this.matchesResourceRoute(path, '/branches');
       case 'business-days':
-        return path === '/branches/business-days';
+        return this.matchesResourceRoute(path, '/branches/business-days');
       case 'teller-sessions':
-        return path === '/branches/teller-sessions';
+        return this.matchesResourceRoute(path, '/branches/teller-sessions');
       case 'teller-transfers':
         return path === '/branches/teller-transfers';
       case 'teller-cash-transactions':
@@ -279,7 +282,7 @@ export class AdminLayoutComponent {
       case 'chart-of-accounts':
         return path === '/accounting/chart-of-accounts';
       case 'journal-vouchers':
-        return path === '/accounting/journal-vouchers';
+        return this.matchesResourceRoute(path, '/accounting/journal-vouchers');
       case 'general-ledger':
         return path === '/accounting/general-ledger';
       case 'trial-balance':
@@ -289,25 +292,25 @@ export class AdminLayoutComponent {
       case 'account-balances':
         return path === '/accounting/account-balances';
       case 'accounting-periods':
-        return path === '/accounting/periods';
+        return this.matchesResourceRoute(path, '/accounting/periods');
       case 'inventory':
         return path === '/inventory';
       case 'inventory-suppliers':
-        return path === '/inventory/suppliers';
+        return this.matchesResourceRoute(path, '/inventory/suppliers');
       case 'inventory-locations':
-        return path === '/inventory/locations';
+        return this.matchesResourceRoute(path, '/inventory/locations');
       case 'inventory-items':
-        return path === '/inventory/items';
+        return this.matchesResourceRoute(path, '/inventory/items');
       case 'hr':
         return path === '/hr';
       case 'hr-employees':
-        return path === '/hr/employees';
+        return this.matchesResourceRoute(path, '/hr/employees');
       case 'hr-payroll':
         return path === '/hr/payroll';
       case 'notification-templates':
-        return path === '/notifications/templates';
+        return this.matchesResourceRoute(path, '/notifications/templates');
       case 'notification-delivery':
-        return path === '/notifications/delivery';
+        return this.matchesResourceRoute(path, '/notifications/delivery');
       case 'profile':
         return path === '/account/profile';
       case 'security':
@@ -350,10 +353,20 @@ export class AdminLayoutComponent {
       { path: '/customers', title: 'Customers', icon: 'addressCard', createTitle: 'Create customer' },
       { path: '/membership-applications', title: 'Membership applications', icon: 'fileCheck', createTitle: 'New membership application' },
       { path: '/members', title: 'Members', icon: 'userCheck' },
-      { path: '/branches/business-days', title: 'Business days', icon: 'calendar' },
+      {
+        path: '/branches/business-days',
+        title: 'Business days',
+        icon: 'calendar',
+        createTitle: 'Open business day',
+      },
       { path: '/branches/teller-transfers', title: 'Cash transfers', icon: 'moneyTransfer' },
       { path: '/branches/teller-cash-transactions', title: 'Cash transactions', icon: 'moneyTransfer' },
-      { path: '/branches/teller-sessions', title: 'Teller sessions', icon: 'moneyTransfer' },
+      {
+        path: '/branches/teller-sessions',
+        title: 'Teller sessions',
+        icon: 'moneyTransfer',
+        createTitle: 'Open teller session',
+      },
       { path: '/branches', title: 'Branches', icon: 'location', createTitle: 'Create branch' },
       { path: '/share-products', title: 'Share products', icon: 'coins', createTitle: 'Create share product', editTitle: 'Edit share product' },
       { path: '/deposit-products', title: 'Deposit products', icon: 'piggyBank', createTitle: 'Create deposit product', editTitle: 'Edit deposit product' },
@@ -361,21 +374,63 @@ export class AdminLayoutComponent {
       { path: '/loan-products', title: 'Loan products', icon: 'moneyWave', createTitle: 'Create loan product', editTitle: 'Edit loan product' },
       { path: '/loan-applications', title: 'Loan applications', icon: 'fileCheck', createTitle: 'Create loan application', editTitle: 'Edit loan application' },
       { path: '/accounting/chart-of-accounts', title: 'Chart of accounts', icon: 'bookOpen' },
-      { path: '/accounting/journal-vouchers', title: 'Journal vouchers', icon: 'fileCheck' },
+      {
+        path: '/accounting/journal-vouchers',
+        title: 'Journal vouchers',
+        icon: 'fileCheck',
+        createTitle: 'Create journal voucher',
+        editTitle: 'Edit journal voucher',
+      },
       { path: '/accounting/general-ledger', title: 'General ledger', icon: 'chartLine' },
       { path: '/accounting/trial-balance', title: 'Trial balance', icon: 'scale' },
       { path: '/accounting/financial-statements', title: 'Financial statements', icon: 'chartColumn' },
       { path: '/accounting/account-balances', title: 'Account balances', icon: 'wallet' },
-      { path: '/accounting/periods', title: 'Accounting periods', icon: 'clock' },
-      { path: '/inventory/suppliers', title: 'Suppliers', icon: 'boxes' },
-      { path: '/inventory/locations', title: 'Inventory locations', icon: 'location' },
-      { path: '/inventory/items', title: 'Inventory items', icon: 'boxes' },
+      {
+        path: '/accounting/periods',
+        title: 'Accounting periods',
+        icon: 'clock',
+        createTitle: 'Create accounting period',
+      },
+      {
+        path: '/inventory/suppliers',
+        title: 'Suppliers',
+        icon: 'boxes',
+        createTitle: 'Create supplier',
+      },
+      {
+        path: '/inventory/locations',
+        title: 'Inventory locations',
+        icon: 'location',
+        createTitle: 'Create stock location',
+      },
+      {
+        path: '/inventory/items',
+        title: 'Inventory items',
+        icon: 'boxes',
+        createTitle: 'Create inventory item',
+      },
       { path: '/inventory', title: 'Inventory & procurement', icon: 'boxes' },
-      { path: '/hr/employees', title: 'Employees', icon: 'peopleGroup' },
+      {
+        path: '/hr/employees',
+        title: 'Employees',
+        icon: 'peopleGroup',
+        createTitle: 'Create employee',
+      },
       { path: '/hr/payroll', title: 'Payroll', icon: 'moneyTransfer' },
       { path: '/hr', title: 'HR & payroll', icon: 'peopleGroup' },
-      { path: '/notifications/templates', title: 'Notification templates', icon: 'bell' },
-      { path: '/notifications/delivery', title: 'Delivery log', icon: 'bell' },
+      {
+        path: '/notifications/templates',
+        title: 'Notification templates',
+        icon: 'bell',
+        createTitle: 'Create notification template',
+      },
+      {
+        path: '/notifications/delivery',
+        title: 'Delivery log',
+        icon: 'bell',
+        createTitle: 'Queue notification',
+      },
+      { path: '/reports', title: 'Reports', icon: 'chartColumn' },
       { path: '/account/profile', title: 'My profile', icon: 'addressCard' },
       { path: '/account/security', title: 'Security', icon: 'lock' },
       { path: '/admin/organizations', title: 'Organizations', icon: 'building', createTitle: 'Create organization' },

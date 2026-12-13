@@ -1,24 +1,28 @@
 <section class="space-y-6">
-  <div>
-    <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">Communications</p>
-    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">{{ pageTitle() }}</h1>
-    <p class="mb-0 mt-2 text-sm leading-6 text-muted">Manage message templates, delivery activity, and organization notifications.</p>
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">Communications</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">{{ pageTitle() }}</h1>
+      <p class="mb-0 mt-2 text-sm leading-6 text-muted">
+        {{ activeSection() === 'templates' ? 'Manage organization notification templates.' : 'Review notification delivery activity.' }}
+      </p>
+    </div>
+    @if (activeSection() === 'templates' && canManage()) {
+      <a routerLink="/notifications/templates/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90">
+        Create template
+      </a>
+    }
+    @if (activeSection() === 'messages' && canManage()) {
+      <a routerLink="/notifications/delivery/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90">
+        Queue notification
+      </a>
+    }
   </div>
 
   @if (error()) { <div class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{{ error() }}</div> }
   @if (success()) { <div class="rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">{{ success() }}</div> }
 
   @if (activeSection() === 'templates') {
-    @if (canManage()) {
-      <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-3" (ngSubmit)="saveTemplate()">
-        <app-text-field id="notification-template-code" name="code" label="Template code" [(ngModel)]="templateDraft.code" required controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-text-field id="notification-template-name" name="name" label="Template name" [(ngModel)]="templateDraft.name" required controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-select-field id="notification-template-channel" name="channel" label="Channel" [options]="channels" [(ngModel)]="templateDraft.channel" [searchable]="false" />
-        <app-text-field class="md:col-span-2" id="notification-template-subject" name="subject" label="Subject" [(ngModel)]="templateDraft.subject" required controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-textarea-field class="md:col-span-3" id="notification-template-body" name="body" label="Message body" [(ngModel)]="templateDraft.body" required controlClass="min-h-24 rounded-xl border border-border px-3 py-2" />
-        <button type="submit" class="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Create template</button>
-      </form>
-    }
     <div class="overflow-x-auto rounded-2xl border border-border bg-surface">
       <table class="w-full text-left text-sm">
         <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Code</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Channel</th><th class="px-4 py-3">Status</th></tr></thead>
@@ -28,19 +32,10 @@
   }
 
   @if (activeSection() === 'messages') {
-    @if (canManage()) {
-      <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-3" (ngSubmit)="enqueueMessage()">
-        <app-select-field id="notification-message-channel" name="messageChannel" label="Channel" [options]="channels" [(ngModel)]="messageDraft.channel" [searchable]="false" />
-        <app-text-field id="notification-recipient" name="recipient" label="Recipient" [(ngModel)]="messageDraft.recipient" required controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-text-field id="notification-subject" name="messageSubject" label="Subject" [(ngModel)]="messageDraft.subject" required controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-textarea-field class="md:col-span-2" id="notification-message-body" name="messageBody" label="Message body" [(ngModel)]="messageDraft.body" required controlClass="min-h-24 rounded-xl border border-border px-3 py-2" />
-        <button type="submit" class="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Queue notification</button>
-      </form>
-    }
     <div class="overflow-x-auto rounded-2xl border border-border bg-surface">
       <table class="w-full text-left text-sm">
-        <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Recipient</th><th class="px-4 py-3">Channel</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Attempts</th><th class="px-4 py-3">Actions</th></tr></thead>
-        <tbody>@for (message of messages(); track message.id) { <tr class="border-b border-border/60"><td class="px-4 py-3">{{ message.recipient }}</td><td class="px-4 py-3">{{ channelLabel(message.channel) }}</td><td class="px-4 py-3">{{ message.status }}</td><td class="px-4 py-3">{{ message.attemptCount }}</td><td class="px-4 py-3">@if (canManage() && message.status === 'Pending') { <div class="flex gap-2"><button type="button" class="rounded-lg border px-2 py-1" (click)="markSent(message)">Sent</button><button type="button" class="rounded-lg border px-2 py-1" (click)="markFailed(message)">Failed</button></div> } @else { {{ message.providerReference || message.lastError || '-' }} }</td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="5">No notifications queued.</td></tr> }</tbody>
+        <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Recipient</th><th class="px-4 py-3">Channel</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Attempts</th><th class="px-4 py-3">Actions</th></tr></thead>
+        <tbody>@for (message of messages(); track message.id) { <tr class="border-b border-border/60"><td class="px-4 py-3">{{ message.recipient }}</td><td class="px-4 py-3">{{ channelLabel(message.channel) }}</td><td class="px-4 py-3">{{ message.status }}</td><td class="px-4 py-3 text-right tabular-nums">{{ message.attemptCount }}</td><td class="px-4 py-3">@if (canManage() && message.status === 'Pending') { <div class="flex flex-wrap gap-2"><button type="button" class="rounded-lg border px-2 py-1" (click)="markSent(message)">Sent</button><button type="button" class="rounded-lg border px-2 py-1" (click)="markFailed(message)">Failed</button></div> } @else { {{ message.providerReference || message.lastError || '-' }} }</td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="5">No notifications queued.</td></tr> }</tbody>
       </table>
     </div>
   }

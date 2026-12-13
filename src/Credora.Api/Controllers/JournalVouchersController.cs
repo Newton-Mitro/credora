@@ -54,6 +54,24 @@ public sealed class JournalVouchersController(
             totalCount));
     }
 
+    [HttpGet("{id:guid}")]
+    [Authorize(Policy = PermissionCodes.JournalVouchersAccess)]
+    public async Task<ActionResult<JournalVoucherResponse>> GetById(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+
+        var voucher = await db.JournalVouchers.AsNoTracking()
+            .Include(x => x.Lines)
+            .ThenInclude(x => x.ChartOfAccount)
+            .Include(x => x.Posting)
+            .ThenInclude(x => x!.ReversalVouchers)
+            .Include(x => x.ReversalOfPosting)
+            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        return voucher is null ? NotFound() : Ok(ToResponse(voucher));
+    }
+
     [HttpPost]
     [Authorize(Policy = PermissionCodes.JournalVouchersManageAccess)]
     public async Task<ActionResult<JournalVoucherResponse>> Create(

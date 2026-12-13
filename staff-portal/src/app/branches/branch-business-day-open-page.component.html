@@ -1,0 +1,37 @@
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Branch operations</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Open a business day</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Open one business day at a time for each branch.</p>
+  </div>
+  <a routerLink="/branches/business-days" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to business days</a>
+</section>
+
+<div class="mb-5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-muted">
+  The selected date must be later than the branch’s most recently recorded business day. Closing snapshots teller cash and requires a different authorized staff member to acknowledge any discrepancies.
+</div>
+
+@if (errorMessage()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+}
+
+@if (!canOpen) {
+  <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted" role="status">
+    Business-day open permission is required to open a branch day.
+  </section>
+} @else if (loadingBranches()) {
+  <div class="grid min-h-36 place-items-center text-sm text-muted">Loading branches…</div>
+} @else {
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <form #openForm="ngForm" class="grid gap-4 md:grid-cols-2" (ngSubmit)="open(openForm)">
+      <app-select-field id="business-day-branch" name="branchId" label="Branch" [options]="activeBranchOptions()" [(ngModel)]="selectedBranchId" required placeholder="Choose a branch" />
+      <app-text-field id="business-day-date" name="businessDate" label="Business date" type="date" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" [(ngModel)]="businessDate" required />
+      <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
+        <a routerLink="/branches/business-days" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+        <button type="submit" [disabled]="openForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+          {{ saving() ? 'Opening…' : 'Open business day' }}
+        </button>
+      </div>
+    </form>
+  </section>
+}

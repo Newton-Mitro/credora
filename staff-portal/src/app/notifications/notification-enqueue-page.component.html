@@ -1,0 +1,33 @@
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">Communications</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Queue notification</h1>
+    <p class="mb-0 mt-2 text-sm leading-6 text-muted">Create an organization notification for delivery.</p>
+  </div>
+  <a routerLink="/notifications/delivery" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to delivery log</a>
+</section>
+
+@if (error()) {
+  <div class="mb-5 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{{ error() }}</div>
+}
+
+@if (!canManage()) {
+  <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted" role="status">
+    Notification management permission is required to queue a message.
+  </section>
+} @else {
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <form #messageForm="ngForm" class="grid gap-4 md:grid-cols-2" (ngSubmit)="enqueue(messageForm)">
+      <app-select-field id="notification-message-channel" name="messageChannel" label="Channel" [options]="channels" [(ngModel)]="draft.channel" [searchable]="false" />
+      <app-text-field id="notification-recipient" name="recipient" label="Recipient" [(ngModel)]="draft.recipient" required controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-text-field id="notification-subject" name="messageSubject" label="Subject" [(ngModel)]="draft.subject" required controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-textarea-field class="md:col-span-2" id="notification-message-body" name="messageBody" label="Message body" [(ngModel)]="draft.body" required controlClass="min-h-32 rounded-xl border border-border px-3 py-2.5" />
+      <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
+        <a routerLink="/notifications/delivery" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+        <button type="submit" [disabled]="messageForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          {{ saving() ? 'Queuing…' : 'Queue notification' }}
+        </button>
+      </div>
+    </form>
+  </section>
+}

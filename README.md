@@ -76,7 +76,8 @@ version and take a backup, then run
 The script verifies the complete legacy migration history and replaces only
 rows in `__EFMigrationsHistory`; it does not change schema or application data.
 It refuses to rebaseline a partially migrated database. The configured local
-database has already been rebaselined.
+database was refreshed from this baseline. The baseline also seeds the default
+staff roles and chart of accounts for organizations present when it is applied.
 The baseline downgrade drops the complete schema; do not migrate a data-bearing
 database to migration `0`.
 
@@ -152,6 +153,12 @@ Index endpoints use `/paged?page=1&pageSize=25` and return `items`, `page`,
 `pageSize`, `totalCount`, and `totalPages`. Page sizes are limited to 100;
 customer pages also accept a server-side `search` query. Existing unpaged list
 endpoints remain available for workflows that need complete selector data.
+
+The staff portal's **Insights → Reports** page shows organization activity
+totals and posted-ledger balance health, links to financial statements, trial
+balance, account balances, and general ledger reports when the user's role
+allows them, and supports a date-filtered CSV trial-balance export for users
+with report-export permission.
 
 ### Authenticator MFA
 

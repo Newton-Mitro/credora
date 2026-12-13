@@ -1,0 +1,289 @@
+<section class="mb-7">
+  <p class="mb-2 text-xs font-semibold uppercase tracking-[.16em] text-primary">Reports &amp; analytics</p>
+  <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Organization insights</h1>
+  <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">A clear view of your organization’s activity, membership, and financial health.</p>
+</section>
+
+@if (!auth.activeOrganizationId()) {
+  <section class="relative isolate mb-6 overflow-hidden rounded-3xl border border-border bg-surface px-6 py-10 sm:px-10 sm:py-12">
+    <div class="pointer-events-none absolute -right-12 -top-20 -z-10 size-64 rounded-full bg-primary/10 blur-3xl"></div>
+    <div class="max-w-xl">
+      <span class="mb-5 grid size-14 place-items-center rounded-2xl bg-accent text-primary shadow-sm">
+        <app-icon name="chartColumn" class="text-2xl" />
+      </span>
+      <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">Workspace required</p>
+      <h2 class="m-0 text-2xl font-semibold tracking-tight">Choose an organization to get started</h2>
+      @if (auth.currentUser()?.isPlatformAdministrator) {
+        <p class="mb-0 mt-3 text-sm leading-6 text-muted">Reports are organized by workspace. Open an organization to view its activity, membership, and financial summaries.</p>
+        <a
+          routerLink="/admin/organizations/index"
+          class="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground no-underline shadow-sm transition hover:-translate-y-0.5 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <app-icon name="building" />
+          Browse organizations
+          <app-icon name="arrowRight" />
+        </a>
+      } @else if (auth.currentUser()?.organizations?.length) {
+        <p class="mb-0 mt-3 text-sm leading-6 text-muted">Select one of your organizations from the Active workspace menu in the sidebar to see its reports.</p>
+      } @else {
+        <p class="mb-0 mt-3 text-sm leading-6 text-muted">You don’t have access to an organization yet. Ask your platform administrator to add you to one, then its reports will appear here.</p>
+      }
+    </div>
+  </section>
+} @else {
+  @if (!hasReportAccess()) {
+    <section class="mb-6 flex items-start gap-4 rounded-2xl border border-border bg-surface p-6" role="status">
+      <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-primary"><app-icon name="lock" /></span>
+      <div>
+        <h2 class="m-0 text-base font-semibold">Report access is restricted</h2>
+        <p class="mb-0 mt-1 max-w-2xl text-sm leading-6 text-muted">Your role doesn’t include organization report access. Ask an organization owner to update your permissions.</p>
+      </div>
+    </section>
+  } @else {
+    <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="m-0 text-lg font-semibold tracking-tight">At a glance</h2>
+        <p class="mb-0 mt-1 text-sm text-muted">Current totals for {{ activeOrganization()?.name ?? 'your organization' }}.</p>
+      </div>
+      <button
+        type="button"
+        class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2 text-sm font-semibold transition hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-60"
+        [disabled]="loading()"
+        (click)="refresh()"
+      >
+        <app-icon name="chartLine" />
+        {{ loading() ? 'Refreshing…' : 'Refresh data' }}
+      </button>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">
+        <span>{{ errorMessage() }}</span>
+        <button type="button" class="font-semibold text-primary underline-offset-4 hover:underline" (click)="refresh()">Try again</button>
+      </div>
+    }
+
+    @if (loading() && !summary()) {
+      <section class="grid gap-5" role="status" aria-label="Loading organization reports">
+        <span class="sr-only">Loading organization reports…</span>
+        <div class="grid gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+          <div class="h-72 animate-pulse rounded-2xl border border-border bg-surface"></div>
+          <div class="h-72 animate-pulse rounded-2xl border border-border bg-surface"></div>
+        </div>
+        <div class="h-40 animate-pulse rounded-2xl border border-border bg-surface"></div>
+      </section>
+    } @else if (summary(); as data) {
+      <section class="mt-5 grid gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]" aria-label="Organization charts">
+        <article class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+          <div class="mb-5">
+            <h2 class="m-0 flex items-center gap-2 text-base font-semibold">
+              <span class="grid size-8 place-items-center rounded-lg bg-accent text-primary"><app-icon name="userCheck" /></span>
+              Membership coverage
+            </h2>
+            <p class="mb-0 mt-1 text-xs text-muted">Active members compared with customer profiles.</p>
+          </div>
+          @if (membershipCoverage() !== null) {
+            <div class="flex flex-wrap items-center justify-center gap-6 py-2">
+              <svg
+                class="size-36 shrink-0"
+                viewBox="0 0 120 120"
+                role="img"
+                [attr.aria-label]="'Active membership coverage: ' + (membershipCoverage() | number:'1.0-1') + ' percent'"
+              >
+                <circle cx="60" cy="60" r="44" fill="none" stroke-width="13" class="stroke-border" />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="44"
+                  fill="none"
+                  stroke-width="13"
+                  stroke-linecap="round"
+                  [attr.stroke-dasharray]="membershipDonutDashArray()"
+                  transform="rotate(-90 60 60)"
+                  class="stroke-primary transition-all duration-700"
+                />
+                <text x="60" y="58" text-anchor="middle" class="fill-foreground text-[17px] font-semibold">
+                  {{ membershipCoverage() | number:'1.0-1' }}%
+                </text>
+                <text x="60" y="76" text-anchor="middle" class="fill-muted text-[8px] uppercase tracking-wide">coverage</text>
+              </svg>
+              <div class="min-w-0 space-y-4">
+                <div class="flex items-start gap-2.5">
+                  <span class="mt-1 size-2.5 shrink-0 rounded-full bg-primary"></span>
+                  <div>
+                    <p class="m-0 text-xs font-semibold">Active members</p>
+                    <p class="mb-0 mt-0.5 text-lg font-semibold tabular-nums">{{ metricValue('activeMemberCount') }}</p>
+                  </div>
+                </div>
+                <div class="flex items-start gap-2.5">
+                  <span class="mt-1 size-2.5 shrink-0 rounded-full border-2 border-border bg-background"></span>
+                  <div>
+                    <p class="m-0 text-xs font-semibold">Other customer profiles</p>
+                    <p class="mb-0 mt-0.5 text-lg font-semibold tabular-nums">{{ otherCustomerCount() | number }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          } @else {
+            <div class="grid min-h-36 place-items-center rounded-xl border border-dashed border-border bg-background/60 px-5 py-6 text-center">
+              <div>
+                <p class="m-0 text-sm font-medium">No customer profiles yet</p>
+                <p class="mb-0 mt-1 text-xs leading-5 text-muted">Membership coverage will appear here as your organization adds customers.</p>
+                @if (auth.hasActiveOrganizationPermission('customers.read')) {
+                  <a routerLink="/customers" class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary no-underline hover:underline">
+                    View customers <app-icon name="arrowRight" />
+                  </a>
+                }
+              </div>
+            </div>
+          }
+        </article>
+
+        <article class="min-w-0 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+          <div class="mb-4">
+            <h2 class="m-0 flex items-center gap-2 text-base font-semibold">
+              <span class="grid size-8 place-items-center rounded-lg bg-accent text-primary"><app-icon name="chartColumn" /></span>
+              Operational volumes
+            </h2>
+            <p class="mb-0 mt-1 text-xs text-muted">Current totals across key organization areas.</p>
+          </div>
+          <ol class="m-0 list-none space-y-4 p-0" aria-label="Organization operational volumes">
+            @for (bar of volumeChart(); track bar.label) {
+              <li class="space-y-2">
+                <div class="flex items-center justify-between gap-3 text-xs">
+                  <span class="font-medium text-muted">{{ bar.label }}</span>
+                  <span class="font-semibold tabular-nums">{{ bar.value | number }}</span>
+                </div>
+                <div
+                  class="h-2.5 overflow-hidden rounded-full bg-background"
+                  role="progressbar"
+                  [attr.aria-label]="bar.label"
+                  aria-valuemin="0"
+                  [attr.aria-valuemax]="bar.maximum"
+                  [attr.aria-valuenow]="bar.value"
+                >
+                  <div class="h-full rounded-full bg-primary transition-[width] duration-500" [style.width.%]="bar.width"></div>
+                </div>
+              </li>
+            }
+          </ol>
+        </article>
+      </section>
+
+      <section class="mt-5 rounded-2xl border border-border bg-surface p-5 shadow-sm" aria-labelledby="ledger-health-heading">
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="ledger-health-heading" class="m-0 flex items-center gap-2 text-base font-semibold">
+            <span class="grid size-8 place-items-center rounded-lg bg-accent text-primary"><app-icon name="scale" /></span>
+            Posted ledger health
+          </h2>
+          <p class="mb-0 mt-1 text-xs text-muted">Debit and credit totals for posted ledger activity.</p>
+        </div>
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-accent px-2.5 py-1 text-[10px] font-semibold text-primary">
+          <span class="size-1.5 rounded-full" [class.bg-success]="data.ledgerBalanced" [class.bg-secondary]="!data.ledgerBalanced"></span>
+          {{ data.ledgerBalanced ? 'Balanced' : 'Review needed' }}
+        </span>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="rounded-xl border border-border bg-background p-4">
+          <div class="mb-2 flex items-center justify-between gap-3">
+            <p class="m-0 text-xs font-medium text-muted">Total debits</p>
+            <p class="m-0 text-sm font-semibold tabular-nums">{{ formatAmount(data.postedLedgerDebits) }}</p>
+          </div>
+          <div class="h-2.5 overflow-hidden rounded-full bg-surface" role="presentation">
+            <div class="h-full rounded-full bg-primary transition-[width] duration-500" [style.width.%]="ledgerBarWidth(data, 'debits')"></div>
+          </div>
+        </div>
+        <div class="rounded-xl border border-border bg-background p-4">
+          <div class="mb-2 flex items-center justify-between gap-3">
+            <p class="m-0 text-xs font-medium text-muted">Total credits</p>
+            <p class="m-0 text-sm font-semibold tabular-nums">{{ formatAmount(data.postedLedgerCredits) }}</p>
+          </div>
+          <div class="h-2.5 overflow-hidden rounded-full bg-surface" role="presentation">
+            <div class="h-full rounded-full bg-secondary transition-[width] duration-500" [style.width.%]="ledgerBarWidth(data, 'credits')"></div>
+          </div>
+        </div>
+      </div>
+      </section>
+    } @else {
+      <section class="grid min-h-56 place-items-center rounded-2xl border border-border bg-surface px-6 py-10 text-center" role="status">
+        <div class="max-w-md">
+          <span class="mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-accent text-primary"><app-icon name="chartLine" class="text-xl" /></span>
+          <h3 class="m-0 text-base font-semibold">Reports are temporarily unavailable</h3>
+          <p class="mb-4 mt-2 text-sm leading-6 text-muted">We couldn’t load this organization’s summary. Try again in a moment.</p>
+          <button type="button" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold transition hover:border-primary hover:text-primary" (click)="refresh()">
+            <app-icon name="chartLine" />
+            Try again
+          </button>
+        </div>
+      </section>
+    }
+  }
+
+  @if (auth.activeOrganizationId()) {
+  <section class="mt-8" aria-labelledby="available-reports-heading">
+    <div class="mb-4">
+      <h2 id="available-reports-heading" class="m-0 text-lg font-semibold tracking-tight">Available reports</h2>
+      <p class="mb-0 mt-1 text-sm text-muted">Choose a detailed financial report. Your role determines which reports you can open.</p>
+    </div>
+    @if (hasReportAccess() && hasAccountingReportAccess()) {
+      <div class="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <a routerLink="/accounting/trial-balance" class="group flex min-h-52 flex-col rounded-2xl border border-border bg-surface p-5 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          <span class="mb-4 grid size-10 place-items-center rounded-xl bg-accent text-primary"><app-icon name="scale" /></span>
+          <h3 class="m-0 text-sm font-semibold text-foreground">Trial balance</h3>
+          <p class="mb-5 mt-1 flex-1 text-xs leading-5 text-muted">Compare debit and credit balances by account over a selected period.</p>
+          <span class="inline-flex items-center gap-2 text-xs font-semibold text-primary">Open report <app-icon name="arrowRight" class="transition-transform group-hover:translate-x-1" /></span>
+        </a>
+        <a routerLink="/accounting/financial-statements" class="group flex min-h-52 flex-col rounded-2xl border border-border bg-surface p-5 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          <span class="mb-4 grid size-10 place-items-center rounded-xl bg-accent text-primary"><app-icon name="chartColumn" /></span>
+          <h3 class="m-0 text-sm font-semibold text-foreground">Financial statements</h3>
+          <p class="mb-5 mt-1 flex-1 text-xs leading-5 text-muted">Review the income statement and balance sheet for your organization.</p>
+          <span class="inline-flex items-center gap-2 text-xs font-semibold text-primary">Open report <app-icon name="arrowRight" class="transition-transform group-hover:translate-x-1" /></span>
+        </a>
+        <a routerLink="/accounting/account-balances" class="group flex min-h-52 flex-col rounded-2xl border border-border bg-surface p-5 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          <span class="mb-4 grid size-10 place-items-center rounded-xl bg-accent text-primary"><app-icon name="wallet" /></span>
+          <h3 class="m-0 text-sm font-semibold text-foreground">Account balances</h3>
+          <p class="mb-5 mt-1 flex-1 text-xs leading-5 text-muted">View opening balances, period activity, and closing balances.</p>
+          <span class="inline-flex items-center gap-2 text-xs font-semibold text-primary">Open report <app-icon name="arrowRight" class="transition-transform group-hover:translate-x-1" /></span>
+        </a>
+        <a routerLink="/accounting/general-ledger" class="group flex min-h-52 flex-col rounded-2xl border border-border bg-surface p-5 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          <span class="mb-4 grid size-10 place-items-center rounded-xl bg-accent text-primary"><app-icon name="bookOpen" /></span>
+          <h3 class="m-0 text-sm font-semibold text-foreground">General ledger</h3>
+          <p class="mb-5 mt-1 flex-1 text-xs leading-5 text-muted">Inspect posted transactions and journal activity across accounts.</p>
+          <span class="inline-flex items-center gap-2 text-xs font-semibold text-primary">Open report <app-icon name="arrowRight" class="transition-transform group-hover:translate-x-1" /></span>
+        </a>
+      </div>
+    } @else if (hasReportAccess()) {
+      <p class="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted">Financial reports are not included in your current role.</p>
+    } @else {
+      <p class="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted">Detailed reports require organization report access.</p>
+    }
+  </section>
+  }
+
+  @if (canExport()) {
+    <section class="mt-5 rounded-2xl border border-border bg-surface p-5 shadow-sm" aria-labelledby="export-report-heading">
+      <div class="mb-4">
+        <h2 id="export-report-heading" class="m-0 text-base font-semibold">Export trial balance</h2>
+        <p class="mb-0 mt-1 text-xs text-muted">Download account debit and credit totals as a CSV file.</p>
+      </div>
+      <div class="flex flex-wrap items-end gap-3">
+        <label class="grid gap-1.5 text-xs font-medium">
+          From date
+          <input type="date" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary" [value]="fromDate()" (change)="updateFromDate($event)">
+        </label>
+        <label class="grid gap-1.5 text-xs font-medium">
+          To date
+          <input type="date" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary" [value]="toDate()" (change)="updateToDate($event)">
+        </label>
+        <button type="button" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-semibold text-sidebar-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" [disabled]="invalidExportDates() || exporting()" (click)="exportTrialBalance()">
+          <app-icon name="arrowRight" />
+          {{ exporting() ? 'Preparing download…' : 'Download CSV' }}
+        </button>
+      </div>
+      @if (invalidExportDates() || exportError()) {
+        <p class="mb-0 mt-3 text-xs text-secondary" role="alert">{{ exportError() || 'The start date must be on or before the end date.' }}</p>
+      }
+    </section>
+  }
+}

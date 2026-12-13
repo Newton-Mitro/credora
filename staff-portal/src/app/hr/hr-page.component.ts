@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
@@ -8,7 +8,7 @@ import { Employee, HrApiService, PayrollRun } from './hr-api.service';
 
 @Component({
   selector: 'app-hr-page',
-  imports: [FormsModule, TextFieldComponent],
+  imports: [FormsModule, RouterLink, TextFieldComponent],
   templateUrl: './hr-page.component.html',
 })
 export class HrPageComponent {
@@ -40,18 +40,14 @@ export class HrPageComponent {
   protected readonly canRead = computed(() =>
     this.activeSection() === 'employees' ? this.canReadEmployees() : this.canReadPayroll(),
   );
-  protected employeeDraft = {
-    employeeNumber: '',
-    displayName: '',
-    email: '',
-    phone: '',
-    joinedOn: '',
-  };
   protected payrollDraft = { periodStart: '', periodEnd: '', notes: '' };
 
   constructor() {
     if (this.route.snapshot.data['section'] === 'payroll') {
       this.activeSection.set('payroll');
+    } else {
+      const successMessage = window.history.state?.successMessage;
+      if (typeof successMessage === 'string') this.success.set(successMessage);
     }
     effect(() => {
       const organizationId = this.auth.activeOrganizationId();
@@ -60,28 +56,6 @@ export class HrPageComponent {
         this.employees.set([]);
         this.payrollRuns.set([]);
       }
-    });
-  }
-
-  protected saveEmployee(): void {
-    if (!this.canManage() || this.isSaving()) return;
-    this.isSaving.set(true);
-    this.error.set(null);
-    this.success.set(null);
-    this.api.createEmployee({
-      employeeNumber: this.employeeDraft.employeeNumber,
-      displayName: this.employeeDraft.displayName,
-      userId: null,
-      email: this.employeeDraft.email || null,
-      phone: this.employeeDraft.phone || null,
-      joinedOn: this.employeeDraft.joinedOn || null,
-    }).pipe(finalize(() => this.isSaving.set(false))).subscribe({
-      next: (employee) => {
-        this.employees.update((items) => [...items, employee].sort((a, b) => a.displayName.localeCompare(b.displayName)));
-        this.employeeDraft = { employeeNumber: '', displayName: '', email: '', phone: '', joinedOn: '' };
-        this.success.set('Employee created.');
-      },
-      error: (error) => this.error.set(this.describeError(error)),
     });
   }
 

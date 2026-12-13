@@ -77,6 +77,10 @@ export class JournalVouchersApiService {
     });
   }
 
+  get(id: string): Observable<JournalVoucher> {
+    return this.http.get<JournalVoucher>(`${this.baseUrl}/${id}`);
+  }
+
   create(payload: JournalVoucherPayload): Observable<JournalVoucher> {
     return this.http.post<JournalVoucher>(this.baseUrl, payload);
   }

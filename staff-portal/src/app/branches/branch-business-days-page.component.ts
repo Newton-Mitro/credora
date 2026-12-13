@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
@@ -13,7 +14,7 @@ import { BranchBusinessDay, BranchBusinessDaysApiService } from './branch-busine
 
 @Component({
   selector: 'app-branch-business-days-page',
-  imports: [DatePipe, FormsModule, PaginationComponent, SelectFieldComponent, TextFieldComponent],
+  imports: [DatePipe, FormsModule, PaginationComponent, RouterLink, SelectFieldComponent, TextFieldComponent],
   templateUrl: './branch-business-days-page.component.html',
 })
 export class BranchBusinessDaysPageComponent {
@@ -21,11 +22,6 @@ export class BranchBusinessDaysPageComponent {
   private readonly branchesApi = inject(BranchesApiService);
   private readonly api = inject(BranchBusinessDaysApiService);
   protected readonly branches = signal<Branch[]>([]);
-  protected readonly activeBranchOptions = computed(() =>
-    this.branches()
-      .filter((branch) => branch.isActive)
-      .map((branch) => ({ value: branch.id, label: `${branch.code} — ${branch.name}` })),
-  );
   protected readonly branchFilterOptions = computed(() => [
     { value: '', label: 'All branches' },
     ...this.branches().map((branch) => ({
@@ -38,7 +34,6 @@ export class BranchBusinessDaysPageComponent {
   protected readonly pageSize = DEFAULT_PAGE_SIZE;
   protected readonly totalCount = signal(0);
   protected readonly loading = signal(true);
-  protected readonly saving = signal(false);
   protected readonly closingId = signal<string | null>(null);
   protected readonly closeFormDayId = signal<string | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
@@ -46,10 +41,11 @@ export class BranchBusinessDaysPageComponent {
   protected readonly canOpen = this.auth.hasActiveOrganizationPermission('branches.business-days.open');
   protected readonly canClose = this.auth.hasActiveOrganizationPermission('branches.business-days.close');
   protected selectedBranchId = '';
-  protected businessDate = this.localDate();
   protected cashVarianceAcknowledgementReason = '';
 
   constructor() {
+    const successMessage = window.history.state?.successMessage;
+    if (typeof successMessage === 'string') this.successMessage.set(successMessage);
     this.loadBranches();
   }
 
@@ -90,30 +86,6 @@ export class BranchBusinessDaysPageComponent {
     this.load();
   }
 
-  protected open(form: NgForm): void {
-    if (form.invalid || !this.selectedBranchId || this.saving()) {
-      form.control.markAllAsTouched();
-      if (!this.selectedBranchId) {
-        this.errorMessage.set('Choose a branch before opening its business day.');
-      }
-      return;
-    }
-
-    this.saving.set(true);
-    this.errorMessage.set(null);
-    this.successMessage.set(null);
-    this.api.open(this.selectedBranchId, this.businessDate)
-      .pipe(finalize(() => this.saving.set(false)))
-      .subscribe({
-        next: () => {
-          this.successMessage.set('Branch business day opened.');
-          this.page.set(1);
-          this.load();
-        },
-        error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
-      });
-  }
-
   protected beginClose(businessDay: BranchBusinessDay): void {
     if (businessDay.isClosed || this.closingId()) return;
     this.closeFormDayId.set(businessDay.id);
@@ -145,11 +117,6 @@ export class BranchBusinessDaysPageComponent {
 
   protected statusLabel(businessDay: BranchBusinessDay): string {
     return businessDay.isClosed ? 'Closed' : 'Open';
-  }
-
-  private localDate(): string {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   }
 
   private describeError(error: unknown): string {

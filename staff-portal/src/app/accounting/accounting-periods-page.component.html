@@ -1,9 +1,14 @@
-<section class="mb-6">
-  <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Accounting setup</p>
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
   <div>
+    <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Accounting setup</p>
     <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Accounting periods</h1>
     <p class="mb-0 mt-2 text-sm text-muted">Configure organization-specific date ranges and close periods with maker-checker control.</p>
   </div>
+  @if (canManage()) {
+    <a routerLink="/accounting/periods/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:opacity-90">
+      Add accounting period
+    </a>
+  }
 </section>
 
 <div class="mb-5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-muted">
@@ -15,26 +20,6 @@
 }
 @if (successMessage()) {
   <div class="mb-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success" role="status">{{ successMessage() }}</div>
-}
-
-@if (canManage()) {
-  <section class="mb-6 rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <div class="mb-4">
-      <h2 class="m-0 text-lg font-semibold">Add accounting period</h2>
-      <p class="mb-0 mt-1 text-xs text-muted">Choose the dates used by your organization; no calendar cadence is assumed.</p>
-    </div>
-    <form #periodForm="ngForm" (ngSubmit)="create(periodForm)" class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-      <app-text-field id="accounting-period-code" name="code" label="Period code" [(ngModel)]="draft.code" required minlength="2" maxlength="30" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
-      <app-text-field id="accounting-period-name" name="name" label="Period name" [(ngModel)]="draft.name" required minlength="2" maxlength="150" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
-      <app-text-field id="accounting-period-start-date" name="startDate" label="Start date" type="date" [(ngModel)]="draft.startDate" required controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
-      <app-text-field id="accounting-period-end-date" name="endDate" label="End date" type="date" [(ngModel)]="draft.endDate" required controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
-      <div class="xl:col-span-4">
-        <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
-          {{ saving() ? 'Saving…' : 'Add period' }}
-        </button>
-      </div>
-    </form>
-  </section>
 }
 
 <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">

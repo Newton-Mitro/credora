@@ -1,9 +1,14 @@
-<section class="mb-6">
-  <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Branch operations</p>
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
   <div>
+    <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Branch operations</p>
     <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">{{ pageTitle() }}</h1>
     <p class="mb-0 mt-2 text-sm text-muted">{{ pageDescription() }}</p>
   </div>
+  @if (activeOperation() === 'sessions' && canOpen) {
+    <a routerLink="/branches/teller-sessions/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:opacity-90">
+      Open teller session
+    </a>
+  }
 </section>
 
 @if (activeOperation() === 'sessions') {
@@ -19,28 +24,12 @@
 }
 
 @if (activeOperation() === 'sessions') {
-  <section class="mb-5 grid gap-5 lg:grid-cols-2">
-    <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-      <h2 class="m-0 text-lg font-semibold">Open a teller session</h2>
-      @if (canOpen) {
-        <form class="mt-4 grid gap-4" #sessionForm="ngForm" (ngSubmit)="open(sessionForm)">
-          <app-select-field id="teller-business-day" name="businessDayId" label="Open branch business day" [options]="openBusinessDayOptions()" [(ngModel)]="selectedBusinessDayId" required placeholder="Choose an open business day" />
-          <app-text-field id="teller-opening-cash" name="openingCash" label="Opening cash" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,4})?" maxlength="19" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" [(ngModel)]="openingCash" required />
-          <div>
-            <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
-              {{ saving() ? 'Opening…' : 'Open session' }}
-            </button>
-          </div>
-        </form>
-      } @else {
-        <p class="mb-0 mt-3 text-sm text-muted">You have read-only access to teller-session history.</p>
-      }
-    </section>
-
-    <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-      <h2 class="m-0 text-lg font-semibold">Filter history</h2>
-      <app-select-field class="mt-4" id="teller-filter-branch" name="filterBranchId" label="Branch" [options]="branchOptions()" [(ngModel)]="selectedBranchId" (ngModelChange)="changeBranch()" />
-    </section>
+  <section class="mb-5 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm">
+    <div>
+      <h2 class="m-0 text-sm font-semibold">Filter history</h2>
+      <p class="mb-0 mt-1 text-xs text-muted">View sessions for a specific branch or all branches.</p>
+    </div>
+    <app-select-field class="w-full sm:max-w-sm" id="teller-filter-branch" name="filterBranchId" label="Branch" [options]="branchOptions()" [(ngModel)]="selectedBranchId" (ngModelChange)="changeBranch()" />
   </section>
 }
 
@@ -253,7 +242,7 @@
             <tr>
               <th class="px-5 py-3 font-medium">Branch / date</th>
               <th class="px-5 py-3 font-medium">From → To</th>
-              <th class="px-5 py-3 font-medium">Amount</th>
+              <th class="px-5 py-3 text-right font-medium">Amount</th>
               <th class="px-5 py-3 font-medium">Reason / requested</th>
               <th class="px-5 py-3 font-medium">Status</th>
               @if (canTransfer) { <th class="px-5 py-3 font-medium">Action</th> }
@@ -267,7 +256,7 @@
                 <p class="mb-0 mt-1 text-xs text-muted">{{ transfer.businessDate }}</p>
               </td>
               <td class="px-5 py-4 text-xs">{{ transfer.fromTellerUserId }} → {{ transfer.toTellerUserId }}</td>
-              <td class="px-5 py-4 font-medium">{{ transfer.amount }} {{ transfer.currencyCode }}</td>
+              <td class="px-5 py-4 text-right font-medium tabular-nums">{{ transfer.amount }} {{ transfer.currencyCode }}</td>
               <td class="px-5 py-4">
                 <p class="m-0">{{ transfer.reason }}</p>
                 <p class="mb-0 mt-1 text-xs text-muted">{{ transfer.requestedAt | date:'medium' }}</p>

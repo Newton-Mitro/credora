@@ -9,29 +9,24 @@
   </section>
 } @else {
   <section class="mb-6">
-    <div class="flex flex-wrap items-end justify-between gap-5">
-      <div class="min-w-0 max-w-3xl">
-        <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">
-          {{ isAdministrator() ? 'Platform administration' : 'Organization administration' }}
-        </p>
-        <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">{{ pageTitle() }}</h1>
-        <p class="mb-0 mt-2 text-sm leading-6 text-muted">{{ pageDescription() }}</p>
-        @if (activeSection() === 'invitations') {
-          <div class="mt-4 flex flex-wrap gap-2">
-            <span class="inline-flex items-center gap-2 rounded-full border border-primary/10 bg-surface/75 px-3 py-1.5 text-xs text-muted">
-              <app-icon name="userCheck" class="text-primary" />
-              Role-based access
-            </span>
-            <span class="inline-flex items-center gap-2 rounded-full border border-primary/10 bg-surface/75 px-3 py-1.5 text-xs text-muted">
-              <app-icon name="clock" class="text-primary" />
-              Invitations expire after 7 days
-            </span>
-          </div>
-        }
-      </div>
-      <div class="hidden size-14 shrink-0 place-items-center rounded-2xl border border-primary/10 bg-accent text-xl text-primary sm:grid" aria-hidden="true">
-        <app-icon [name]="isAdministrator() ? 'building' : 'userGroup'" />
-      </div>
+    <div class="max-w-3xl">
+      <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">
+        {{ isAdministrator() ? 'Platform administration' : 'Organization administration' }}
+      </p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">{{ pageTitle() }}</h1>
+      <p class="mb-0 mt-2 text-sm leading-6 text-muted">{{ pageDescription() }}</p>
+      @if (activeSection() === 'invitations') {
+        <div class="mt-4 flex flex-wrap gap-2">
+          <span class="inline-flex items-center gap-2 rounded-full border border-primary/10 bg-surface/75 px-3 py-1.5 text-xs text-muted">
+            <app-icon name="userCheck" class="text-primary" />
+            Role-based access
+          </span>
+          <span class="inline-flex items-center gap-2 rounded-full border border-primary/10 bg-surface/75 px-3 py-1.5 text-xs text-muted">
+            <app-icon name="clock" class="text-primary" />
+            Invitations expire after 7 days
+          </span>
+        </div>
+      }
     </div>
   </section>
 

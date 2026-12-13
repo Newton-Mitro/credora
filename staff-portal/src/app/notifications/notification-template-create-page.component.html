@@ -1,0 +1,34 @@
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">Communications</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Create notification template</h1>
+    <p class="mb-0 mt-2 text-sm leading-6 text-muted">Define a reusable message for the organization.</p>
+  </div>
+  <a routerLink="/notifications/templates" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to templates</a>
+</section>
+
+@if (error()) {
+  <div class="mb-5 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{{ error() }}</div>
+}
+
+@if (!canManage()) {
+  <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted" role="status">
+    Notification management permission is required to create a template.
+  </section>
+} @else {
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <form #templateForm="ngForm" class="grid gap-4 md:grid-cols-2" (ngSubmit)="create(templateForm)">
+      <app-text-field id="notification-template-code" name="code" label="Template code" [(ngModel)]="draft.code" required controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-text-field id="notification-template-name" name="name" label="Template name" [(ngModel)]="draft.name" required controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-select-field id="notification-template-channel" name="channel" label="Channel" [options]="channels" [(ngModel)]="draft.channel" [searchable]="false" />
+      <app-text-field id="notification-template-subject" name="subject" label="Subject" [(ngModel)]="draft.subject" required controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-textarea-field class="md:col-span-2" id="notification-template-body" name="body" label="Message body" [(ngModel)]="draft.body" required controlClass="min-h-32 rounded-xl border border-border px-3 py-2.5" />
+      <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
+        <a routerLink="/notifications/templates" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+        <button type="submit" [disabled]="templateForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          {{ saving() ? 'Saving…' : 'Create template' }}
+        </button>
+      </div>
+    </form>
+  </section>
+}

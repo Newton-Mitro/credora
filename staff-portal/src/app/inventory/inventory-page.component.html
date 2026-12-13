@@ -1,10 +1,29 @@
 <section class="space-y-6">
-  <div>
-    <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">Procurement &amp; inventory</p>
-    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">
-      {{ activeSection() === 'suppliers' ? 'Suppliers' : activeSection() === 'locations' ? 'Stock locations' : 'Inventory items' }}
-    </h1>
-    <p class="mb-0 mt-2 text-sm leading-6 text-muted">Manage suppliers, storage locations, and stock items for your organization.</p>
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">Procurement &amp; inventory</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">
+        {{ activeSection() === 'suppliers' ? 'Suppliers' : activeSection() === 'locations' ? 'Stock locations' : 'Inventory items' }}
+      </h1>
+      <p class="mb-0 mt-2 text-sm leading-6 text-muted">
+        {{ activeSection() === 'suppliers' ? 'Manage organization suppliers and contact details.' : activeSection() === 'locations' ? 'Manage storage locations for organization inventory.' : 'Manage organization stock items and valuation settings.' }}
+      </p>
+    </div>
+    @if (activeSection() === 'suppliers' && canManage()) {
+      <a routerLink="/inventory/suppliers/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90">
+        Add supplier
+      </a>
+    }
+    @if (activeSection() === 'locations' && canManage()) {
+      <a routerLink="/inventory/locations/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90">
+        Add stock location
+      </a>
+    }
+    @if (activeSection() === 'items' && canManage()) {
+      <a routerLink="/inventory/items/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90">
+        Add inventory item
+      </a>
+    }
   </div>
 
   @if (error()) {
@@ -21,17 +40,6 @@
   }
 
   @if (canRead() && activeSection() === 'suppliers') {
-    @if (canManage()) {
-      <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-3" (ngSubmit)="saveSupplier()">
-        <app-text-field id="supplier-code" name="supplierCode" label="Supplier code" [(ngModel)]="supplierDraft.code" required controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-text-field id="supplier-name" name="supplierName" label="Supplier name" [(ngModel)]="supplierDraft.name" required controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-text-field id="supplier-contact-name" name="contactName" label="Contact name" [(ngModel)]="supplierDraft.contactName" controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-text-field id="supplier-phone" name="phone" label="Phone" type="tel" [(ngModel)]="supplierDraft.phone" controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-text-field id="supplier-email" name="email" label="Email" type="email" [(ngModel)]="supplierDraft.email" controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-text-field id="supplier-address" name="address" label="Address" [(ngModel)]="supplierDraft.address" controlClass="rounded-xl border border-border px-3 py-2" />
-        <button type="submit" class="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Create supplier</button>
-      </form>
-    }
     <div class="overflow-x-auto rounded-2xl border border-border bg-surface">
       <table class="w-full text-left text-sm">
         <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Code</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Contact</th><th class="px-4 py-3">Status</th></tr></thead>
@@ -41,14 +49,6 @@
   }
 
   @if (canRead() && activeSection() === 'locations') {
-    @if (canManage()) {
-      <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-4" (ngSubmit)="saveLocation()">
-        <app-text-field id="location-code" name="locationCode" label="Location code" [(ngModel)]="locationDraft.code" required controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-text-field id="location-name" name="locationName" label="Location name" [(ngModel)]="locationDraft.name" required controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-text-field id="location-address" name="locationAddress" label="Address" [(ngModel)]="locationDraft.address" controlClass="rounded-xl border border-border px-3 py-2" />
-        <button type="submit" class="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Create location</button>
-      </form>
-    }
     <div class="overflow-x-auto rounded-2xl border border-border bg-surface">
       <table class="w-full text-left text-sm">
         <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Code</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Address</th><th class="px-4 py-3">Status</th></tr></thead>
@@ -58,21 +58,10 @@
   }
 
   @if (canRead() && activeSection() === 'items') {
-    @if (canManage()) {
-      <form class="grid gap-3 rounded-2xl border border-border bg-surface p-5 md:grid-cols-3" (ngSubmit)="saveItem()">
-        <app-text-field id="inventory-item-code" name="itemCode" label="Item code" [(ngModel)]="itemDraft.code" required controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-text-field id="inventory-item-name" name="itemName" label="Item name" [(ngModel)]="itemDraft.name" required controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-text-field id="inventory-unit-code" name="unitCode" label="Unit (PCS, KG)" [(ngModel)]="itemDraft.unitCode" required controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-select-field id="inventory-valuation-method" name="valuationMethod" label="Valuation method" [options]="valuationMethods" [(ngModel)]="itemDraft.valuationMethod" [searchable]="false" />
-        <app-text-field id="inventory-unit-cost" name="unitCost" label="Unit cost" type="number" min="0" step="0.0001" [(ngModel)]="itemDraft.unitCost" required controlClass="rounded-xl border border-border px-3 py-2" />
-        <app-text-field id="inventory-reorder-level" name="reorderLevel" label="Reorder level" type="number" min="0" step="0.0001" [(ngModel)]="itemDraft.reorderLevel" required controlClass="rounded-xl border border-border px-3 py-2" />
-        <button type="submit" class="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Create item</button>
-      </form>
-    }
     <div class="overflow-x-auto rounded-2xl border border-border bg-surface">
       <table class="w-full text-left text-sm">
-        <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Code</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Unit</th><th class="px-4 py-3">Valuation</th><th class="px-4 py-3">Unit cost</th><th class="px-4 py-3">Reorder</th></tr></thead>
-        <tbody>@for (item of items(); track item.id) { <tr class="border-b border-border/60"><td class="px-4 py-3 font-semibold">{{ item.code }}</td><td class="px-4 py-3">{{ item.name }}</td><td class="px-4 py-3">{{ item.unitCode }}</td><td class="px-4 py-3">{{ item.valuationMethod === 0 ? 'Weighted average' : 'FIFO' }}</td><td class="px-4 py-3">{{ item.unitCost }}</td><td class="px-4 py-3">{{ item.reorderLevel }}</td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="6">No inventory items configured.</td></tr> }</tbody>
+        <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Code</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Unit</th><th class="px-4 py-3">Valuation</th><th class="px-4 py-3 text-right">Unit cost</th><th class="px-4 py-3 text-right">Reorder</th></tr></thead>
+        <tbody>@for (item of items(); track item.id) { <tr class="border-b border-border/60"><td class="px-4 py-3 font-semibold">{{ item.code }}</td><td class="px-4 py-3">{{ item.name }}</td><td class="px-4 py-3">{{ item.unitCode }}</td><td class="px-4 py-3">{{ item.valuationMethod === 0 ? 'Weighted average' : 'FIFO' }}</td><td class="px-4 py-3 text-right tabular-nums">{{ item.unitCost }}</td><td class="px-4 py-3 text-right tabular-nums">{{ item.reorderLevel }}</td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="6">No inventory items configured.</td></tr> }</tbody>
       </table>
     </div>
   }

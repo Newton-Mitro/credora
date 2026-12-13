@@ -1,0 +1,32 @@
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">Procurement &amp; inventory</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Create stock location</h1>
+    <p class="mb-0 mt-2 text-sm leading-6 text-muted">Add a storage location for organization inventory.</p>
+  </div>
+  <a routerLink="/inventory/locations" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to locations</a>
+</section>
+
+@if (error()) {
+  <div class="mb-5 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{{ error() }}</div>
+}
+
+@if (!canManage()) {
+  <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted" role="status">
+    Inventory management permission is required to create a stock location.
+  </section>
+} @else {
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <form #locationForm="ngForm" class="grid gap-4 md:grid-cols-2" (ngSubmit)="create(locationForm)">
+      <app-text-field id="location-code" name="locationCode" label="Location code" [(ngModel)]="draft.code" required controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-text-field id="location-name" name="locationName" label="Location name" [(ngModel)]="draft.name" required controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-text-field id="location-address" name="locationAddress" label="Address" [(ngModel)]="draft.address" controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
+        <a routerLink="/inventory/locations" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+        <button type="submit" [disabled]="locationForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          {{ saving() ? 'Saving…' : 'Create location' }}
+        </button>
+      </div>
+    </form>
+  </section>
+}

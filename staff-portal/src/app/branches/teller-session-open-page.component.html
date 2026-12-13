@@ -1,0 +1,42 @@
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Branch operations</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Open teller session</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Start a session against one of your branch’s open business days.</p>
+  </div>
+  <a routerLink="/branches/teller-sessions" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to teller sessions</a>
+</section>
+
+<div class="mb-5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-muted">
+  Pending cash transactions must be resolved before closing a teller session.
+</div>
+
+@if (errorMessage()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+}
+
+@if (!canOpen) {
+  <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted" role="status">
+    Teller-session open permission is required to open a session.
+  </section>
+} @else if (loading()) {
+  <div class="grid min-h-36 place-items-center text-sm text-muted">Loading open business days…</div>
+} @else if (openBusinessDays().length === 0) {
+  <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted" role="status">
+    There are no open branch business days. Open a business day before starting a teller session.
+    <a routerLink="/branches/business-days/create" class="ml-1 font-medium text-primary underline">Open a business day</a>
+  </section>
+} @else {
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <form #sessionForm="ngForm" class="grid gap-4 md:grid-cols-2" (ngSubmit)="open(sessionForm)">
+      <app-select-field id="teller-business-day" name="businessDayId" label="Open branch business day" [options]="openBusinessDayOptions()" [(ngModel)]="selectedBusinessDayId" required placeholder="Choose an open business day" />
+      <app-text-field id="teller-opening-cash" name="openingCash" label="Opening cash" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,4})?" maxlength="19" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" [(ngModel)]="openingCash" required />
+      <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
+        <a routerLink="/branches/teller-sessions" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+        <button type="submit" [disabled]="sessionForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+          {{ saving() ? 'Opening…' : 'Open session' }}
+        </button>
+      </div>
+    </form>
+  </section>
+}

@@ -46,6 +46,7 @@ export class SelectFieldComponent implements ControlValueAccessor, OnChanges, On
   @Input() searchPlaceholder = 'Filter options…';
   @Input() noResultsText = 'No matching options.';
   @Input() hint = '';
+  @Input() ariaLabel = '';
   @Input() controlClass = '';
   @Input({ transform: booleanAttribute }) searchable = true;
   @Input({ transform: booleanAttribute }) required = false;

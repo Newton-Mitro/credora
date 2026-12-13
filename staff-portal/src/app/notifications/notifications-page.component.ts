@@ -1,11 +1,6 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
-import { finalize } from 'rxjs';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
-import { SelectFieldComponent } from '../shared/forms/select-field.component';
-import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
-import { TextFieldComponent } from '../shared/forms/text-field.component';
 import {
   NotificationChannel,
   NotificationMessage,
@@ -15,7 +10,7 @@ import {
 
 @Component({
   selector: 'app-notifications-page',
-  imports: [FormsModule, SelectFieldComponent, TextareaFieldComponent, TextFieldComponent],
+  imports: [RouterLink],
   templateUrl: './notifications-page.component.html',
 })
 export class NotificationsPageComponent {
@@ -28,7 +23,6 @@ export class NotificationsPageComponent {
   protected readonly pageTitle = computed(() =>
     this.activeSection() === 'templates' ? 'Notification templates' : 'Delivery log',
   );
-  protected readonly isSaving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly success = signal<string | null>(null);
   protected readonly canManage = computed(() =>
@@ -42,24 +36,12 @@ export class NotificationsPageComponent {
     { value: NotificationChannel.Sms, label: 'SMS' },
     { value: NotificationChannel.Push, label: 'Push' },
   ];
-  protected templateDraft = {
-    code: '',
-    name: '',
-    channel: NotificationChannel.Email,
-    subject: '',
-    body: '',
-  };
-  protected messageDraft = {
-    channel: NotificationChannel.Email,
-    recipient: '',
-    subject: '',
-    body: '',
-  };
-
   constructor() {
     if (this.route.snapshot.data['section'] === 'messages') {
       this.activeSection.set('messages');
     }
+    const successMessage = window.history.state?.successMessage;
+    if (typeof successMessage === 'string') this.success.set(successMessage);
     effect(() => {
       const organizationId = this.auth.activeOrganizationId();
       if (organizationId && this.canRead()) this.load();
@@ -67,38 +49,6 @@ export class NotificationsPageComponent {
         this.templates.set([]);
         this.messages.set([]);
       }
-    });
-  }
-
-  protected saveTemplate(): void {
-    if (!this.canManage() || this.isSaving()) return;
-    this.isSaving.set(true);
-    this.clearMessages();
-    this.api.createTemplate({ ...this.templateDraft }).pipe(finalize(() => this.isSaving.set(false))).subscribe({
-      next: (template) => {
-        this.templates.update((items) => [...items, template].sort((a, b) => a.name.localeCompare(b.name)));
-        this.templateDraft = { code: '', name: '', channel: NotificationChannel.Email, subject: '', body: '' };
-        this.success.set('Notification template created.');
-      },
-      error: (error) => this.error.set(this.describeError(error)),
-    });
-  }
-
-  protected enqueueMessage(): void {
-    if (!this.canManage() || this.isSaving()) return;
-    this.isSaving.set(true);
-    this.clearMessages();
-    this.api.enqueue({
-      templateId: null,
-      ...this.messageDraft,
-      idempotencyKey: crypto.randomUUID(),
-    }).pipe(finalize(() => this.isSaving.set(false))).subscribe({
-      next: (message) => {
-        this.messages.update((items) => [message, ...items]);
-        this.messageDraft = { channel: NotificationChannel.Email, recipient: '', subject: '', body: '' };
-        this.success.set('Notification queued.');
-      },
-      error: (error) => this.error.set(this.describeError(error)),
     });
   }
 
@@ -136,11 +86,6 @@ export class NotificationsPageComponent {
 
   private replaceMessage(updated: NotificationMessage): void {
     this.messages.update((items) => items.map((item) => item.id === updated.id ? updated : item));
-  }
-
-  private clearMessages(): void {
-    this.error.set(null);
-    this.success.set(null);
   }
 
   private describeError(error: unknown): string {

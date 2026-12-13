@@ -1,0 +1,34 @@
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">People operations</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Create employee</h1>
+    <p class="mb-0 mt-2 text-sm leading-6 text-muted">Add an employee record for this organization.</p>
+  </div>
+  <a routerLink="/hr/employees" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to employees</a>
+</section>
+
+@if (error()) {
+  <div class="mb-5 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{{ error() }}</div>
+}
+
+@if (!canManage()) {
+  <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted" role="status">
+    HR management permission is required to create an employee.
+  </section>
+} @else {
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <form #employeeForm="ngForm" class="grid gap-4 md:grid-cols-2" (ngSubmit)="create(employeeForm)">
+      <app-text-field id="employee-number" name="employeeNumber" label="Employee number" [(ngModel)]="draft.employeeNumber" required controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-text-field id="employee-display-name" name="displayName" label="Display name" [(ngModel)]="draft.displayName" required controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-text-field id="employee-email" name="email" label="Email" type="email" [(ngModel)]="draft.email" controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-text-field id="employee-phone" name="phone" label="Phone" type="tel" [(ngModel)]="draft.phone" controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <app-text-field id="employee-joined-on" name="joinedOn" label="Joined on" type="date" [(ngModel)]="draft.joinedOn" controlClass="rounded-xl border border-border px-3 py-2.5" />
+      <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
+        <a routerLink="/hr/employees" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+        <button type="submit" [disabled]="employeeForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          {{ saving() ? 'Saving…' : 'Create employee' }}
+        </button>
+      </div>
+    </form>
+  </section>
+}

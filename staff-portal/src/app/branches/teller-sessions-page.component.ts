@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
@@ -10,7 +10,6 @@ import { PaginationComponent } from '../shared/pagination.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { SelectFieldComponent } from '../shared/forms/select-field.component';
 import { Branch, BranchesApiService } from './branches-api.service';
-import { BranchBusinessDay, BranchBusinessDaysApiService } from './branch-business-days-api.service';
 import {
   DepositCashTransaction,
   DepositCashTransactionStatus,
@@ -31,14 +30,13 @@ import {
 
 @Component({
   selector: 'app-teller-sessions-page',
-  imports: [DatePipe, FormsModule, PaginationComponent, SelectFieldComponent, TextFieldComponent],
+  imports: [DatePipe, FormsModule, PaginationComponent, RouterLink, SelectFieldComponent, TextFieldComponent],
   templateUrl: './teller-sessions-page.component.html',
 })
 export class TellerSessionsPageComponent {
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly branchesApi = inject(BranchesApiService);
-  private readonly businessDaysApi = inject(BranchBusinessDaysApiService);
   private readonly api = inject(TellerSessionsApiService);
   private readonly cashTransactionsApi = inject(DepositCashTransactionsApiService);
   private readonly depositAccountsApi = inject(DepositAccountsApiService);
@@ -58,13 +56,6 @@ export class TellerSessionsPageComponent {
     }
   });
   protected readonly branches = signal<Branch[]>([]);
-  protected readonly openBusinessDays = signal<BranchBusinessDay[]>([]);
-  protected readonly openBusinessDayOptions = computed(() =>
-    this.openBusinessDays().map((day) => ({
-      value: day.id,
-      label: `${day.branchCode} — ${day.branchName} · ${day.businessDate}`,
-    })),
-  );
   protected readonly branchOptions = computed(() => [
     { value: '', label: 'All branches' },
     ...this.branches().map((branch) => ({
@@ -131,8 +122,6 @@ export class TellerSessionsPageComponent {
   protected readonly DepositCashTransactionStatus = DepositCashTransactionStatus;
   protected readonly currentUserId = this.auth.currentUser()?.id;
   protected selectedBranchId = '';
-  protected selectedBusinessDayId = '';
-  protected openingCash = '0';
   protected closingCash = '';
   protected varianceReason = '';
   protected fromTellerSessionId = '';
@@ -150,6 +139,10 @@ export class TellerSessionsPageComponent {
     if (operation === 'transfers' || operation === 'cash-transactions') {
       this.activeOperation.set(operation);
     }
+    if (this.activeOperation() === 'sessions') {
+      const successMessage = window.history.state?.successMessage;
+      if (typeof successMessage === 'string') this.successMessage.set(successMessage);
+    }
     this.loadBranches();
   }
 
@@ -160,7 +153,6 @@ export class TellerSessionsPageComponent {
         if (this.activeOperation() === 'cash-transactions' && this.canRecordCashTransaction) {
           this.loadDepositAccounts();
         }
-        if (this.activeOperation() === 'sessions' && this.canOpen) this.loadOpenBusinessDays();
         this.load();
       },
       error: (error: unknown) => {
@@ -207,19 +199,10 @@ export class TellerSessionsPageComponent {
     });
   }
 
-  protected loadOpenBusinessDays(): void {
-    this.businessDaysApi.listPage(1, 100, this.selectedBranchId).subscribe({
-      next: (result) => this.openBusinessDays.set(result.items.filter((day) => !day.isClosed)),
-      error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
-    });
-  }
-
   protected changeBranch(): void {
     this.page.set(1);
     this.transferPage.set(1);
     this.cashTransactionPage.set(1);
-    this.selectedBusinessDayId = '';
-    if (this.activeOperation() === 'sessions') this.loadOpenBusinessDays();
     this.load();
   }
 
@@ -380,30 +363,6 @@ export class TellerSessionsPageComponent {
       },
       error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
     });
-  }
-
-  protected open(form: NgForm): void {
-    if (form.invalid || !this.selectedBusinessDayId || this.saving()) {
-      form.control.markAllAsTouched();
-      if (!this.selectedBusinessDayId) {
-        this.errorMessage.set('Choose an open branch business day.');
-      }
-      return;
-    }
-
-    this.saving.set(true);
-    this.errorMessage.set(null);
-    this.successMessage.set(null);
-    this.api.open(this.selectedBusinessDayId, this.openingCash.trim())
-      .pipe(finalize(() => this.saving.set(false)))
-      .subscribe({
-        next: () => {
-          this.successMessage.set('Teller session opened.');
-          this.openingCash = '0';
-          this.load();
-        },
-        error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
-      });
   }
 
   protected beginClose(session: TellerSession): void {

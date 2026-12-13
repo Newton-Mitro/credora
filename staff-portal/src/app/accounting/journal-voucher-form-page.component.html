@@ -1,0 +1,119 @@
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Accounting</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">
+      {{ isEditing() ? 'Edit journal voucher' : 'Create journal voucher' }}
+    </h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Prepare a balanced draft using the organization’s posting-enabled accounts.</p>
+  </div>
+  <a routerLink="/accounting/journal-vouchers" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to journal vouchers</a>
+</section>
+
+<div class="mb-5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-muted">
+  Drafts do not affect the ledger. Debits and credits must balance exactly; amounts support up to four decimal places.
+</div>
+
+@if (errorMessage()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+}
+
+@if (!canManage()) {
+  <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted" role="status">
+    Journal-voucher management and chart-of-accounts access are required to create or edit a voucher.
+  </section>
+} @else if (loading()) {
+  <div class="grid min-h-48 place-items-center text-sm text-muted">Loading draft voucher…</div>
+} @else if (formAvailable()) {
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <form #voucherForm="ngForm" (ngSubmit)="save(voucherForm)" class="grid gap-4">
+      <div class="grid gap-4 md:grid-cols-3">
+        <app-text-field id="voucher-transaction-date" name="transactionDate" label="Transaction date" type="date" [(ngModel)]="draft.transactionDate" required controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+        <app-text-field class="md:col-span-2" id="voucher-description" name="description" label="Description" [(ngModel)]="draft.description" required maxlength="300" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+        <app-text-field id="voucher-reference" name="reference" label="Reference (optional)" [(ngModel)]="draft.reference" maxlength="100" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-border">
+        <table class="w-full border-collapse text-left text-sm">
+          <thead class="bg-background/70 text-xs text-muted">
+            <tr>
+              <th class="px-3 py-3 font-medium">Account</th>
+              <th class="px-3 py-3 font-medium">Side</th>
+              <th class="px-3 py-3 text-right font-medium">Amount</th>
+              <th class="px-3 py-3 font-medium">Line description</th>
+              <th class="px-3 py-3 font-medium">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of draftLines; track $index; let index = $index) {
+              <tr class="border-t border-border align-top">
+                <td class="min-w-64 px-3 py-3">
+                  <app-select-field
+                    [id]="'voucher-account-' + index"
+                    [name]="'account-' + index"
+                    label="Account"
+                    [options]="accountOptions()"
+                    [(ngModel)]="line.chartOfAccountId"
+                    required
+                  />
+                </td>
+                <td class="min-w-36 px-3 py-3">
+                  <app-select-field
+                    [id]="'voucher-side-' + index"
+                    [name]="'side-' + index"
+                    label="Side"
+                    [options]="sideOptions"
+                    [(ngModel)]="line.side"
+                    [searchable]="false"
+                    required
+                  />
+                </td>
+                <td class="min-w-44 px-3 py-3">
+                  <app-text-field
+                    [id]="'voucher-amount-' + index"
+                    [name]="'amount-' + index"
+                    label="Amount"
+                    labelClass="sr-only"
+                    inputMode="decimal"
+                    maxlength="19"
+                    pattern="[0-9]+([.][0-9]{1,4})?"
+                    controlClass="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-right text-sm tabular-nums"
+                    [(ngModel)]="line.amount"
+                    required
+                  />
+                </td>
+                <td class="min-w-48 px-3 py-3">
+                  <app-text-field
+                    [id]="'voucher-line-description-' + index"
+                    [name]="'line-description-' + index"
+                    label="Line description"
+                    labelClass="sr-only"
+                    controlClass="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+                    [(ngModel)]="line.description"
+                    maxlength="150"
+                  />
+                </td>
+                <td class="px-3 py-3">
+                  <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-medium disabled:opacity-50" [disabled]="draftLines.length <= 2" (click)="removeLine(index)">Remove</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium disabled:opacity-50" [disabled]="draftLines.length >= 100" (click)="addLine()">Add line</button>
+        <p class="m-0 text-sm" [class.text-success]="isBalanced()" [class.text-danger]="!isBalanced()">
+          Debits {{ debitTotal() }} · Credits {{ creditTotal() }} · {{ isBalanced() ? 'Balanced' : 'Not balanced' }}
+        </p>
+      </div>
+
+      <div class="flex justify-end gap-2 border-t border-border pt-4">
+        <a routerLink="/accounting/journal-vouchers" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+        <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+          {{ saving() ? 'Saving…' : isEditing() ? 'Save changes' : 'Create draft' }}
+        </button>
+      </div>
+    </form>
+  </section>
+}

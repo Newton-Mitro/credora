@@ -1,22 +1,10 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppIconComponent, AppIconName } from '../shared/app-icon.component';
-
-interface DashboardReport {
-  branchCount: number;
-  customerCount: number;
-  activeMemberCount: number;
-  depositAccountCount: number;
-  loanApplicationCount: number;
-  employeeCount: number;
-  pendingPayrollRunCount: number;
-  postedLedgerDebits: string;
-  postedLedgerCredits: string;
-  ledgerBalanced: boolean;
-}
+import { OrganizationReportSummary, ReportsApiService } from '../reports/reports-api.service';
 
 type DashboardMetricKey =
   | 'branchCount'
@@ -40,13 +28,14 @@ interface DashboardAction {
   templateUrl: './dashboard-page.component.html',
 })
 export class DashboardPageComponent {
-  private readonly http = inject(HttpClient);
+  private readonly reportsApi = inject(ReportsApiService);
   protected readonly auth = inject(AuthService);
   private readonly refreshVersion = signal(0);
 
-  protected readonly report = signal<DashboardReport | null>(null);
+  protected readonly report = signal<OrganizationReportSummary | null>(null);
   protected readonly reportError = signal<string | null>(null);
   protected readonly loading = signal(false);
+  protected readonly exporting = signal(false);
   protected readonly refreshedAt = signal<string | null>(null);
   protected readonly canExport = computed(() =>
     this.auth.hasActiveOrganizationPermission('reports.export'),
@@ -201,7 +190,7 @@ export class DashboardPageComponent {
       }
 
       this.loading.set(true);
-      const request = this.http.get<DashboardReport>('/api/v1/reports/dashboard').subscribe({
+      const request = this.reportsApi.getOrganizationSummary().subscribe({
         next: (report) => {
           this.report.set(report);
           this.refreshedAt.set(new Intl.DateTimeFormat(undefined, {
@@ -247,7 +236,27 @@ export class DashboardPageComponent {
   }
 
   protected exportTrialBalance(): void {
-    window.location.assign('/api/v1/reports/exports/trial-balance.csv');
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    this.reportsApi.exportTrialBalance('', '')
+      .pipe(finalize(() => this.exporting.set(false)))
+      .subscribe({
+        next: (response) => {
+          if (!response.body) {
+            this.reportError.set('The trial balance export was empty. Please try again.');
+            return;
+          }
+          const fileName = response.headers.get('content-disposition')
+            ?.match(/filename="?([^";]+)"?/i)?.[1] ?? 'trial-balance.csv';
+          const downloadUrl = URL.createObjectURL(response.body);
+          const link = document.createElement('a');
+          link.href = downloadUrl;
+          link.download = fileName;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+        },
+        error: () => this.reportError.set('The trial balance export could not be downloaded. Check your access and try again.'),
+      });
   }
 
   protected refresh(): void {

@@ -188,7 +188,7 @@
       <div class="overflow-x-auto">
         <table class="w-full min-w-[1050px] text-left text-sm">
           <thead class="bg-background text-xs uppercase tracking-wide text-muted">
-            <tr><th class="px-5 py-3 font-medium">Application</th><th class="px-5 py-3 font-medium">Applicant</th><th class="px-5 py-3 font-medium">Loan product</th><th class="px-5 py-3 font-medium">Requested</th><th class="px-5 py-3 font-medium">Status</th><th class="px-5 py-3 font-medium">Created</th><th class="px-5 py-3 text-right font-medium">Actions</th></tr>
+            <tr><th class="px-5 py-3 font-medium">Application</th><th class="px-5 py-3 font-medium">Applicant</th><th class="px-5 py-3 font-medium">Loan product</th><th class="px-5 py-3 text-right font-medium">Requested</th><th class="px-5 py-3 font-medium">Status</th><th class="px-5 py-3 font-medium">Created</th><th class="px-5 py-3 text-right font-medium">Actions</th></tr>
           </thead>
           <tbody class="divide-y divide-border">
             @for (application of applications(); track application.id) {
@@ -196,7 +196,7 @@
                 <td class="px-5 py-4"><p class="m-0 font-medium">{{ application.applicationNumber }}</p></td>
                 <td class="px-5 py-4">{{ customerName(application.customerId) }}</td>
                 <td class="px-5 py-4">{{ productName(application.loanProductId) }}</td>
-                <td class="px-5 py-4 tabular-nums">{{ formatAmount(application) }}</td>
+                <td class="px-5 py-4 text-right tabular-nums">{{ formatAmount(application) }}</td>
                 <td class="px-5 py-4 text-muted">{{ statusLabel(application.status) }}</td>
                 <td class="px-5 py-4 text-muted">{{ application.createdAt | date:'mediumDate' }}</td>
                 <td class="px-5 py-4 text-right">
