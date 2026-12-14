@@ -15,7 +15,23 @@ export interface AuditEvent {
   statusCode: number;
   ipAddress: string | null;
   userAgent: string | null;
+  changes: AuditChange[];
   occurredAt: string;
+}
+
+export interface AuditChange {
+  entityType: string;
+  entityId: string | null;
+  operation: string;
+  fields: AuditFieldChange[];
+}
+
+export interface AuditFieldChange {
+  field: string;
+  hasOldValue: boolean;
+  oldValue: string | null;
+  hasNewValue: boolean;
+  newValue: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

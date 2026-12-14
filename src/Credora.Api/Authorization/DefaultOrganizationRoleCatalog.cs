@@ -44,6 +44,38 @@ public static class DefaultOrganizationRoleCatalog
             PermissionCodes.LoanApplicationAssess,
             PermissionCodes.LoanApplicationSecurityCapture
         ]),
+        new("MEMBERSHIP_OFFICER", "Membership Officer",
+        [
+            PermissionCodes.CustomerRead,
+            PermissionCodes.CustomerCreate,
+            PermissionCodes.MembershipRead,
+            PermissionCodes.MembershipApply,
+            PermissionCodes.MembershipReview,
+            PermissionCodes.MembershipSubscriptionRecord,
+            PermissionCodes.MemberRead,
+            PermissionCodes.MemberManage,
+            PermissionCodes.ShareProductRead
+        ]),
+        new("DEPOSIT_OFFICER", "Deposit Officer",
+        [
+            PermissionCodes.CustomerRead,
+            PermissionCodes.DepositProductRead,
+            PermissionCodes.DepositAccountRead,
+            PermissionCodes.DepositAccountOpen,
+            PermissionCodes.PaymentsRead,
+            PermissionCodes.PaymentsRecord
+        ]),
+        new("CREDIT_ANALYST", "Credit Analyst",
+        [
+            PermissionCodes.CustomerRead,
+            PermissionCodes.LoanProductRead,
+            PermissionCodes.LoanProductManage,
+            PermissionCodes.LoanApplicationRead,
+            PermissionCodes.LoanApplicationAssess,
+            PermissionCodes.LoanApplicationSecurityCapture,
+            PermissionCodes.LoanApplicationRecordRestructuringRequest,
+            PermissionCodes.ReportRead
+        ]),
         new("ACCOUNTANT", "Accountant",
         [
             PermissionCodes.ChartOfAccountsRead,
@@ -58,11 +90,44 @@ public static class DefaultOrganizationRoleCatalog
             PermissionCodes.ReportRead,
             PermissionCodes.ReportExport
         ]),
+        new("FINANCE_MANAGER", "Finance Manager",
+        [
+            PermissionCodes.ChartOfAccountsRead,
+            PermissionCodes.ChartOfAccountsManage,
+            PermissionCodes.JournalVouchersRead,
+            PermissionCodes.JournalVouchersManage,
+            PermissionCodes.AccountingPeriodsRead,
+            PermissionCodes.AccountingPeriodsManage,
+            PermissionCodes.PaymentsRead,
+            PermissionCodes.PaymentsRecord,
+            PermissionCodes.PaymentsReconcile,
+            PermissionCodes.ReportRead,
+            PermissionCodes.ReportExport,
+            PermissionCodes.AuditRead
+        ]),
         new("HR_OFFICER", "HR Officer",
         [
             PermissionCodes.HRRead,
             PermissionCodes.HRManage,
             PermissionCodes.HRPayrollManage
+        ]),
+        new("PAYROLL_OFFICER", "Payroll Officer",
+        [
+            PermissionCodes.HRRead,
+            PermissionCodes.HRManage,
+            PermissionCodes.HRPayrollManage,
+            PermissionCodes.ReportRead
+        ]),
+        new("INVENTORY_OFFICER", "Inventory Officer",
+        [
+            PermissionCodes.InventoryRead,
+            PermissionCodes.InventoryManage,
+            PermissionCodes.ReportRead
+        ]),
+        new("NOTIFICATIONS_OFFICER", "Notifications Officer",
+        [
+            PermissionCodes.NotificationsRead,
+            PermissionCodes.NotificationsManage
         ]),
         new("READ_ONLY_AUDITOR", "Read-only Auditor",
         [

@@ -140,10 +140,6 @@ export class ChartOfAccountsPageComponent {
     return this.buildParentAccountOptions(this.draft.accountType, this.editingId());
   }
 
-  protected parentAccountOptionsFor(account: ChartOfAccount): readonly SelectFieldOption[] {
-    return this.buildParentAccountOptions(account.accountType, account.id);
-  }
-
   protected parentSelectionFor(account: ChartOfAccount): string {
     return this.parentSelections().get(account.id) ?? account.parentAccountId ?? '';
   }

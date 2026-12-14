@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { AdminLayoutComponent } from './layout/admin-layout.component';
-import { AppearanceDialogComponent } from './appearance/appearance-dialog.component';
+import { AdminLayoutComponent } from './admin-layout.component';
+import { AppearanceDialogComponent } from './appearance-dialog.component';
 
 @Component({
   selector: 'app-admin-shell',

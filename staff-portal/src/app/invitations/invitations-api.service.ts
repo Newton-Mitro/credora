@@ -74,6 +74,11 @@ export interface UpdateOrganizationStaffAssignmentPayload {
   isActive: boolean;
 }
 
+export interface AddExistingOrganizationStaffPayload {
+  email: string;
+  roleId: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class InvitationsApiService {
   private readonly http = inject(HttpClient);
@@ -167,6 +172,16 @@ export class InvitationsApiService {
     );
   }
 
+  addExistingStaff(
+    organizationId: string,
+    payload: AddExistingOrganizationStaffPayload,
+  ): Observable<OrganizationStaffAssignment> {
+    return this.http.post<OrganizationStaffAssignment>(
+      `/api/v1/organization-access/${organizationId}/assignments`,
+      payload,
+    );
+  }
+
   createInvitation(
     organizationId: string,
     payload: CreateOrganizationInvitationPayload,
@@ -184,6 +199,16 @@ export class InvitationsApiService {
     return this.http.post<OrganizationInvitationResponse>(
       `/api/v1/admin/organizations/${organizationId}/owner-invitation`,
       payload,
+    );
+  }
+
+  addExistingOwner(
+    organizationId: string,
+    email: string,
+  ): Observable<OrganizationStaffAssignment> {
+    return this.http.post<OrganizationStaffAssignment>(
+      `/api/v1/organizations/${organizationId}/existing-owner`,
+      { email },
     );
   }
 

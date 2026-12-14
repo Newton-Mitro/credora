@@ -12,6 +12,7 @@ using Credora.Domain.HR;
 using Credora.Domain.Notifications;
 using Credora.Domain.Shares;
 using Credora.Infrastructure.Identity;
+using Credora.Infrastructure.Audit;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection;
@@ -26,7 +27,8 @@ public sealed class CredoraDbContext(
     DbContextOptions<CredoraDbContext> options,
     IOrganizationContext organizationContext,
     ICurrentActorContext actorContext,
-    IDataProtectionProvider dataProtectionProvider)
+    IDataProtectionProvider dataProtectionProvider,
+    AuditChangeRecorder? auditChangeRecorder = null)
     : IdentityDbContext<CredoraUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<OrganizationEntity> Organizations => Set<OrganizationEntity>();
@@ -240,6 +242,8 @@ public sealed class CredoraDbContext(
 
     private void PrepareChanges()
     {
+        auditChangeRecorder?.Capture(ChangeTracker.Entries());
+
         if (ChangeTracker.Entries<JournalPosting>().Any(entry =>
                 entry.State is EntityState.Modified or EntityState.Deleted) ||
             ChangeTracker.Entries<JournalLedgerEntry>().Any(entry =>

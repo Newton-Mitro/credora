@@ -5,6 +5,7 @@ using Credora.Application.Abstractions;
 using Credora.Infrastructure.Data;
 using Credora.Infrastructure.Identity;
 using Credora.Infrastructure.Organization;
+using Credora.Domain.Audit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -100,6 +101,8 @@ public sealed class AuthenticationController(
             ExpiresAt = issuance.RefreshExpiresAt
         });
         await db.SaveChangesAsync(cancellationToken);
+
+        await AddLoginAuditEventsAsync(user, cancellationToken);
 
         SetNoStoreHeaders();
         SetRefreshCookie(issuance);
@@ -533,6 +536,10 @@ public sealed class AuthenticationController(
         }
 
         ClearRefreshCookie();
+        if (Guid.TryParse(userIdValue, out var logoutUserId))
+        {
+            await AddLogoutAuditEventsAsync(logoutUserId, cancellationToken);
+        }
         return NoContent();
     }
 
@@ -742,6 +749,65 @@ public sealed class AuthenticationController(
             SameSite = SameSiteMode.Strict,
             Path = "/api/v1/auth"
         });
+    }
+
+    private async Task AddLoginAuditEventsAsync(CredoraUser user, CancellationToken cancellationToken)
+    {
+        await AddAuthenticationAuditEventsAsync(
+            user,
+            "Login",
+            "/api/v1/auth/login",
+            cancellationToken);
+    }
+
+    private async Task AddLogoutAuditEventsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null) return;
+        await AddAuthenticationAuditEventsAsync(
+            user,
+            "Logout",
+            "/api/v1/auth/logout",
+            cancellationToken);
+    }
+
+    private async Task AddAuthenticationAuditEventsAsync(
+        CredoraUser user,
+        string action,
+        string route,
+        CancellationToken cancellationToken)
+    {
+        var organizationIds = await db.OrganizationUserAssignments.IgnoreQueryFilters()
+            .Where(x => x.UserId == user.Id && x.IsActive)
+            .Select(x => x.OrganizationId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        if (organizationIds.Count == 0) return;
+        var now = DateTimeOffset.UtcNow;
+        foreach (var organizationId in organizationIds)
+        {
+            requestContext.SetOrganization(organizationId);
+            db.AuditEvents.Add(new AuditEvent
+            {
+                OrganizationId = organizationId,
+                ActorUserId = user.Id,
+                CreatedById = user.Id,
+                ActorName = string.IsNullOrWhiteSpace(user.DisplayName)
+                    ? user.Email ?? "Unknown staff"
+                    : user.DisplayName,
+                HttpMethod = "POST",
+                RouteTemplate = route,
+                ResourceType = "authentication",
+                ResourceId = null,
+                Action = action,
+                StatusCode = 200,
+                IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                UserAgent = HttpContext.Request.Headers.UserAgent.ToString()[..Math.Min(HttpContext.Request.Headers.UserAgent.ToString().Length, 500)],
+                CreatedAt = now
+            });
+            await db.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private void SetNoStoreHeaders()

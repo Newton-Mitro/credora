@@ -1,21 +1,21 @@
 import { Routes } from '@angular/router';
-import { AdminShellComponent } from './admin-shell.component';
-import { authGuard, guestGuard } from './auth/auth.guard';
-import { LoginPageComponent } from './auth/login-page.component';
-import { CustomerIndexPageComponent } from './customers/customer-index-page.component';
-import { CustomerCreatePageComponent } from './customers/customer-create-page.component';
-import { CustomerProfilePageComponent } from './customers/customer-profile-page.component';
-import { DashboardPageComponent } from './dashboard/dashboard-page.component';
-import { AcceptInvitationPageComponent } from './invitations/accept-invitation-page.component';
-import { MembershipApplicationCreatePageComponent } from './memberships/membership-application-create-page.component';
-import { MembershipApplicationsPageComponent } from './memberships/membership-applications-page.component';
-import { BranchCreatePageComponent } from './branches/branch-create-page.component';
-import { BranchesPageComponent } from './branches/branches-page.component';
-import { MembersPageComponent } from './memberships/members-page.component';
-import { OrganizationCreatePageComponent } from './administration/organization-create-page.component';
-import { OrganizationsPageComponent } from './administration/organizations-page.component';
-import { RoleCreatePageComponent } from './administration/role-create-page.component';
-import { StaffAccessPageComponent } from './administration/staff-access-page.component';
+import { AdminShellComponent } from '../layout/admin-shell.component';
+import { authGuard, guestGuard } from '../auth/auth.guard';
+import { LoginPageComponent } from '../auth/login-page.component';
+import { CustomerIndexPageComponent } from '../customers/customer-index-page.component';
+import { CustomerCreatePageComponent } from '../customers/customer-create-page.component';
+import { CustomerProfilePageComponent } from '../customers/customer-profile-page.component';
+import { DashboardPageComponent } from '../dashboard/dashboard-page.component';
+import { AcceptInvitationPageComponent } from '../invitations/accept-invitation-page.component';
+import { MembershipApplicationCreatePageComponent } from '../memberships/membership-application-create-page.component';
+import { MembershipApplicationsPageComponent } from '../memberships/membership-applications-page.component';
+import { BranchCreatePageComponent } from '../branches/branch-create-page.component';
+import { BranchesPageComponent } from '../branches/branches-page.component';
+import { MembersPageComponent } from '../memberships/members-page.component';
+import { OrganizationCreatePageComponent } from '../administration/organization-create-page.component';
+import { OrganizationsPageComponent } from '../administration/organizations-page.component';
+import { RoleCreatePageComponent } from '../administration/role-create-page.component';
+import { StaffAccessPageComponent } from '../administration/staff-access-page.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginPageComponent, canActivate: [guestGuard] },
@@ -28,22 +28,22 @@ export const routes: Routes = [
       { path: '', component: DashboardPageComponent },
       {
         path: 'reports',
-        loadComponent: () => import('./reports/reports-page.component')
+        loadComponent: () => import('../reports/reports-page.component')
           .then((component) => component.ReportsPageComponent),
       },
       {
         path: 'audit',
-        loadComponent: () => import('./audit/audit-page.component')
+        loadComponent: () => import('../audit/audit-page.component')
           .then((component) => component.AuditPageComponent),
       },
       {
         path: 'account/profile',
-        loadComponent: () => import('./auth/account-profile-page.component')
+        loadComponent: () => import('../auth/account-profile-page.component')
           .then((component) => component.AccountProfilePageComponent),
       },
       {
         path: 'account/security',
-        loadComponent: () => import('./auth/mfa-security-page.component')
+        loadComponent: () => import('../auth/mfa-security-page.component')
           .then((component) => component.MfaSecurityPageComponent),
       },
       {
@@ -74,7 +74,7 @@ export const routes: Routes = [
           { path: 'create', component: MembersPageComponent },
           {
             path: ':id/certificate',
-            loadComponent: () => import('./memberships/member-certificate-page.component')
+            loadComponent: () => import('../memberships/member-certificate-page.component')
               .then((component) => component.MemberCertificatePageComponent),
           },
           { path: ':id', component: MembersPageComponent },
@@ -91,12 +91,12 @@ export const routes: Routes = [
               {
                 path: '',
                 pathMatch: 'full',
-                loadComponent: () => import('./branches/branch-business-days-page.component')
+                loadComponent: () => import('../branches/branch-business-days-page.component')
                   .then((component) => component.BranchBusinessDaysPageComponent),
               },
               {
                 path: 'create',
-                loadComponent: () => import('./branches/branch-business-day-open-page.component')
+                loadComponent: () => import('../branches/branch-business-day-open-page.component')
                   .then((component) => component.BranchBusinessDayOpenPageComponent),
               },
             ],
@@ -107,13 +107,13 @@ export const routes: Routes = [
               {
                 path: '',
                 pathMatch: 'full',
-                loadComponent: () => import('./branches/teller-sessions-page.component')
+                loadComponent: () => import('../branches/teller-sessions-page.component')
                   .then((component) => component.TellerSessionsPageComponent),
                 data: { operation: 'sessions' },
               },
               {
                 path: 'create',
-                loadComponent: () => import('./branches/teller-session-open-page.component')
+                loadComponent: () => import('../branches/teller-session-open-page.component')
                   .then((component) => component.TellerSessionOpenPageComponent),
               },
             ],
@@ -124,13 +124,13 @@ export const routes: Routes = [
               { path: '', pathMatch: 'full', redirectTo: 'index' },
               {
                 path: 'index',
-                loadComponent: () => import('./branches/teller-transfers-page.component')
+                loadComponent: () => import('../branches/teller-transfers-page.component')
                   .then((component) => component.TellerTransfersPageComponent),
                 data: { operation: 'transfers' },
               },
               {
                 path: 'create',
-                loadComponent: () => import('./branches/teller-transfer-create-page.component')
+                loadComponent: () => import('../branches/teller-transfer-create-page.component')
                   .then((component) => component.TellerTransferCreatePageComponent),
                 data: { operation: 'transfers', operationPage: 'create' },
               },
@@ -142,13 +142,13 @@ export const routes: Routes = [
               { path: '', pathMatch: 'full', redirectTo: 'index' },
               {
                 path: 'index',
-                loadComponent: () => import('./branches/teller-cash-transactions-page.component')
+                loadComponent: () => import('../branches/teller-cash-transactions-page.component')
                   .then((component) => component.TellerCashTransactionsPageComponent),
                 data: { operation: 'cash-transactions', operationPage: 'index' },
               },
               {
                 path: 'create',
-                loadComponent: () => import('./branches/teller-cash-transaction-create-page.component')
+                loadComponent: () => import('../branches/teller-cash-transaction-create-page.component')
                   .then((component) => component.TellerCashTransactionCreatePageComponent),
                 data: { operation: 'cash-transactions', operationPage: 'create' },
               },
@@ -166,22 +166,22 @@ export const routes: Routes = [
           { path: '', redirectTo: 'index', pathMatch: 'full' },
           {
             path: 'index',
-            loadComponent: () => import('./shares/share-products-page.component')
+            loadComponent: () => import('../shares/share-products-page.component')
               .then((component) => component.ShareProductsPageComponent),
           },
           {
             path: 'create',
-            loadComponent: () => import('./shares/share-product-create-page.component')
+            loadComponent: () => import('../shares/share-product-create-page.component')
               .then((component) => component.ShareProductCreatePageComponent),
           },
           {
             path: ':id',
-            loadComponent: () => import('./shares/share-products-page.component')
+            loadComponent: () => import('../shares/share-products-page.component')
               .then((component) => component.ShareProductsPageComponent),
           },
           {
             path: ':id/edit',
-            loadComponent: () => import('./shares/share-product-edit-page.component')
+            loadComponent: () => import('../shares/share-product-edit-page.component')
               .then((component) => component.ShareProductEditPageComponent),
           },
         ],
@@ -192,22 +192,22 @@ export const routes: Routes = [
           { path: '', redirectTo: 'index', pathMatch: 'full' },
           {
             path: 'index',
-            loadComponent: () => import('./deposits/deposit-products-page.component')
+            loadComponent: () => import('../deposits/deposit-products-page.component')
               .then((component) => component.DepositProductsPageComponent),
           },
           {
             path: 'create',
-            loadComponent: () => import('./deposits/deposit-product-create-page.component')
+            loadComponent: () => import('../deposits/deposit-product-create-page.component')
               .then((component) => component.DepositProductCreatePageComponent),
           },
           {
             path: ':id',
-            loadComponent: () => import('./deposits/deposit-products-page.component')
+            loadComponent: () => import('../deposits/deposit-products-page.component')
               .then((component) => component.DepositProductsPageComponent),
           },
           {
             path: ':id/edit',
-            loadComponent: () => import('./deposits/deposit-product-edit-page.component')
+            loadComponent: () => import('../deposits/deposit-product-edit-page.component')
               .then((component) => component.DepositProductEditPageComponent),
           },
         ],
@@ -218,12 +218,12 @@ export const routes: Routes = [
           { path: '', redirectTo: 'index', pathMatch: 'full' },
           {
             path: 'index',
-            loadComponent: () => import('./deposits/deposit-accounts-page.component')
+            loadComponent: () => import('../deposits/deposit-accounts-page.component')
               .then((component) => component.DepositAccountsPageComponent),
           },
           {
             path: 'create',
-            loadComponent: () => import('./deposits/deposit-account-create-page.component')
+            loadComponent: () => import('../deposits/deposit-account-create-page.component')
               .then((component) => component.DepositAccountCreatePageComponent),
           },
         ],
@@ -234,22 +234,22 @@ export const routes: Routes = [
           { path: '', redirectTo: 'index', pathMatch: 'full' },
           {
             path: 'index',
-            loadComponent: () => import('./loans/loan-products-page.component')
+            loadComponent: () => import('../loans/loan-products-page.component')
               .then((component) => component.LoanProductsPageComponent),
           },
           {
             path: 'create',
-            loadComponent: () => import('./loans/loan-product-create-page.component')
+            loadComponent: () => import('../loans/loan-product-create-page.component')
               .then((component) => component.LoanProductCreatePageComponent),
           },
           {
             path: ':id',
-            loadComponent: () => import('./loans/loan-products-page.component')
+            loadComponent: () => import('../loans/loan-products-page.component')
               .then((component) => component.LoanProductsPageComponent),
           },
           {
             path: ':id/edit',
-            loadComponent: () => import('./loans/loan-product-edit-page.component')
+            loadComponent: () => import('../loans/loan-product-edit-page.component')
               .then((component) => component.LoanProductEditPageComponent),
           },
         ],
@@ -260,30 +260,30 @@ export const routes: Routes = [
           { path: '', redirectTo: 'index', pathMatch: 'full' },
           {
             path: 'index',
-            loadComponent: () => import('./loans/loan-applications-page.component')
+            loadComponent: () => import('../loans/loan-applications-page.component')
               .then((component) => component.LoanApplicationsPageComponent),
           },
           {
             path: 'create',
-            loadComponent: () => import('./loans/loan-application-create-page.component')
+            loadComponent: () => import('../loans/loan-application-create-page.component')
               .then((component) => component.LoanApplicationCreatePageComponent),
           },
           {
             path: ':id',
-            loadComponent: () => import('./loans/loan-applications-page.component')
+            loadComponent: () => import('../loans/loan-applications-page.component')
               .then((component) => component.LoanApplicationsPageComponent),
             data: { view: 'detail' },
           },
           {
             path: ':id/edit',
-            loadComponent: () => import('./loans/loan-application-edit-page.component')
+            loadComponent: () => import('../loans/loan-application-edit-page.component')
               .then((component) => component.LoanApplicationEditPageComponent),
           },
         ],
       },
       {
         path: 'accounting/chart-of-accounts',
-        loadComponent: () => import('./accounting/chart-of-accounts-page.component')
+        loadComponent: () => import('../accounting/chart-of-accounts-page.component')
           .then((component) => component.ChartOfAccountsPageComponent),
       },
       {
@@ -292,39 +292,39 @@ export const routes: Routes = [
           {
             path: '',
             pathMatch: 'full',
-            loadComponent: () => import('./accounting/journal-vouchers-page.component')
+            loadComponent: () => import('../accounting/journal-vouchers-page.component')
               .then((component) => component.JournalVouchersPageComponent),
           },
           {
             path: 'create',
-            loadComponent: () => import('./accounting/journal-voucher-form-page.component')
+            loadComponent: () => import('../accounting/journal-voucher-form-page.component')
               .then((component) => component.JournalVoucherFormPageComponent),
           },
           {
             path: ':id/edit',
-            loadComponent: () => import('./accounting/journal-voucher-form-page.component')
+            loadComponent: () => import('../accounting/journal-voucher-form-page.component')
               .then((component) => component.JournalVoucherFormPageComponent),
           },
         ],
       },
       {
         path: 'accounting/general-ledger',
-        loadComponent: () => import('./accounting/general-ledger-page.component')
+        loadComponent: () => import('../accounting/general-ledger-page.component')
           .then((component) => component.GeneralLedgerPageComponent),
       },
       {
         path: 'accounting/trial-balance',
-        loadComponent: () => import('./accounting/trial-balance-page.component')
+        loadComponent: () => import('../accounting/trial-balance-page.component')
           .then((component) => component.TrialBalancePageComponent),
       },
       {
         path: 'accounting/financial-statements',
-        loadComponent: () => import('./accounting/financial-statements-page.component')
+        loadComponent: () => import('../accounting/financial-statements-page.component')
           .then((component) => component.FinancialStatementsPageComponent),
       },
       {
         path: 'accounting/account-balances',
-        loadComponent: () => import('./accounting/account-balances-page.component')
+        loadComponent: () => import('../accounting/account-balances-page.component')
           .then((component) => component.AccountBalancesPageComponent),
       },
       {
@@ -333,12 +333,12 @@ export const routes: Routes = [
           {
             path: '',
             pathMatch: 'full',
-            loadComponent: () => import('./accounting/accounting-periods-page.component')
+            loadComponent: () => import('../accounting/accounting-periods-page.component')
               .then((component) => component.AccountingPeriodsPageComponent),
           },
           {
             path: 'create',
-            loadComponent: () => import('./accounting/accounting-period-create-page.component')
+            loadComponent: () => import('../accounting/accounting-period-create-page.component')
               .then((component) => component.AccountingPeriodCreatePageComponent),
           },
         ],
@@ -353,13 +353,13 @@ export const routes: Routes = [
               {
                 path: '',
                 pathMatch: 'full',
-                loadComponent: () => import('./inventory/inventory-page.component')
+                loadComponent: () => import('../inventory/inventory-page.component')
                   .then((component) => component.InventoryPageComponent),
                 data: { section: 'suppliers' },
               },
               {
                 path: 'create',
-                loadComponent: () => import('./inventory/supplier-create-page.component')
+                loadComponent: () => import('../inventory/supplier-create-page.component')
                   .then((component) => component.SupplierCreatePageComponent),
               },
             ],
@@ -370,13 +370,13 @@ export const routes: Routes = [
               {
                 path: '',
                 pathMatch: 'full',
-                loadComponent: () => import('./inventory/inventory-page.component')
+                loadComponent: () => import('../inventory/inventory-page.component')
                   .then((component) => component.InventoryPageComponent),
                 data: { section: 'locations' },
               },
               {
                 path: 'create',
-                loadComponent: () => import('./inventory/location-create-page.component')
+                loadComponent: () => import('../inventory/location-create-page.component')
                   .then((component) => component.LocationCreatePageComponent),
               },
             ],
@@ -387,13 +387,13 @@ export const routes: Routes = [
               {
                 path: '',
                 pathMatch: 'full',
-                loadComponent: () => import('./inventory/inventory-page.component')
+                loadComponent: () => import('../inventory/inventory-page.component')
                   .then((component) => component.InventoryPageComponent),
                 data: { section: 'items' },
               },
               {
                 path: 'create',
-                loadComponent: () => import('./inventory/item-create-page.component')
+                loadComponent: () => import('../inventory/item-create-page.component')
                   .then((component) => component.ItemCreatePageComponent),
               },
             ],
@@ -410,20 +410,20 @@ export const routes: Routes = [
               {
                 path: '',
                 pathMatch: 'full',
-                loadComponent: () => import('./hr/hr-page.component')
+                loadComponent: () => import('../hr/hr-page.component')
                   .then((component) => component.HrPageComponent),
                 data: { section: 'employees' },
               },
               {
                 path: 'create',
-                loadComponent: () => import('./hr/employee-create-page.component')
+                loadComponent: () => import('../hr/employee-create-page.component')
                   .then((component) => component.EmployeeCreatePageComponent),
               },
             ],
           },
           {
             path: 'payroll',
-            loadComponent: () => import('./hr/hr-page.component')
+            loadComponent: () => import('../hr/hr-page.component')
               .then((component) => component.HrPageComponent),
             data: { section: 'payroll' },
           },
@@ -439,13 +439,13 @@ export const routes: Routes = [
               {
                 path: '',
                 pathMatch: 'full',
-                loadComponent: () => import('./notifications/notifications-page.component')
+                loadComponent: () => import('../notifications/notifications-page.component')
                   .then((component) => component.NotificationsPageComponent),
                 data: { section: 'templates' },
               },
               {
                 path: 'create',
-                loadComponent: () => import('./notifications/notification-template-create-page.component')
+                loadComponent: () => import('../notifications/notification-template-create-page.component')
                   .then((component) => component.NotificationTemplateCreatePageComponent),
               },
             ],
@@ -456,13 +456,13 @@ export const routes: Routes = [
               {
                 path: '',
                 pathMatch: 'full',
-                loadComponent: () => import('./notifications/notifications-page.component')
+                loadComponent: () => import('../notifications/notifications-page.component')
                   .then((component) => component.NotificationsPageComponent),
                 data: { section: 'messages' },
               },
               {
                 path: 'create',
-                loadComponent: () => import('./notifications/notification-enqueue-page.component')
+                loadComponent: () => import('../notifications/notification-enqueue-page.component')
                   .then((component) => component.NotificationEnqueuePageComponent),
               },
             ],

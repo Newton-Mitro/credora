@@ -11,6 +11,9 @@ public sealed record CreateOrganizationOwnerInvitationRequest(
     [param: Required, EmailAddress, StringLength(256)] string Email,
     [param: Required, StringLength(100, MinimumLength = 2)] string DisplayName);
 
+public sealed record AddExistingOrganizationOwnerRequest(
+    [param: Required, EmailAddress, StringLength(256)] string Email);
+
 public sealed record AcceptOrganizationInvitationRequest(
     Guid InvitationId,
     [param: Required, StringLength(256, MinimumLength = 20)] string Token,

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Credora.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+33dc46d085191f3b24f2bf2215cac200d0716a78")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+133eb3e7c6d3f50d5032aacc3aa9206fa7d171b9")]
 [assembly: System.Reflection.AssemblyProductAttribute("Credora.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Credora.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

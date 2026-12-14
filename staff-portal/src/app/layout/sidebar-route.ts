@@ -1,0 +1,112 @@
+export type SidebarRouteItem =
+  | 'dashboard'
+  | 'reports'
+  | 'audit'
+  | 'organizations'
+  | 'branches'
+  | 'business-days'
+  | 'teller-sessions'
+  | 'teller-transfers'
+  | 'teller-cash-transactions'
+  | 'customers'
+  | 'membership-applications'
+  | 'members'
+  | 'share-products'
+  | 'deposit-products'
+  | 'deposit-accounts'
+  | 'loan-products'
+  | 'loan-applications'
+  | 'chart-of-accounts'
+  | 'journal-vouchers'
+  | 'general-ledger'
+  | 'trial-balance'
+  | 'financial-statements'
+  | 'account-balances'
+  | 'accounting-periods'
+  | 'inventory'
+  | 'inventory-suppliers'
+  | 'inventory-locations'
+  | 'inventory-items'
+  | 'hr'
+  | 'hr-employees'
+  | 'hr-payroll'
+  | 'notification-templates'
+  | 'notification-delivery'
+  | 'staff-invitations'
+  | 'staff-roles'
+  | 'staff-assignments'
+  | 'profile'
+  | 'security';
+
+const exactRoutes: Partial<Record<SidebarRouteItem, string>> = {
+  dashboard: '/',
+  reports: '/reports',
+  audit: '/audit',
+  'chart-of-accounts': '/accounting/chart-of-accounts',
+  'general-ledger': '/accounting/general-ledger',
+  'trial-balance': '/accounting/trial-balance',
+  'financial-statements': '/accounting/financial-statements',
+  'account-balances': '/accounting/account-balances',
+  inventory: '/inventory',
+  hr: '/hr',
+  'hr-payroll': '/hr/payroll',
+  profile: '/account/profile',
+  security: '/account/security',
+};
+
+const resourceRoutes: Partial<Record<SidebarRouteItem, string>> = {
+  organizations: '/admin/organizations',
+  branches: '/branches',
+  'business-days': '/branches/business-days',
+  'teller-sessions': '/branches/teller-sessions',
+  'teller-transfers': '/branches/teller-transfers',
+  'teller-cash-transactions': '/branches/teller-cash-transactions',
+  customers: '/customers',
+  'membership-applications': '/membership-applications',
+  'share-products': '/share-products',
+  'deposit-products': '/deposit-products',
+  'deposit-accounts': '/deposit-accounts',
+  'loan-products': '/loan-products',
+  'loan-applications': '/loan-applications',
+  'journal-vouchers': '/accounting/journal-vouchers',
+  'accounting-periods': '/accounting/periods',
+  'inventory-suppliers': '/inventory/suppliers',
+  'inventory-locations': '/inventory/locations',
+  'inventory-items': '/inventory/items',
+  'hr-employees': '/hr/employees',
+  'notification-templates': '/notifications/templates',
+  'notification-delivery': '/notifications/delivery',
+};
+
+export function isSidebarRouteActive(item: SidebarRouteItem, path: string): boolean {
+  if (item === 'members') {
+    return matchesResourceRoute(path, '/members') ||
+      /^\/members\/[^/]+\/certificate$/.test(path);
+  }
+
+  const exact = exactRoutes[item];
+  if (exact) return path === exact;
+
+  const resource = resourceRoutes[item];
+  if (resource) {
+    if (item === 'branches') {
+      return !path.startsWith('/branches/business-days') &&
+        !path.startsWith('/branches/teller-') &&
+        matchesResourceRoute(path, resource);
+    }
+    return matchesResourceRoute(path, resource);
+  }
+
+  if (item === 'staff-invitations') return path === '/admin/staff-access/invitations';
+  if (item === 'staff-roles') return path === '/admin/staff-access/roles' ||
+    path === '/admin/staff-access/create';
+  if (item === 'staff-assignments') return path === '/admin/staff-access/assignments';
+  return false;
+}
+
+function matchesResourceRoute(path: string, base: string): boolean {
+  return path === base ||
+    path === `${base}/index` ||
+    path === `${base}/create` ||
+    new RegExp(`^${base}/[^/]+(?:/edit)?$`).test(path);
+}

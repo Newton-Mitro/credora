@@ -30,6 +30,7 @@ export class ReportsPageComponent {
   protected readonly auth = inject(AuthService);
   private readonly api = inject(ReportsApiService);
   private readonly refreshVersion = signal(0);
+  private organizationGeneration = 0;
 
   protected readonly summary = signal<OrganizationReportSummary | null>(null);
   protected readonly loading = signal(false);
@@ -99,6 +100,7 @@ export class ReportsPageComponent {
     effect((onCleanup) => {
       const organizationId = this.auth.activeOrganizationId();
       this.refreshVersion();
+      const generation = ++this.organizationGeneration;
       this.summary.set(null);
       this.errorMessage.set(null);
       if (!organizationId || !this.auth.hasActiveOrganizationPermission('reports.read')) {
@@ -108,10 +110,22 @@ export class ReportsPageComponent {
 
       this.loading.set(true);
       const request = this.api.getOrganizationSummary()
-        .pipe(finalize(() => this.loading.set(false)))
+        .pipe(finalize(() => {
+          if (generation === this.organizationGeneration) {
+            this.loading.set(false);
+          }
+        }))
         .subscribe({
-          next: (summary) => this.summary.set(summary),
-          error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
+          next: (summary) => {
+            if (generation === this.organizationGeneration) {
+              this.summary.set(summary);
+            }
+          },
+          error: (error: unknown) => {
+            if (generation === this.organizationGeneration) {
+              this.errorMessage.set(this.describeError(error));
+            }
+          },
         });
       onCleanup(() => request.unsubscribe());
     });
@@ -158,11 +172,20 @@ export class ReportsPageComponent {
       return;
     }
 
+    const generation = this.organizationGeneration;
+    const organizationId = this.auth.activeOrganizationId();
     this.exporting.set(true);
     this.api.exportTrialBalance(this.fromDate(), this.toDate())
-      .pipe(finalize(() => this.exporting.set(false)))
+      .pipe(finalize(() => {
+        if (generation === this.organizationGeneration &&
+            organizationId === this.auth.activeOrganizationId()) {
+          this.exporting.set(false);
+        }
+      }))
       .subscribe({
         next: (response) => {
+          if (generation !== this.organizationGeneration ||
+              organizationId !== this.auth.activeOrganizationId()) return;
           if (!response.body) {
             this.exportError.set('The trial balance export was empty. Please try again.');
             return;
@@ -173,10 +196,17 @@ export class ReportsPageComponent {
           const link = document.createElement('a');
           link.href = downloadUrl;
           link.download = fileName;
+          document.body.append(link);
           link.click();
+          link.remove();
           setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
         },
-        error: () => this.exportError.set('The trial balance export could not be downloaded. Check your access and try again.'),
+        error: () => {
+          if (generation === this.organizationGeneration &&
+              organizationId === this.auth.activeOrganizationId()) {
+            this.exportError.set('The trial balance export could not be downloaded. Check your access and try again.');
+          }
+        },
       });
   }
 

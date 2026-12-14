@@ -1,7 +1,9 @@
 using Credora.Application.Abstractions;
 using Credora.Domain.Audit;
 using Credora.Infrastructure.Data;
+using Credora.Infrastructure.Audit;
 using Credora.Infrastructure.Identity;
+using Credora.Infrastructure.Organization;
 using Microsoft.EntityFrameworkCore;
 
 namespace Credora.Api.Audit;
@@ -35,10 +37,15 @@ public sealed class AuditMiddleware(
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<CredoraDbContext>();
+            var requestContext = scope.ServiceProvider.GetRequiredService<RequestOrganizationContext>();
+            requestContext.SetOrganization(organizationId);
             var actorName = await db.Users.AsNoTracking()
                 .Where(x => x.Id == actorId)
                 .Select(x => x.DisplayName)
                 .FirstOrDefaultAsync();
+            var changesJson = context.RequestServices
+                .GetRequiredService<AuditChangeRecorder>()
+                .GetChangesJson();
 
             var segments = context.Request.Path.Value?
                 .Split('/', StringSplitOptions.RemoveEmptyEntries);
@@ -66,7 +73,8 @@ public sealed class AuditMiddleware(
                 Action = AuditAction(context.Request.Method),
                 StatusCode = context.Response.StatusCode,
                 IpAddress = context.Connection.RemoteIpAddress?.ToString(),
-                UserAgent = userAgent[..Math.Min(userAgent.Length, 500)]
+                UserAgent = userAgent[..Math.Min(userAgent.Length, 500)],
+                ChangesJson = changesJson
             });
             await db.SaveChangesAsync();
         }

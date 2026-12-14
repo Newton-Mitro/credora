@@ -14,4 +14,5 @@ public sealed class AuditEvent : OrganizationScopedEntity
     public int StatusCode { get; set; }
     public string? IpAddress { get; set; }
     public string? UserAgent { get; set; }
+    public string? ChangesJson { get; set; }
 }

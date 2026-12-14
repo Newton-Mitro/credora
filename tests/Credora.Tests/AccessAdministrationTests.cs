@@ -103,6 +103,61 @@ public sealed class AccessAdministrationTests
     }
 
     [Fact]
+    public async Task AddExistingStaffCreatesAssignmentForVerifiedUser()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+        var existingUser = new CredoraUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = "existing@example.test",
+            NormalizedUserName = "EXISTING@EXAMPLE.TEST",
+            Email = "existing@example.test",
+            NormalizedEmail = "EXISTING@EXAMPLE.TEST",
+            DisplayName = "Existing Staff",
+            IsActive = true,
+            EmailConfirmed = true
+        };
+        db.Users.Add(existingUser);
+        await db.SaveChangesAsync();
+
+        var result = await new AccessAdministrationController(db, fixture.Context).AddExistingStaff(
+            fixture.OrganizationId,
+            new AddExistingOrganizationStaffRequest(
+                "existing@example.test",
+                fixture.AlternateRoleId),
+            CancellationToken.None);
+
+        var assignment = Assert.IsType<OrganizationStaffAssignmentResponse>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(existingUser.Id, assignment.UserId);
+        Assert.Equal(fixture.AlternateRoleId, assignment.RoleId);
+        Assert.True(assignment.IsActive);
+        Assert.True(await db.OrganizationUserAssignments.AnyAsync(
+            x => x.OrganizationId == fixture.OrganizationId &&
+                 x.UserId == existingUser.Id &&
+                 x.RoleId == fixture.AlternateRoleId));
+    }
+
+    [Fact]
+    public async Task AddExistingStaffRejectsDuplicateAssignment()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+
+        var result = await new AccessAdministrationController(db, fixture.Context).AddExistingStaff(
+            fixture.OrganizationId,
+            new AddExistingOrganizationStaffRequest(
+                "staff@example.test",
+                fixture.AlternateRoleId),
+            CancellationToken.None);
+
+        Assert.Equal(
+            "This staff member already has an assignment in the organization.",
+            Assert.IsType<ConflictObjectResult>(result.Result).Value);
+    }
+
+    [Fact]
     public async Task OrganizationCreationCreatesFullPermissionOwnerAndStoresSeatLimit()
     {
         var context = new RequestOrganizationContext();
@@ -263,6 +318,57 @@ public sealed class AccessAdministrationTests
         Assert.Equal(
             ["customers.read", "organization.staff.manage"],
             Assert.IsType<string[]>(Assert.IsType<OkObjectResult>(getResult.Result).Value));
+    }
+
+    [Fact]
+    public async Task PlatformAdministratorCanAddExistingOwner()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+        var existingUser = new CredoraUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = "existing-owner@example.test",
+            NormalizedUserName = "EXISTING-OWNER@EXAMPLE.TEST",
+            Email = "existing-owner@example.test",
+            NormalizedEmail = "EXISTING-OWNER@EXAMPLE.TEST",
+            DisplayName = "Existing Owner",
+            IsActive = true,
+            EmailConfirmed = true
+        };
+        db.Users.Add(existingUser);
+        await db.SaveChangesAsync();
+
+        var result = await new OrganizationsController(db, fixture.Context).AddExistingOwner(
+            fixture.OrganizationId,
+            new AddExistingOrganizationOwnerRequest("existing-owner@example.test"),
+            CancellationToken.None);
+
+        var assignment = Assert.IsType<OrganizationStaffAssignmentResponse>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(existingUser.Id, assignment.UserId);
+        Assert.Equal("OWNER", assignment.RoleCode);
+        Assert.True(await db.OrganizationUserAssignments.IgnoreQueryFilters()
+            .AnyAsync(x =>
+                x.OrganizationId == fixture.OrganizationId &&
+                x.UserId == existingUser.Id &&
+                x.Role.Code == "OWNER"));
+    }
+
+    [Fact]
+    public async Task AddExistingOwnerRejectsDuplicateOrganizationAssignment()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+
+        var result = await new OrganizationsController(db, fixture.Context).AddExistingOwner(
+            fixture.OrganizationId,
+            new AddExistingOrganizationOwnerRequest("staff@example.test"),
+            CancellationToken.None);
+
+        Assert.Equal(
+            "This staff member already has an assignment in the organization.",
+            Assert.IsType<ConflictObjectResult>(result.Result).Value);
     }
 
     [Fact]

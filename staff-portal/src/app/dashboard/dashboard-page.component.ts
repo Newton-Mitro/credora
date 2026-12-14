@@ -31,6 +31,7 @@ export class DashboardPageComponent {
   private readonly reportsApi = inject(ReportsApiService);
   protected readonly auth = inject(AuthService);
   private readonly refreshVersion = signal(0);
+  private organizationGeneration = 0;
 
   protected readonly report = signal<OrganizationReportSummary | null>(null);
   protected readonly reportError = signal<string | null>(null);
@@ -180,6 +181,7 @@ export class DashboardPageComponent {
     effect((onCleanup) => {
       const organizationId = this.auth.activeOrganizationId();
       this.refreshVersion();
+      const generation = ++this.organizationGeneration;
       this.reportError.set(null);
       this.report.set(null);
       this.refreshedAt.set(null);
@@ -192,14 +194,23 @@ export class DashboardPageComponent {
       this.loading.set(true);
       const request = this.reportsApi.getOrganizationSummary().subscribe({
         next: (report) => {
+          if (generation !== this.organizationGeneration) return;
           this.report.set(report);
           this.refreshedAt.set(new Intl.DateTimeFormat(undefined, {
             hour: 'numeric',
             minute: '2-digit',
           }).format(new Date()));
         },
-        error: () => this.reportError.set('Dashboard totals could not be loaded.'),
-        complete: () => this.loading.set(false),
+        error: () => {
+          if (generation === this.organizationGeneration) {
+            this.reportError.set('Dashboard totals could not be loaded.');
+          }
+        },
+        complete: () => {
+          if (generation === this.organizationGeneration) {
+            this.loading.set(false);
+          }
+        },
       });
       request.add(() => this.loading.set(false));
       onCleanup(() => request.unsubscribe());
@@ -237,11 +248,20 @@ export class DashboardPageComponent {
 
   protected exportTrialBalance(): void {
     if (this.exporting()) return;
+    const generation = this.organizationGeneration;
+    const organizationId = this.auth.activeOrganizationId();
     this.exporting.set(true);
     this.reportsApi.exportTrialBalance('', '')
-      .pipe(finalize(() => this.exporting.set(false)))
+      .pipe(finalize(() => {
+        if (generation === this.organizationGeneration &&
+            organizationId === this.auth.activeOrganizationId()) {
+          this.exporting.set(false);
+        }
+      }))
       .subscribe({
         next: (response) => {
+          if (generation !== this.organizationGeneration ||
+              organizationId !== this.auth.activeOrganizationId()) return;
           if (!response.body) {
             this.reportError.set('The trial balance export was empty. Please try again.');
             return;
@@ -252,10 +272,17 @@ export class DashboardPageComponent {
           const link = document.createElement('a');
           link.href = downloadUrl;
           link.download = fileName;
+          document.body.append(link);
           link.click();
+          link.remove();
           setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
         },
-        error: () => this.reportError.set('The trial balance export could not be downloaded. Check your access and try again.'),
+        error: () => {
+          if (generation === this.organizationGeneration &&
+              organizationId === this.auth.activeOrganizationId()) {
+            this.reportError.set('The trial balance export could not be downloaded. Check your access and try again.');
+          }
+        },
       });
   }
 

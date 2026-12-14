@@ -61,11 +61,37 @@ export class AuditPageComponent {
     this.load(1);
   }
 
+  protected clearFilters(): void {
+    this.resourceType.set('');
+    this.actor.set('');
+    this.load(1);
+  }
+
   protected methodClasses(method: string): string {
     if (method === 'POST') return 'border-success/30 bg-success/10 text-success';
     if (method === 'DELETE') return 'border-danger/30 bg-danger/10 text-danger';
     if (method === 'PUT' || method === 'PATCH') return 'border-primary/30 bg-accent text-primary';
     return 'border-border bg-background text-muted';
+  }
+
+  protected actionClasses(action: string): string {
+    if (action === 'Create') return 'border-success/30 bg-success/10 text-success';
+    if (action === 'Delete') return 'border-danger/30 bg-danger/10 text-danger';
+    if (action === 'Update') return 'border-primary/30 bg-accent text-primary';
+    return 'border-border bg-background text-muted';
+  }
+
+  protected initials(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    return parts.slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') || 'S';
+  }
+
+  protected fieldCount(event: AuditEvent): number {
+    return event.changes.reduce((total, change) => total + change.fields.length, 0);
+  }
+
+  protected formatValue(value: string | null): string {
+    return value ?? 'No value';
   }
 
   private describeError(error: unknown): string {

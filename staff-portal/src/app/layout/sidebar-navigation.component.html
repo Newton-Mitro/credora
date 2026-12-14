@@ -1,0 +1,168 @@
+<nav class="h-full min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1" aria-label="Primary navigation" (click)="close()">
+  <div>
+    <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Overview</p>
+    <app-sidebar-nav-link route="/" icon="house" [active]="active('dashboard')">Dashboard</app-sidebar-nav-link>
+  </div>
+
+  @if (auth.currentUser()?.isPlatformAdministrator) {
+    <div>
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Platform administration</p>
+      <div class="space-y-0.5">
+        <app-sidebar-nav-link route="/admin/organizations/index" icon="building" [active]="active('organizations')" title="Organizations">Organizations</app-sidebar-nav-link>
+        <app-sidebar-nav-link route="/admin/staff-access/invitations" icon="users" [active]="active('staff-invitations')" title="Organization owners and permissions">Owners &amp; permissions</app-sidebar-nav-link>
+      </div>
+    </div>
+  } @else if (access.hasStaffAccessManagement()) {
+    <div>
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Staff access</p>
+      <div class="space-y-0.5">
+        <app-sidebar-nav-link route="/admin/staff-access/invitations" icon="envelope" [active]="active('staff-invitations')" title="Staff invitations">Invitations</app-sidebar-nav-link>
+        <app-sidebar-nav-link route="/admin/staff-access/roles" icon="lock" [active]="active('staff-roles')" title="Staff roles">Roles &amp; permissions</app-sidebar-nav-link>
+        <app-sidebar-nav-link route="/admin/staff-access/assignments" icon="peopleGroup" [active]="active('staff-assignments')" title="Staff assignments">Staff assignments</app-sidebar-nav-link>
+      </div>
+    </div>
+  }
+
+  @if (access.hasPermission('branches.read') || access.hasPermission('branches.manage')) {
+    <div>
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Branch operations</p>
+      <div class="space-y-0.5">
+        <app-sidebar-nav-link route="/branches/index" icon="location" [active]="active('branches')" title="Branches">Branches</app-sidebar-nav-link>
+        @if (access.hasBranchBusinessDayAccess()) {
+          <app-sidebar-nav-link route="/branches/business-days" icon="calendar" [active]="active('business-days')" title="Branch business days">Business days</app-sidebar-nav-link>
+        }
+        @if (access.hasTellerSessionAccess()) {
+          <app-sidebar-nav-link route="/branches/teller-sessions" icon="moneyTransfer" [active]="active('teller-sessions')" title="Teller sessions">Teller sessions</app-sidebar-nav-link>
+          <app-sidebar-nav-link route="/branches/teller-transfers/index" icon="moneyTransfer" [active]="active('teller-transfers')" title="Cash transfers">Cash transfers</app-sidebar-nav-link>
+        }
+        @if (access.hasTellerCashTransactionAccess()) {
+          <app-sidebar-nav-link route="/branches/teller-cash-transactions/index" icon="moneyTransfer" [active]="active('teller-cash-transactions')" title="Cash transactions">Cash transactions</app-sidebar-nav-link>
+        }
+      </div>
+    </div>
+  }
+
+  @if (access.hasPermission('customers.read') || access.hasMembershipApplicationAccess() || access.hasMemberAccess()) {
+    <div>
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Membership</p>
+      <div class="space-y-0.5">
+        @if (access.hasPermission('customers.read')) {
+          <app-sidebar-nav-link route="/customers" icon="addressCard" [active]="active('customers')" title="Customers">Customers</app-sidebar-nav-link>
+        }
+        @if (access.hasMembershipApplicationAccess()) {
+          <app-sidebar-nav-link route="/membership-applications/index" icon="fileCheck" [active]="active('membership-applications')" title="Membership applications">Membership applications</app-sidebar-nav-link>
+        }
+        @if (access.hasMemberAccess()) {
+          <app-sidebar-nav-link route="/members/index" icon="userCheck" [active]="active('members')" title="Members">Members</app-sidebar-nav-link>
+        }
+      </div>
+    </div>
+  }
+
+  @if (access.hasShareProductAccess() || access.hasDepositProductAccess() || access.hasDepositAccountAccess()) {
+    <div>
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Savings &amp; shares</p>
+      <div class="space-y-0.5">
+        @if (access.hasShareProductAccess()) {
+          <app-sidebar-nav-link route="/share-products/index" icon="coins" [active]="active('share-products')" title="Share products">Share products</app-sidebar-nav-link>
+        }
+        @if (access.hasDepositProductAccess()) {
+          <app-sidebar-nav-link route="/deposit-products/index" icon="piggyBank" [active]="active('deposit-products')" title="Deposit products">Deposit products</app-sidebar-nav-link>
+        }
+        @if (access.hasDepositAccountAccess()) {
+          <app-sidebar-nav-link route="/deposit-accounts/index" icon="wallet" [active]="active('deposit-accounts')" title="Deposit accounts">Deposit accounts</app-sidebar-nav-link>
+        }
+      </div>
+    </div>
+  }
+
+  @if (access.hasLoanProductAccess() || access.hasLoanApplicationAccess()) {
+    <div>
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Lending</p>
+      <div class="space-y-0.5">
+        @if (access.hasLoanProductAccess()) {
+          <app-sidebar-nav-link route="/loan-products/index" icon="moneyWave" [active]="active('loan-products')" title="Loan products">Loan products</app-sidebar-nav-link>
+        }
+        @if (access.hasLoanApplicationAccess()) {
+          <app-sidebar-nav-link route="/loan-applications/index" icon="fileCheck" [active]="active('loan-applications')" title="Loan applications">Loan applications</app-sidebar-nav-link>
+        }
+      </div>
+    </div>
+  }
+
+  @if (access.hasChartOfAccountsAccess() || access.hasJournalVoucherAccess() || access.hasAccountingPeriodAccess()) {
+    <div>
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Finance</p>
+      <div class="space-y-0.5">
+        @if (access.hasChartOfAccountsAccess()) {
+          <app-sidebar-nav-link route="/accounting/chart-of-accounts" icon="bookOpen" [active]="active('chart-of-accounts')" title="Chart of accounts">Chart of accounts</app-sidebar-nav-link>
+        }
+        @if (access.hasJournalVoucherAccess()) {
+          <app-sidebar-nav-link route="/accounting/journal-vouchers" icon="fileCheck" [active]="active('journal-vouchers')" title="Journal vouchers">Journal vouchers</app-sidebar-nav-link>
+          <app-sidebar-nav-link route="/accounting/general-ledger" icon="chartLine" [active]="active('general-ledger')" title="General ledger">General ledger</app-sidebar-nav-link>
+          <app-sidebar-nav-link route="/accounting/trial-balance" icon="scale" [active]="active('trial-balance')" title="Trial balance">Trial balance</app-sidebar-nav-link>
+          <app-sidebar-nav-link route="/accounting/financial-statements" icon="chartColumn" [active]="active('financial-statements')" title="Financial statements">Financial statements</app-sidebar-nav-link>
+          <app-sidebar-nav-link route="/accounting/account-balances" icon="wallet" [active]="active('account-balances')" title="Account balances">Account balances</app-sidebar-nav-link>
+        }
+        @if (access.hasAccountingPeriodAccess()) {
+          <app-sidebar-nav-link route="/accounting/periods" icon="clock" [active]="active('accounting-periods')" title="Accounting periods">Accounting periods</app-sidebar-nav-link>
+        }
+      </div>
+    </div>
+  }
+
+  @if (access.hasInventoryAccess()) {
+    <div>
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Inventory &amp; procurement</p>
+      <div class="space-y-0.5">
+        <app-sidebar-nav-link route="/inventory/suppliers" icon="building" [active]="active('inventory-suppliers')" title="Suppliers">Suppliers</app-sidebar-nav-link>
+        <app-sidebar-nav-link route="/inventory/locations" icon="location" [active]="active('inventory-locations')" title="Inventory locations">Locations</app-sidebar-nav-link>
+        <app-sidebar-nav-link route="/inventory/items" icon="boxes" [active]="active('inventory-items')" title="Inventory items">Items</app-sidebar-nav-link>
+      </div>
+    </div>
+  }
+
+  @if (access.hasHREmployeeAccess() || access.hasPayrollAccess()) {
+    <div>
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Human resources</p>
+      <div class="space-y-0.5">
+        @if (access.hasHREmployeeAccess()) {
+          <app-sidebar-nav-link route="/hr/employees" icon="peopleGroup" [active]="active('hr-employees')" title="Employees">Employees</app-sidebar-nav-link>
+        }
+        @if (access.hasPayrollAccess()) {
+          <app-sidebar-nav-link route="/hr/payroll" icon="moneyTransfer" [active]="active('hr-payroll')" title="Payroll">Payroll</app-sidebar-nav-link>
+        }
+      </div>
+    </div>
+  }
+
+  @if (access.hasNotificationsAccess()) {
+    <div>
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Notifications</p>
+      <div class="space-y-0.5">
+        <app-sidebar-nav-link route="/notifications/templates" icon="bell" [active]="active('notification-templates')" title="Notification templates">Templates</app-sidebar-nav-link>
+        <app-sidebar-nav-link route="/notifications/delivery" icon="bell" [active]="active('notification-delivery')" title="Notification delivery log">Delivery log</app-sidebar-nav-link>
+      </div>
+    </div>
+  }
+
+  @if (access.hasReportsAccess() || access.hasPermission('audit.read')) {
+    <div>
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Insights &amp; compliance</p>
+      <div class="space-y-0.5">
+        @if (access.hasReportsAccess()) {
+          <app-sidebar-nav-link route="/reports" icon="chartColumn" [active]="active('reports')" title="Organization reports">Reports</app-sidebar-nav-link>
+        }
+        @if (access.hasPermission('audit.read')) {
+          <app-sidebar-nav-link route="/audit" icon="clock" [active]="active('audit')" title="Audit log">Audit log</app-sidebar-nav-link>
+        }
+      </div>
+    </div>
+  }
+
+  <div>
+    <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Account</p>
+    <app-sidebar-nav-link route="/account/profile" icon="addressCard" [active]="active('profile')" title="My profile">My profile</app-sidebar-nav-link>
+    <app-sidebar-nav-link route="/account/security" icon="lock" [active]="active('security')" title="Security">Security</app-sidebar-nav-link>
+  </div>
+</nav>

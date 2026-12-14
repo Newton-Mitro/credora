@@ -13,6 +13,10 @@ public sealed record UpdateOrganizationRoleRequest(
 
 public sealed record UpdateOrganizationUserAssignmentRequest(Guid RoleId, bool IsActive);
 
+public sealed record AddExistingOrganizationStaffRequest(
+    [param: Required, EmailAddress, StringLength(256)] string Email,
+    Guid RoleId);
+
 public sealed record UpdateOrganizationOwnerPermissionsRequest(
     [param: MinLength(1)] IReadOnlyList<string> Permissions);
 

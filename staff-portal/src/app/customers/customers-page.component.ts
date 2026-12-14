@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, HostListener, inject, signal } from '@angular/core';
+import { Component, computed, effect, HostListener, inject, OnDestroy, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -100,7 +100,7 @@ interface RelatedPartyDraft {
   ],
   templateUrl: './customers-page.component.html',
 })
-export class CustomersPageComponent {
+export class CustomersPageComponent implements OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
   @HostListener('document:keydown.escape')
   protected closeCustomerModalsOnEscape(): void {
@@ -135,6 +135,7 @@ export class CustomersPageComponent {
   private relatedPartySubmitGeneration = 0;
   private documentUploadGeneration = 0;
   private documentDownloadGeneration = 0;
+  private previewGeneration = 0;
   private profilePhotoObjectUrl: string | null = null;
   private previewObjectUrl: string | null = null;
 
@@ -279,7 +280,6 @@ export class CustomersPageComponent {
       this.documents.set([]);
       this.customerActivities.set([]);
       this.identity.set(null);
-      this.identity.set(null);
       this.selectedDocumentFile.set(null);
       this.profilePhotoFile.set(null);
       this.clearProfilePhoto();
@@ -296,6 +296,7 @@ export class CustomersPageComponent {
       this.documentSuccess.set(null);
       this.customerActivityError.set(null);
       this.createError.set(null);
+      this.closeDocumentPreview();
       this.searchTerm.set('');
       this.appliedSearchTerm.set('');
       this.isLoadingCustomers.set(false);
@@ -316,9 +317,6 @@ export class CustomersPageComponent {
       this.editingAddressId.set(null);
       this.editingRelatedPartyId.set(null);
       this.activeProfileSection.set('overview');
-      this.showCustomerEditForm.set(false);
-      this.editingAddressId.set(null);
-      this.editingRelatedPartyId.set(null);
 
       if (!organizationId || !canRead) {
         this.isLoadingCustomers.set(false);
@@ -331,6 +329,11 @@ export class CustomersPageComponent {
         this.loadCustomers(generation);
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.clearProfilePhoto();
+    this.closeDocumentPreview();
   }
 
   protected applySearch(): void {
@@ -414,6 +417,7 @@ export class CustomersPageComponent {
     this.customerActivityGeneration++;
     this.documentUploadGeneration++;
     this.documentDownloadGeneration++;
+    this.closeDocumentPreview();
     this.reviews.set([]);
     this.addresses.set([]);
     this.relatedParties.set([]);
@@ -494,15 +498,23 @@ export class CustomersPageComponent {
 
   private loadProfilePhoto(customerId: string, documentId: string): void {
     const generation = this.organizationGeneration;
+    const documentGeneration = this.documentGeneration;
     this.api.downloadDocument(customerId, documentId).subscribe({
       next: (blob) => {
         if (generation !== this.organizationGeneration ||
+            documentGeneration !== this.documentGeneration ||
             this.selectedCustomerId() !== customerId) return;
         if (this.profilePhotoObjectUrl) URL.revokeObjectURL(this.profilePhotoObjectUrl);
         this.profilePhotoObjectUrl = URL.createObjectURL(blob);
         this.profilePhotoUrl.set(this.profilePhotoObjectUrl);
       },
-      error: () => this.clearProfilePhoto(),
+      error: () => {
+        if (generation === this.organizationGeneration &&
+            documentGeneration === this.documentGeneration &&
+            this.selectedCustomerId() === customerId) {
+          this.clearProfilePhoto();
+        }
+      },
     });
   }
 
@@ -569,9 +581,17 @@ export class CustomersPageComponent {
   protected previewDocument(document: CustomerDocument): void {
     const customer = this.selectedCustomer();
     if (!customer) return;
+    const generation = this.organizationGeneration;
+    const customerId = customer.id;
+    const documentGeneration = this.documentGeneration;
+    const previewGeneration = ++this.previewGeneration;
     this.documentError.set(null);
-    this.api.downloadDocument(customer.id, document.id).subscribe({
+    this.api.downloadDocument(customerId, document.id).subscribe({
       next: (content) => {
+        if (generation !== this.organizationGeneration ||
+            documentGeneration !== this.documentGeneration ||
+            previewGeneration !== this.previewGeneration ||
+            this.selectedCustomerId() !== customerId) return;
         if (this.previewObjectUrl) URL.revokeObjectURL(this.previewObjectUrl);
         this.previewObjectUrl = URL.createObjectURL(
           new Blob([content], { type: document.contentType || 'application/pdf' }),
@@ -579,11 +599,19 @@ export class CustomersPageComponent {
         this.previewDocumentId.set(document.id);
         this.previewDocumentUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl));
       },
-      error: (error: unknown) => this.documentError.set(this.describeRequestError(error)),
+      error: (error: unknown) => {
+        if (generation === this.organizationGeneration &&
+            documentGeneration === this.documentGeneration &&
+            previewGeneration === this.previewGeneration &&
+            this.selectedCustomerId() === customerId) {
+          this.documentError.set(this.describeRequestError(error));
+        }
+      },
     });
   }
 
   protected closeDocumentPreview(): void {
+    this.previewGeneration++;
     if (this.previewObjectUrl) {
       URL.revokeObjectURL(this.previewObjectUrl);
       this.previewObjectUrl = null;
@@ -628,8 +656,12 @@ export class CustomersPageComponent {
     const customer = this.selectedCustomer();
     if (!customer) return;
     if (!this.showCustomerEditForm()) {
+      const generation = this.organizationGeneration;
+      const customerId = customer.id;
       this.api.getIdentity(customer.id).subscribe({
         next: (identity) => {
+          if (generation !== this.organizationGeneration ||
+              this.selectedCustomerId() !== customerId) return;
           this.customerEditDraft = {
             customerType: identity.customerType,
             organizationName: identity.organizationName ?? '',
@@ -644,7 +676,12 @@ export class CustomersPageComponent {
           };
           this.showCustomerEditForm.set(true);
         },
-        error: (error: unknown) => this.pageError.set(this.describeRequestError(error)),
+        error: (error: unknown) => {
+          if (generation === this.organizationGeneration &&
+              this.selectedCustomerId() === customerId) {
+            this.pageError.set(this.describeRequestError(error));
+          }
+        },
       });
       return;
     }
@@ -679,29 +716,50 @@ export class CustomersPageComponent {
       address: this.optionalValue(this.customerEditDraft.address),
     };
 
+    const generation = this.organizationGeneration;
+    const customerId = customer.id;
     this.isUpdatingCustomer.set(true);
     this.pageError.set(null);
     const saveProfile = (): void => {
-      this.api.update(customer.id, payload).pipe(
-        finalize(() => this.isUpdatingCustomer.set(false)),
+      this.api.update(customerId, payload).pipe(
+        finalize(() => {
+          if (generation === this.organizationGeneration &&
+              this.selectedCustomerId() === customerId) {
+            this.isUpdatingCustomer.set(false);
+          }
+        }),
       ).subscribe({
         next: (updated) => {
+          if (generation !== this.organizationGeneration ||
+              this.selectedCustomerId() !== customerId) return;
           this.customers.update((customers) =>
             customers.map((item) => item.id === updated.id ? updated : item),
           );
           this.profilePhotoFile.set(null);
           this.showCustomerEditForm.set(false);
-          this.loadDocuments(customer.id);
+          this.loadDocuments(customerId);
         },
-        error: (error: unknown) => this.pageError.set(this.describeRequestError(error)),
+        error: (error: unknown) => {
+          if (generation === this.organizationGeneration &&
+              this.selectedCustomerId() === customerId) {
+            this.pageError.set(this.describeRequestError(error));
+          }
+        },
       });
     };
 
     const photo = this.profilePhotoFile();
     if (photo) {
-      this.api.uploadDocument(customer.id, photo).subscribe({
-        next: () => saveProfile(),
+      this.api.uploadDocument(customerId, photo).subscribe({
+        next: () => {
+          if (generation === this.organizationGeneration &&
+              this.selectedCustomerId() === customerId) {
+            saveProfile();
+          }
+        },
         error: (error: unknown) => {
+          if (generation !== this.organizationGeneration ||
+              this.selectedCustomerId() !== customerId) return;
           this.isUpdatingCustomer.set(false);
           this.pageError.set(this.describeRequestError(error));
         },

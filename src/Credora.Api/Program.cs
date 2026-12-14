@@ -7,6 +7,7 @@ using Credora.Api.Audit;
 using Credora.Api.Email;
 using Credora.Application.Abstractions;
 using Credora.Infrastructure.Data;
+using Credora.Infrastructure.Audit;
 using Credora.Infrastructure.Identity;
 using Credora.Infrastructure.Organization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -83,6 +84,7 @@ builder.Services.AddSingleton<JwtTokenIssuer>();
 builder.Services.AddSingleton<MfaEmailOtpCodeHasher>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<MfaEmailOtpService>();
+builder.Services.AddScoped<AuditChangeRecorder>();
 builder.Services.AddScoped<RequestOrganizationContext>();
 builder.Services.AddScoped<IOrganizationContext>(services =>
     services.GetRequiredService<RequestOrganizationContext>());
@@ -439,7 +441,8 @@ builder.Services.AddAuthorization(options =>
                  PermissionCodes.ReportRead,
                  PermissionCodes.ReportExport,
                  PermissionCodes.NotificationsRead,
-                 PermissionCodes.NotificationsManage
+                 PermissionCodes.NotificationsManage,
+                 PermissionCodes.AuditRead
              })
     {
         options.AddPolicy(permission, policy =>

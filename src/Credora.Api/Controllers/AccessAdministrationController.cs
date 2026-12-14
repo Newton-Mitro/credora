@@ -185,6 +185,7 @@ public sealed class AccessAdministrationController(
         {
             return Conflict("The organization owner role can only be assigned through the owner invitation process.");
         }
+
         if (request.IsActive && (!assignment.User.IsActive || !assignment.User.EmailConfirmed))
         {
             return Conflict("Only active users with verified email addresses can be given organization access.");
@@ -205,6 +206,69 @@ public sealed class AccessAdministrationController(
             assignment.IsActive,
             assignment.User.IsActive,
             assignment.User.EmailConfirmed));
+    }
+
+    [HttpPost("assignments")]
+    public async Task<ActionResult<OrganizationStaffAssignmentResponse>> AddExistingStaff(
+        Guid organizationId,
+        AddExistingOrganizationStaffRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (organizationContext.OrganizationId != organizationId) return NotFound();
+        if (!await db.Organizations.AnyAsync(x => x.Id == organizationId, cancellationToken)) return NotFound();
+        organizationContext.SetOrganization(organizationId);
+
+        var normalizedEmail = request.Email.Trim().ToUpperInvariant();
+        var user = await db.Users.IgnoreQueryFilters()
+            .SingleOrDefaultAsync(x => x.NormalizedEmail == normalizedEmail, cancellationToken);
+        if (user is null) return NotFound("No existing staff account was found for this email address.");
+        if (!user.IsActive || !user.EmailConfirmed)
+        {
+            return Conflict("Only active users with verified email addresses can be added to an organization.");
+        }
+
+        var role = await db.OrganizationRoles.SingleOrDefaultAsync(
+            x => x.Id == request.RoleId && x.OrganizationId == organizationId,
+            cancellationToken);
+        if (role is null) return NotFound("Role was not found in the organization.");
+        if (role.Code == "OWNER")
+        {
+            return Conflict("The organization owner role can only be assigned through the owner invitation process.");
+        }
+
+        if (await db.OrganizationUserAssignments.IgnoreQueryFilters()
+                .AnyAsync(x => x.OrganizationId == organizationId && x.UserId == user.Id, cancellationToken))
+        {
+            return Conflict("This staff member already has an assignment in the organization.");
+        }
+
+        var capacity = await OrganizationStaffSeatCapacity.GetAsync(
+            db, organizationId, DateTimeOffset.UtcNow, cancellationToken);
+        if (capacity is null || capacity.AvailableSeats <= 0)
+        {
+            return Conflict("No staff seats are available for this organization.");
+        }
+
+        var assignment = new OrganizationUserAssignment
+        {
+            OrganizationId = organizationId,
+            UserId = user.Id,
+            RoleId = role.Id,
+            IsActive = true
+        };
+        db.OrganizationUserAssignments.Add(assignment);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return Ok(new OrganizationStaffAssignmentResponse(
+            user.Id,
+            user.DisplayName,
+            user.Email,
+            role.Id,
+            role.Code,
+            role.Name,
+            true,
+            user.IsActive,
+            user.EmailConfirmed));
     }
 
     private static string[]? NormalizePermissions(IReadOnlyList<string>? requested)

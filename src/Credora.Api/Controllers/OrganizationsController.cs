@@ -122,6 +122,101 @@ public sealed class OrganizationsController(
         return Ok(requestedPermissions.Order(StringComparer.Ordinal).ToArray());
     }
 
+    [HttpPost("{id:guid}/existing-owner")]
+    public async Task<ActionResult<OrganizationStaffAssignmentResponse>> AddExistingOwner(
+        Guid id,
+        AddExistingOrganizationOwnerRequest request,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        if (transaction is not null &&
+            !await OrganizationStaffSeatCapacity.LockOrganizationRowAsync(db, id, cancellationToken))
+        {
+            return NotFound("Organization was not found.");
+        }
+
+        var organization = await db.Organizations
+            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (organization is null) return NotFound("Organization was not found.");
+
+        organizationContext.SetOrganization(id);
+        var ownerRole = await db.OrganizationRoles.IgnoreQueryFilters()
+            .SingleOrDefaultAsync(
+                x => x.OrganizationId == id && x.Code == "OWNER",
+                cancellationToken);
+        if (ownerRole is null)
+        {
+            ownerRole = OrganizationPermissionCatalog.CreateOwnerRole(id);
+            db.OrganizationRoles.Add(ownerRole);
+        }
+
+        var normalizedEmail = request.Email.Trim().ToUpperInvariant();
+        var user = await db.Users.IgnoreQueryFilters()
+            .SingleOrDefaultAsync(x => x.NormalizedEmail == normalizedEmail, cancellationToken);
+        if (user is null)
+        {
+            return NotFound("No existing staff account was found for this email address.");
+        }
+        if (!user.IsActive || !user.EmailConfirmed)
+        {
+            return Conflict("Only active users with verified email addresses can be added as an organization owner.");
+        }
+
+        if (await db.OrganizationUserAssignments.IgnoreQueryFilters()
+                .AnyAsync(x => x.OrganizationId == id && x.UserId == user.Id, cancellationToken))
+        {
+            return Conflict("This staff member already has an assignment in the organization.");
+        }
+        if (await db.OrganizationUserAssignments.IgnoreQueryFilters()
+                .AnyAsync(x => x.OrganizationId == id && x.RoleId == ownerRole.Id, cancellationToken))
+        {
+            return Conflict("This organization already has an owner.");
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (await db.OrganizationInvitations.IgnoreQueryFilters()
+                .AnyAsync(x =>
+                    x.OrganizationId == id &&
+                    x.RoleId == ownerRole.Id &&
+                    x.AcceptedAt == null &&
+                    x.RevokedAt == null &&
+                    x.ExpiresAt > now,
+                    cancellationToken))
+        {
+            return Conflict("A pending owner invitation already exists for this organization.");
+        }
+
+        var capacity = await OrganizationStaffSeatCapacity.GetAsync(
+            db, id, now, cancellationToken);
+        if (capacity is null || capacity.AvailableSeats <= 0)
+        {
+            return Conflict("No staff seats are available for this organization.");
+        }
+
+        db.OrganizationUserAssignments.Add(new OrganizationUserAssignment
+        {
+            OrganizationId = id,
+            UserId = user.Id,
+            RoleId = ownerRole.Id,
+            IsActive = true
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+
+        return Ok(new OrganizationStaffAssignmentResponse(
+            user.Id,
+            user.DisplayName,
+            user.Email,
+            ownerRole.Id,
+            ownerRole.Code,
+            ownerRole.Name,
+            true,
+            user.IsActive,
+            user.EmailConfirmed));
+    }
+
     [HttpPost]
     public async Task<ActionResult<Organization>> Create(CreateOrganizationRequest request, CancellationToken cancellationToken)
     {

@@ -54,7 +54,6 @@
             <th class="min-w-[280px] px-4 py-3 font-medium">Account hierarchy</th>
             <th class="px-4 py-3 font-medium">Type</th>
             <th class="px-4 py-3 font-medium">Normal balance</th>
-            <th class="px-4 py-3 font-medium">Parent account</th>
             <th class="px-4 py-3 font-medium">Direct posting</th>
             <th class="px-4 py-3 font-medium">Status</th>
             @if (canManage()) {
@@ -71,7 +70,7 @@
               (dragleave)="clearDropTarget('category:' + category.type)"
               (drop)="dropOnCategory($event, category.type)"
             >
-              <th [attr.colspan]="canManage() ? 7 : 6" scope="rowgroup" class="px-4 py-3">
+              <th [attr.colspan]="canManage() ? 6 : 5" scope="rowgroup" class="px-4 py-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
@@ -94,7 +93,7 @@
             @if (category.expanded) {
               @if (category.accountCount === 0) {
                 <tr class="border-b border-border">
-                  <td [attr.colspan]="canManage() ? 7 : 6" class="px-5 py-4 text-sm text-muted">No {{ category.label.toLowerCase() }} accounts yet.</td>
+                  <td [attr.colspan]="canManage() ? 6 : 5" class="px-5 py-4 text-sm text-muted">No {{ category.label.toLowerCase() }} accounts yet.</td>
                 </tr>
               } @else {
                 @for (row of category.rows; track row.account.id) {
@@ -157,23 +156,6 @@
                   </td>
                   <td class="px-4 py-3 text-muted">{{ accountTypeLabel(row.account.accountType) }}</td>
                   <td class="px-4 py-3 text-muted">{{ normalBalanceLabel(row.account.normalBalance) }}</td>
-                  <td class="min-w-[220px] px-4 py-3">
-                    @if (canManage()) {
-                      <app-select-field
-                        [id]="'chart-account-parent-' + row.account.id"
-                        [name]="'parentAccountId-' + row.account.id"
-                        label=""
-                        [ariaLabel]="'Parent account for ' + row.account.code + ' ' + row.account.name"
-                        [options]="parentAccountOptionsFor(row.account)"
-                        [ngModel]="parentSelectionFor(row.account)"
-                        [ngModelOptions]="{ standalone: true }"
-                        [disabled]="saving() || !!updatingParentId()"
-                        (ngModelChange)="updateParent(row.account, $event)"
-                      />
-                    } @else {
-                      <span class="text-muted">{{ row.account.parentAccountName || '—' }}</span>
-                    }
-                  </td>
                   <td class="px-4 py-3">{{ row.account.allowDirectPosting ? 'Allowed' : 'Disabled' }}</td>
                   <td class="px-4 py-3">
                     <span class="rounded-full border border-border px-2 py-1 text-[11px]" [class.text-success]="row.account.isActive">

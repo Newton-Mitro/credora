@@ -1,3 +1,5 @@
+using Credora.Domain.Audit;
+
 namespace Credora.Api.Contracts;
 
 public sealed record AuditEventResponse(
@@ -12,4 +14,5 @@ public sealed record AuditEventResponse(
     int StatusCode,
     string? IpAddress,
     string? UserAgent,
+    IReadOnlyList<AuditChange> Changes,
     DateTimeOffset OccurredAt);

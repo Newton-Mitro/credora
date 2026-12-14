@@ -10,6 +10,7 @@ import { SelectFieldComponent } from '../shared/forms/select-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import {
   CreateOrganizationInvitationPayload,
+  AddExistingOrganizationStaffPayload,
   CreateOrganizationRolePayload,
   InvitationsApiService,
   OrganizationStaffSeatCapacity,
@@ -32,17 +33,17 @@ export class StaffAccessPageComponent {
   protected readonly isAdministrator = signal(this.auth.currentUser()?.isPlatformAdministrator ?? false);
   protected readonly activeSection = signal<'invitations' | 'roles' | 'assignments'>('invitations');
   protected readonly pageTitle = computed(() => {
-    if (this.isAdministrator()) return 'Invite organization owner';
+    if (this.isAdministrator()) return 'Add organization owner';
     switch (this.activeSection()) {
-      case 'invitations': return 'Staff invitations';
+      case 'invitations': return 'Add staff members';
       case 'roles': return 'Roles & permissions';
       case 'assignments': return 'Staff assignments';
     }
   });
   protected readonly pageDescription = computed(() => {
-    if (this.isAdministrator()) return 'Set organization staff capacity, configure owner permissions, and invite its owner.';
+    if (this.isAdministrator()) return 'Add an existing account as owner or invite a new organization owner.';
     switch (this.activeSection()) {
-      case 'invitations': return 'Invite organization staff and assign a role before access is granted.';
+      case 'invitations': return 'Add an existing staff account or invite a new staff member with the right organization role.';
       case 'roles': return 'Create roles and control the permissions available to your staff.';
       case 'assignments': return 'Review staff access and update each staff member’s organization role.';
     }
@@ -85,6 +86,8 @@ export class StaffAccessPageComponent {
   protected readonly loadingOwnerPermissions = signal(false);
   protected readonly savingOwnerPermissions = signal(false);
   protected readonly submittingInvitation = signal(false);
+  protected readonly addingExistingStaff = signal(false);
+  protected readonly addingExistingOwner = signal(false);
   protected readonly creatingRole = signal(false);
   protected readonly updatingRole = signal(false);
   protected readonly updatingAssignmentId = signal<string | null>(null);
@@ -94,11 +97,38 @@ export class StaffAccessPageComponent {
   protected selectedRoleId = '';
   protected editingRoleId = '';
   protected email = '';
+  protected existingStaffEmail = '';
+  protected existingOwnerEmail = '';
   protected displayName = '';
   protected roleDraft = { code: '', name: '' };
   protected editingRoleName = '';
   protected readonly rolePermissions = signal<string[]>([]);
   protected readonly editingRolePermissions = signal<string[]>([]);
+  protected readonly permissionGroups = computed(() => {
+    const categories = [
+      { id: 'organization', label: 'Organization & staff', icon: 'users' as const, prefixes: ['organization.'] },
+      { id: 'branches', label: 'Branches & cash', icon: 'moneyTransfer' as const, prefixes: ['branches.'] },
+      { id: 'customers', label: 'Customers & membership', icon: 'addressCard' as const, prefixes: ['customers.', 'membership.'] },
+      { id: 'members', label: 'Members', icon: 'userCheck' as const, prefixes: ['members.'] },
+      { id: 'shares', label: 'Shares & deposits', icon: 'piggyBank' as const, prefixes: ['share-products.'] },
+      { id: 'deposits', label: 'Deposit products & accounts', icon: 'wallet' as const, prefixes: ['deposit-'] },
+      { id: 'loans', label: 'Lending', icon: 'moneyWave' as const, prefixes: ['loan-'] },
+      { id: 'accounting', label: 'Accounting', icon: 'bookOpen' as const, prefixes: ['accounting.'] },
+      { id: 'payments', label: 'Payments', icon: 'moneyTransfer' as const, prefixes: ['payments.'] },
+      { id: 'inventory', label: 'Inventory', icon: 'boxes' as const, prefixes: ['inventory.'] },
+      { id: 'hr', label: 'Human resources', icon: 'peopleGroup' as const, prefixes: ['hr.'] },
+      { id: 'reports', label: 'Reports', icon: 'chartColumn' as const, prefixes: ['reports.'] },
+      { id: 'notifications', label: 'Notifications', icon: 'bell' as const, prefixes: ['notifications.'] },
+      { id: 'audit', label: 'Audit & compliance', icon: 'clock' as const, prefixes: ['audit.'] },
+    ];
+
+    return categories.map((category) => ({
+      ...category,
+      permissions: this.permissionOptions.filter((permission) =>
+        category.prefixes.some((prefix) => permission.code.startsWith(prefix)),
+      ),
+    })).filter((category) => category.permissions.length > 0);
+  });
   protected readonly permissionOptions = [
     { code: 'organization.staff.manage', label: 'Manage organization staff, roles, and invitations' },
     { code: 'branches.read', label: 'Read branches' },
@@ -167,6 +197,7 @@ export class StaffAccessPageComponent {
     { code: 'reports.export', label: 'Export organization reports' },
     { code: 'notifications.read', label: 'Read notification delivery history' },
     { code: 'notifications.manage', label: 'Create and send organization notifications' },
+    { code: 'audit.read', label: 'Read the organization audit log' },
   ];
 
   constructor() {
@@ -213,6 +244,10 @@ export class StaffAccessPageComponent {
     const editableRole = role?.code === 'OWNER' ? undefined : role;
     this.editingRoleName = editableRole?.name ?? '';
     this.editingRolePermissions.set(editableRole?.permissions.map((item) => item.permissionCode) ?? []);
+  }
+
+  protected selectedEditingRole(): OrganizationRoleSummary | null {
+    return this.roles().find((role) => role.id === this.editingRoleId) ?? null;
   }
 
   protected setEditingRolePermission(permission: string, checked: boolean): void {
@@ -353,6 +388,7 @@ export class StaffAccessPageComponent {
       form.control.markAllAsTouched();
       return;
     }
+
     this.submittingInvitation.set(true);
     this.pageError.set(null);
     this.successMessage.set(null);
@@ -371,6 +407,35 @@ export class StaffAccessPageComponent {
     });
   }
 
+  protected addExistingOwner(form: NgForm): void {
+    if (
+      !this.isAdministrator() ||
+      form.invalid ||
+      !this.selectedOrganizationId ||
+      !this.capacity()?.availableSeats ||
+      this.addingExistingOwner()
+    ) {
+      form.control.markAllAsTouched();
+      return;
+    }
+
+    const organizationId = this.selectedOrganizationId;
+    this.addingExistingOwner.set(true);
+    this.pageError.set(null);
+    this.successMessage.set(null);
+    this.api.addExistingOwner(organizationId, this.existingOwnerEmail.trim())
+      .pipe(finalize(() => this.addingExistingOwner.set(false)))
+      .subscribe({
+        next: (assignment) => {
+          this.existingOwnerEmail = '';
+          form.resetForm({ existingOwnerEmail: '' });
+          this.successMessage.set(`${assignment.displayName} was added as the organization owner.`);
+          this.loadCapacity(organizationId);
+        },
+        error: (error: unknown) => this.pageError.set(this.describeError(error)),
+      });
+  }
+
   protected createInvitation(form: NgForm): void {
     if (
       !this.canManageRoles() ||
@@ -383,6 +448,7 @@ export class StaffAccessPageComponent {
       form.control.markAllAsTouched();
       return;
     }
+
     const payload: CreateOrganizationInvitationPayload = {
       email: this.email.trim(),
       displayName: this.displayName.trim(),
@@ -401,6 +467,41 @@ export class StaffAccessPageComponent {
       },
       error: (error: unknown) => this.pageError.set(this.describeError(error)),
     });
+  }
+
+  protected addExistingStaff(form: NgForm): void {
+    if (
+      !this.canManageRoles() ||
+      form.invalid ||
+      !this.selectedOrganizationId ||
+      !this.selectedRoleId ||
+      !this.capacity()?.availableSeats ||
+      this.addingExistingStaff()
+    ) {
+      form.control.markAllAsTouched();
+      return;
+    }
+
+    const payload: AddExistingOrganizationStaffPayload = {
+      email: this.existingStaffEmail.trim(),
+      roleId: this.selectedRoleId,
+    };
+    const organizationId = this.selectedOrganizationId;
+    this.addingExistingStaff.set(true);
+    this.pageError.set(null);
+    this.successMessage.set(null);
+    this.api.addExistingStaff(organizationId, payload)
+      .pipe(finalize(() => this.addingExistingStaff.set(false)))
+      .subscribe({
+        next: (assignment) => {
+          this.existingStaffEmail = '';
+          form.resetForm({ existingStaffEmail: '', roleId: this.selectedRoleId });
+          this.assignments.update((items) => [assignment, ...items]);
+          this.successMessage.set(`${assignment.displayName} was added to this organization.`);
+          this.loadCapacity(organizationId);
+        },
+        error: (error: unknown) => this.pageError.set(this.describeError(error)),
+      });
   }
 
   private loadOrganizations(): void {

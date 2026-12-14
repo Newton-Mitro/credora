@@ -32,49 +32,81 @@
       <a routerLink="/admin/staff-access/roles" class="mt-5 inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-accent/50">Back to roles</a>
     </section>
   } @else {
-    <section class="w-full overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
-      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-gradient-to-r from-accent/65 to-surface px-5 py-5 sm:px-6">
-        <div class="flex min-w-0 items-center gap-3">
-          <span class="grid size-11 shrink-0 place-items-center rounded-xl border border-primary/10 bg-surface text-primary shadow-sm"><app-icon name="plus" /></span>
-          <div class="min-w-0">
-            <h2 class="m-0 text-lg font-semibold">Role details</h2>
-            <p class="mb-0 mt-1 text-xs leading-5 text-muted">Give the role a clear identifier and name before selecting its access.</p>
+    <section class="w-full overflow-hidden rounded-[1.75rem] border border-border bg-surface shadow-sm">
+      <div class="grid gap-5 border-b border-border bg-gradient-to-r from-accent/60 via-surface to-background px-5 py-6 sm:px-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+        <div class="flex items-start gap-4">
+          <span class="grid size-12 shrink-0 place-items-center rounded-2xl border border-primary/15 bg-surface text-primary shadow-sm"><app-icon name="plus" /></span>
+          <div>
+            <p class="mb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-primary">New organization role</p>
+            <h2 class="m-0 text-xl font-semibold tracking-tight">Create role and permissions</h2>
+            <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">Define the role, then select the app features its staff members can use.</p>
           </div>
         </div>
-        <span class="rounded-full border border-primary/15 bg-accent px-3 py-1.5 text-xs font-semibold text-primary">New role</span>
+        <span class="rounded-full border border-primary/15 bg-accent px-3 py-1.5 text-xs font-semibold text-primary">{{ rolePermissions().length }} permissions selected</span>
       </div>
 
-      <form #roleForm="ngForm" class="grid gap-6 p-4 sm:p-6" (ngSubmit)="createRole(roleForm)">
-        <div class="grid gap-4 rounded-2xl border border-border bg-background/50 p-4 sm:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] sm:p-5">
-          <app-text-field id="role-code" name="roleCode" label="Role code" hint="A short identifier used internally. It will be saved in uppercase." placeholder="e.g. FINANCE" [uppercase]="true" required minlength="2" maxlength="50" [(ngModel)]="roleDraft.code" />
-          <app-text-field id="role-name" name="roleName" label="Role name" hint="This name is shown when assigning a role to staff." placeholder="e.g. Finance team" required minlength="2" maxlength="100" [(ngModel)]="roleDraft.name" />
+      <form #roleForm="ngForm" (ngSubmit)="createRole(roleForm)">
+        <div class="grid gap-5 border-b border-border bg-background/45 p-5 sm:p-7 lg:grid-cols-[minmax(0,.75fr)_minmax(0,1.25fr)]">
+          <div>
+            <p class="mb-2 text-[10px] font-semibold uppercase tracking-[.14em] text-primary">Role details</p>
+            <h3 class="m-0 text-base font-semibold">Identify this role</h3>
+            <p class="mb-0 mt-1 text-xs leading-5 text-muted">The code is stored in uppercase and is used internally.</p>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <app-text-field id="role-code" name="roleCode" label="Role code" hint="e.g. FINANCE" placeholder="e.g. FINANCE" [uppercase]="true" required minlength="2" maxlength="50" [(ngModel)]="roleDraft.code" />
+            <app-text-field id="role-name" name="roleName" label="Role name" hint="Shown when assigning staff access." placeholder="e.g. Finance team" required minlength="2" maxlength="100" [(ngModel)]="roleDraft.name" />
+          </div>
         </div>
 
-        <fieldset class="m-0 min-w-0 border-0 p-0">
-          <legend class="mb-1 text-sm font-semibold">Permissions</legend>
-          <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
-            <p class="m-0 text-xs leading-5 text-muted">Select the features this role should be able to access.</p>
-            <span class="rounded-full border border-primary/15 bg-accent px-3 py-1.5 text-xs font-semibold text-primary">{{ rolePermissions().length }} selected</span>
-          </div>
-          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            @for (permission of permissionOptions; track permission.code) {
-              <app-checkbox-field
-                class="block h-full rounded-xl border border-border bg-background p-3 text-sm transition hover:border-primary/30 hover:bg-accent/30"
-                [class.border-primary]="rolePermissions().includes(permission.code)"
-                [class.bg-accent]="rolePermissions().includes(permission.code)"
-                [class.ring-1]="rolePermissions().includes(permission.code)"
-                [id]="'role-permission-' + permission.code"
-                [name]="'permission-' + permission.code"
-                [label]="permission.label"
-                [ngModel]="rolePermissions().includes(permission.code)"
-                [ngModelOptions]="{ standalone: true }"
-                (ngModelChange)="setPermission(permission.code, $event)"
-              />
-            }
-          </div>
-        </fieldset>
+        <div class="grid gap-6 p-5 sm:p-7 xl:grid-cols-[260px_minmax(0,1fr)]">
+          <aside class="h-fit rounded-2xl border border-border bg-background/55 p-4 xl:sticky xl:top-4">
+            <span class="grid size-11 place-items-center rounded-xl border border-primary/15 bg-accent text-primary"><app-icon name="lock" /></span>
+            <p class="mb-1 mt-4 text-[10px] font-semibold uppercase tracking-[.14em] text-primary">Role access</p>
+            <h3 class="m-0 text-lg font-semibold">{{ roleDraft.name || 'New staff role' }}</h3>
+            <p class="mb-0 mt-1 font-mono text-[11px] text-muted">{{ roleDraft.code || 'ROLE CODE' }}</p>
+            <div class="mt-5 rounded-xl border border-primary/15 bg-accent/60 p-3">
+              <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Permissions enabled</p>
+              <p class="mb-0 mt-1 text-2xl font-semibold text-primary">{{ rolePermissions().length }}</p>
+              <p class="mb-0 mt-1 text-[11px] text-muted">of {{ permissionOptions.length }} available</p>
+            </div>
+          </aside>
 
-        <div class="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <fieldset class="m-0 min-w-0 border-0 p-0">
+            <legend class="mb-2 text-base font-semibold">Permission groups</legend>
+            <p class="mb-5 text-xs leading-5 text-muted">Select the app features this role should be able to access.</p>
+            <div class="grid gap-5">
+              @for (group of permissionGroups(); track group.id) {
+                <section class="overflow-hidden rounded-2xl border border-border bg-background/35">
+                  <div class="flex items-center gap-3 border-b border-border bg-surface px-4 py-3">
+                    <span class="grid size-8 place-items-center rounded-lg border border-primary/10 bg-accent text-primary"><app-icon [name]="group.icon" /></span>
+                    <div>
+                      <h4 class="m-0 text-sm font-semibold">{{ group.label }}</h4>
+                      <p class="mb-0 mt-0.5 text-[10px] text-muted">{{ group.permissions.length }} permission{{ group.permissions.length === 1 ? '' : 's' }}</p>
+                    </div>
+                  </div>
+                  <div class="grid gap-2 p-3 sm:grid-cols-2">
+                    @for (permission of group.permissions; track permission.code) {
+                      <app-checkbox-field
+                        class="block h-full rounded-xl border border-border bg-surface p-3 text-sm transition hover:border-primary/30 hover:bg-accent/30"
+                        [class.border-primary]="rolePermissions().includes(permission.code)"
+                        [class.bg-accent]="rolePermissions().includes(permission.code)"
+                        [class.ring-1]="rolePermissions().includes(permission.code)"
+                        [id]="'role-permission-' + permission.code"
+                        [name]="'permission-' + permission.code"
+                        [label]="permission.label"
+                        [ngModel]="rolePermissions().includes(permission.code)"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="setPermission(permission.code, $event)"
+                      />
+                    }
+                  </div>
+                </section>
+              }
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="flex flex-col gap-3 border-t border-border bg-background/55 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
           <p class="m-0 text-xs leading-5 text-muted">
             <span class="font-semibold text-foreground">{{ rolePermissions().length }}</span>
             of {{ permissionOptions.length }} permissions selected
