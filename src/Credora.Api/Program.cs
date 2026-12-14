@@ -3,6 +3,7 @@ using System.Text;
 using Credora.Api.Auth;
 using Credora.Api.Authorization;
 using Credora.Api.Documents;
+using Credora.Api.Audit;
 using Credora.Api.Email;
 using Credora.Application.Abstractions;
 using Credora.Infrastructure.Data;
@@ -474,6 +475,7 @@ if (!app.Environment.IsDevelopment())
 app.UseAuthentication();
 app.UseMiddleware<OrganizationScopeMiddleware>();
 app.UseAuthorization();
+app.UseMiddleware<AuditMiddleware>();
 app.MapControllers();
 
 app.MapGet("/health", () => Results.Ok(new

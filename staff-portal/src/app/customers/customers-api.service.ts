@@ -25,15 +25,18 @@ export enum CustomerActivityType {
   CustomerProfileCreated = 0,
   CustomerAddressAdded = 1,
   CustomerRelatedPartyAdded = 2,
-  KycReviewApproved = 3,
-  KycReviewRejected = 4,
-  KycReviewMoreInformationRequested = 5,
-  CustomerDocumentUploaded = 6,
-  CustomerDocumentDownloaded = 7,
-  MembershipApplicationDraftCreated = 8,
-  MembershipApplicationSubmitted = 9,
-  MembershipApplicationApproved = 10,
-  MembershipApplicationRejected = 11,
+  CustomerProfileUpdated = 3,
+  CustomerAddressUpdated = 4,
+  CustomerRelatedPartyUpdated = 5,
+  KycReviewApproved = 6,
+  KycReviewRejected = 7,
+  KycReviewMoreInformationRequested = 8,
+  CustomerDocumentUploaded = 9,
+  CustomerDocumentDownloaded = 10,
+  MembershipApplicationDraftCreated = 11,
+  MembershipApplicationSubmitted = 12,
+  MembershipApplicationApproved = 13,
+  MembershipApplicationRejected = 14,
 }
 
 export enum CustomerStatus {
@@ -61,10 +64,25 @@ export interface CustomerSummary {
   createdAt: string;
 }
 
+export interface CustomerIdentity {
+  id: string;
+  customerType: CustomerType;
+  organizationName: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  dateOfBirth: string | null;
+  nationalId: string | null;
+  passportNumber: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+}
+
 export interface CustomerKycReview {
   id: string;
   customerId: string;
   reviewerUserId: string;
+  reviewerName: string | null;
   decision: CustomerKycDecision;
   evidenceSummary: string;
   notes: string | null;
@@ -99,6 +117,7 @@ export interface CustomerRelatedParty {
 export interface CustomerDocument {
   id: string;
   customerId: string;
+  title: string;
   fileName: string;
   contentType: string;
   sizeBytes: number;
@@ -111,6 +130,7 @@ export interface CustomerActivity {
   activityType: CustomerActivityType;
   occurredAt: string;
   actorUserId: string | null;
+  actorName: string | null;
 }
 
 export interface CreateCustomerPayload {
@@ -125,6 +145,8 @@ export interface CreateCustomerPayload {
   email: string | null;
   address: string | null;
 }
+
+export interface UpdateCustomerPayload extends CreateCustomerPayload {}
 
 export interface CreateCustomerAddressPayload {
   addressType: CustomerAddressType;
@@ -170,8 +192,16 @@ export class CustomersApiService {
     return this.http.get<CustomerSummary>(`${this.baseUrl}/${customerId}`);
   }
 
+  getIdentity(customerId: string): Observable<CustomerIdentity> {
+    return this.http.get<CustomerIdentity>(`${this.baseUrl}/${customerId}/identity`);
+  }
+
   create(payload: CreateCustomerPayload): Observable<CustomerSummary> {
     return this.http.post<CustomerSummary>(this.baseUrl, payload);
+  }
+
+  update(customerId: string, payload: UpdateCustomerPayload): Observable<CustomerSummary> {
+    return this.http.put<CustomerSummary>(`${this.baseUrl}/${customerId}`, payload);
   }
 
   listAddresses(customerId: string): Observable<CustomerAddress[]> {
@@ -183,6 +213,17 @@ export class CustomersApiService {
     payload: CreateCustomerAddressPayload,
   ): Observable<CustomerAddress> {
     return this.http.post<CustomerAddress>(`${this.baseUrl}/${customerId}/addresses`, payload);
+  }
+
+  updateAddress(
+    customerId: string,
+    addressId: string,
+    payload: CreateCustomerAddressPayload,
+  ): Observable<CustomerAddress> {
+    return this.http.put<CustomerAddress>(
+      `${this.baseUrl}/${customerId}/addresses/${addressId}`,
+      payload,
+    );
   }
 
   listRelatedParties(customerId: string): Observable<CustomerRelatedParty[]> {
@@ -201,6 +242,17 @@ export class CustomersApiService {
     );
   }
 
+  updateRelatedParty(
+    customerId: string,
+    partyId: string,
+    payload: CreateCustomerRelatedPartyPayload,
+  ): Observable<CustomerRelatedParty> {
+    return this.http.put<CustomerRelatedParty>(
+      `${this.baseUrl}/${customerId}/related-parties/${partyId}`,
+      payload,
+    );
+  }
+
   listActivity(customerId: string): Observable<CustomerActivity[]> {
     return this.http.get<CustomerActivity[]>(`${this.baseUrl}/${customerId}/activity`);
   }
@@ -209,8 +261,9 @@ export class CustomersApiService {
     return this.http.get<CustomerDocument[]>(`${this.baseUrl}/${customerId}/documents`);
   }
 
-  uploadDocument(customerId: string, file: File): Observable<CustomerDocument> {
+  uploadDocument(customerId: string, file: File, title = 'Profile photo'): Observable<CustomerDocument> {
     const formData = new FormData();
+    formData.append('title', title);
     formData.append('file', file, file.name);
     return this.http.post<CustomerDocument>(
       `${this.baseUrl}/${customerId}/documents`,

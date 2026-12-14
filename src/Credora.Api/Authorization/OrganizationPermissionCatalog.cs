@@ -72,7 +72,8 @@ public static class OrganizationPermissionCatalog
         PermissionCodes.ReportRead,
         PermissionCodes.ReportExport,
         PermissionCodes.NotificationsRead,
-        PermissionCodes.NotificationsManage
+        PermissionCodes.NotificationsManage,
+        PermissionCodes.AuditRead
     ];
 
     public static IReadOnlyCollection<string> All => AllowedPermissions;

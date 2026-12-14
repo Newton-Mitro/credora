@@ -197,6 +197,9 @@
         <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Insights</p>
         <div class="space-y-0.5">
           <app-sidebar-nav-link route="/reports" icon="chartColumn" [active]="isSidebarRouteActive('reports')" title="Organization reports">Reports</app-sidebar-nav-link>
+          @if (hasActiveOrganizationPermission('audit.read')) {
+            <app-sidebar-nav-link route="/audit" icon="clock" [active]="isSidebarRouteActive('audit')" title="Audit log">Audit log</app-sidebar-nav-link>
+          }
         </div>
       </div>
       }

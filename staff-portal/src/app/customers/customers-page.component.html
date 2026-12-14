@@ -1,79 +1,260 @@
 @if (!hasActiveOrganization()) {
   <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
-    <span class="mx-auto mb-4 grid size-12 place-items-center rounded-2xl border border-border bg-accent text-xl text-primary"><app-icon name="location" /></span>
+    <span
+      class="mx-auto mb-4 grid size-12 place-items-center rounded-2xl border border-border bg-accent text-xl text-primary"
+      ><app-icon name="location"
+    /></span>
     <h1 class="m-0 text-xl font-semibold">Choose an organization</h1>
-    <p class="mb-0 mt-2 text-sm text-muted">Select an assigned organization from the workspace header to view customer profiles.</p>
+    <p class="mb-0 mt-2 text-sm text-muted">
+      Select an assigned organization from the workspace header to view customer profiles.
+    </p>
   </section>
 } @else if (!canReadCustomers()) {
-  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
-    <span class="mx-auto mb-4 grid size-12 place-items-center rounded-2xl border border-border bg-accent text-xl text-primary"><app-icon name="addressCard" /></span>
+  <section
+    class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm"
+    role="status"
+  >
+    <span
+      class="mx-auto mb-4 grid size-12 place-items-center rounded-2xl border border-border bg-accent text-xl text-primary"
+      ><app-icon name="addressCard"
+    /></span>
     <h1 class="m-0 text-xl font-semibold">Customer access unavailable</h1>
-    <p class="mb-0 mt-2 text-sm text-muted">Your role does not include permission to read customers in this organization.</p>
+    <p class="mb-0 mt-2 text-sm text-muted">
+      Your role does not include permission to read customers in this organization.
+    </p>
   </section>
 } @else {
   <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
     <div>
-      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">People &amp; identity</p>
-      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Customer profile</h1>
-      <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">Review customer details, KYC decisions, documents, and activity.</p>
+      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">
+        People &amp; identity
+      </p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">
+        Customer profile
+      </h1>
+      <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">
+        Review customer details, KYC decisions, documents, and activity.
+      </p>
     </div>
-    <a routerLink="/customers/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to customers</a>
+    <a
+      routerLink="/customers/index"
+      class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-foreground shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:text-primary"
+    >
+      <app-icon name="arrowRight" class="rotate-180" />
+      Back to customers
+    </a>
   </section>
 
   @if (pageError()) {
-    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground" role="alert">{{ pageError() }}</div>
+    <div
+      class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm text-foreground"
+      role="alert"
+    >
+      {{ pageError() }}
+    </div>
   }
 
   <section class="space-y-4">
-      @if (selectedCustomer(); as customer) {
-        <article class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
-          <div class="border-b border-border bg-gradient-to-br from-primary/10 via-surface to-accent/40 p-5 sm:p-6">
-            <div class="flex flex-wrap items-center justify-between gap-4">
-              <div class="flex min-w-0 items-center gap-4">
-                <span class="grid size-14 shrink-0 place-items-center rounded-2xl border border-primary/20 bg-surface/80 text-2xl text-primary shadow-sm">
-                  <app-icon [name]="customer.customerType === CustomerType.Organization ? 'building' : 'user'" />
+    @if (selectedCustomer(); as customer) {
+      <article class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+        <div class="overflow-hidden border-b border-border bg-surface">
+          <div class="grid lg:grid-cols-[minmax(18rem,.38fr)_minmax(0,.62fr)]">
+            <div class="relative flex min-h-36 min-w-0 items-center gap-5 border-b border-border bg-gradient-to-br from-primary/12 via-surface to-accent/40 p-5 pr-32 lg:min-h-full lg:border-b-0 lg:border-r">
+              @if (profilePhotoUrl()) {
+                <img
+                  [src]="profilePhotoUrl()"
+                  [alt]="customerName(customer)"
+                  class="h-28 w-28 shrink-0 self-stretch rounded-2xl border-2 border-surface object-cover shadow-[0_8px_24px_rgba(0,0,0,.12)] ring-1 ring-primary/15 sm:h-full sm:w-32"
+                />
+              } @else {
+                <span
+                  class="relative grid h-28 w-28 shrink-0 place-items-center self-stretch rounded-2xl border-2 border-surface bg-surface text-4xl text-primary shadow-[0_8px_24px_rgba(0,0,0,.12)] ring-1 ring-primary/15 sm:h-full sm:w-32"
+                >
+                  <app-icon
+                    [name]="
+                      customer.customerType === CustomerType.Organization ? 'building' : 'user'
+                    "
+                  />
                 </span>
-                <div class="min-w-0">
-                  <p class="mb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-primary">{{ customerTypeLabel(customer.customerType) }} customer</p>
-                  <h2 class="m-0 break-words text-2xl font-semibold tracking-tight">{{ customerName(customer) }}</h2>
-                </div>
+              }
+              <div class="min-w-0">
+                <p class="mb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-primary">
+                  {{ customerTypeLabel(customer.customerType) }}
+                </p>
+                <h2 class="m-0 break-words text-xl font-semibold tracking-tight sm:text-2xl">
+                  {{ customerName(customer) }}
+                </h2>
+                <p class="mb-0 mt-1 font-mono text-[11px] text-muted">
+                  {{ customer.id.slice(0, 8).toUpperCase() }}
+                </p>
               </div>
-              <span class="rounded-full border px-3 py-1.5 text-xs font-semibold" [class]="statusClasses(customer.status)">
+              <div class="absolute right-4 top-4 flex items-center">
+              <span
+                class="inline-flex min-h-8 items-center rounded-full border px-2.5 text-[11px] font-semibold shadow-sm"
+                [class]="statusClasses(customer.status)"
+              >
                 {{ statusLabel(customer.status) }}
               </span>
+              </div>
+              @if (canCreateCustomers()) {
+                <button
+                  type="button"
+                  class="absolute bottom-4 right-4 min-h-8 rounded-lg border border-primary/20 bg-surface px-3 text-xs font-semibold text-foreground shadow-sm hover:border-primary/40 hover:text-primary"
+                  (click)="toggleCustomerEditForm()"
+                >
+                  {{ showCustomerEditForm() ? 'Close edit' : 'Edit profile' }}
+                </button>
+              }
             </div>
-            <div class="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div class="rounded-xl border border-border/70 bg-surface/70 px-3.5 py-3">
-                <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Email</p>
-                <p class="mb-0 mt-1 break-all text-sm font-medium">{{ customer.email || 'Not provided' }}</p>
+            <div class="grid grid-cols-1 divide-y divide-border bg-surface sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+              <div class="divide-y divide-border">
+                <div class="px-4 py-3">
+                  <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Email</p>
+                  <p class="mb-0 mt-1 break-all text-sm font-semibold">{{ customer.email || 'Not provided' }}</p>
+                </div>
+                <div class="px-4 py-3">
+                  <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Phone</p>
+                  <p class="mb-0 mt-1 text-sm font-semibold">{{ customer.phone || 'Not provided' }}</p>
+                </div>
+                <div class="px-4 py-3">
+                  <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Profile created</p>
+                  <p class="mb-0 mt-1 text-sm font-semibold">{{ customer.createdAt | date:'mediumDate' }}</p>
+                </div>
               </div>
-              <div class="rounded-xl border border-border/70 bg-surface/70 px-3.5 py-3">
-                <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Phone</p>
-                <p class="mb-0 mt-1 break-all text-sm font-medium">{{ customer.phone || 'Not provided' }}</p>
-              </div>
-              <div class="rounded-xl border border-border/70 bg-surface/70 px-3.5 py-3">
-                <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Profile created</p>
-                <p class="mb-0 mt-1 text-sm font-medium">{{ customer.createdAt | date:'mediumDate' }}</p>
+              <div class="divide-y divide-border">
+                <div class="px-4 py-3">
+                  <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Date of birth</p>
+                  <p class="mb-0 mt-1 text-sm font-semibold">{{ identity()?.dateOfBirth ? (identity()!.dateOfBirth! | date:'mediumDate') : 'Not provided' }}</p>
+                </div>
+                <div class="px-4 py-3">
+                  <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">National ID</p>
+                  <p class="mb-0 mt-1 truncate text-sm font-semibold">{{ identity()?.nationalId || 'Not provided' }}</p>
+                </div>
+                <div class="px-4 py-3">
+                  <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Passport</p>
+                  <p class="mb-0 mt-1 truncate text-sm font-semibold">{{ identity()?.passportNumber || 'Not provided' }}</p>
+                </div>
               </div>
             </div>
           </div>
-          <nav class="flex flex-wrap gap-2 p-4" aria-label="Customer profile sections">
-            <a href="#addresses" class="rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Addresses <span class="ml-1 text-muted">{{ addresses().length }}</span></a>
-            <a href="#related-people" class="rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Related people <span class="ml-1 text-muted">{{ relatedParties().length }}</span></a>
-            <a href="#documents" class="rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Documents <span class="ml-1 text-muted">{{ documents().length }}</span></a>
-            <a href="#kyc-review" class="rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">KYC review</a>
-            <a href="#review-history" class="rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Review history <span class="ml-1 text-muted">{{ reviews().length }}</span></a>
-            <a href="#activity" class="rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Activity <span class="ml-1 text-muted">{{ customerActivities().length }}</span></a>
-          </nav>
-        </article>
+        </div>
+        <nav
+          class="overflow-x-auto border-b border-border bg-surface px-2 [scrollbar-width:none] sm:px-4 [&::-webkit-scrollbar]:hidden"
+          aria-label="Customer profile sections"
+          role="tablist"
+        >
+          <div class="flex min-w-max gap-1">
+            @for (
+              tab of [
+                { id: 'overview', label: 'Overview' },
+                { id: 'addresses', label: 'Addresses' },
+                { id: 'related', label: 'Related people' },
+                { id: 'documents', label: 'Documents' },
+                { id: 'kyc', label: 'KYC & reviews' },
+                { id: 'activity', label: 'Activity' },
+              ];
+              track tab.id
+            ) {
+              <button
+                type="button"
+                role="tab"
+                [attr.aria-selected]="activeProfileSection() === tab.id"
+                [class.border-primary]="activeProfileSection() === tab.id"
+                [class.text-primary]="activeProfileSection() === tab.id"
+                [class.border-transparent]="activeProfileSection() !== tab.id"
+                [class.text-muted]="activeProfileSection() !== tab.id"
+                class="-mb-px rounded-t-lg border-b-2 px-3.5 py-3.5 text-xs font-semibold transition hover:bg-accent/30 hover:text-primary"
+                (click)="activeProfileSection.set($any(tab.id))"
+              >
+                {{ tab.label }}
+                @if (tab.id === 'addresses') {
+                  <span class="ml-1 opacity-70">{{ addresses().length }}</span>
+                }
+                @if (tab.id === 'related') {
+                  <span class="ml-1 opacity-70">{{ relatedParties().length }}</span>
+                }
+                @if (tab.id === 'documents') {
+                  <span class="ml-1 opacity-70">{{ documents().length }}</span>
+                }
+                @if (tab.id === 'activity') {
+                  <span class="ml-1 opacity-70">{{ customerActivities().length }}</span>
+                }
+              </button>
+            }
+          </div>
+        </nav>
+      </article>
 
-        <div class="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(18rem,.85fr)]">
-          <div class="min-w-0 space-y-4">
-        <article id="addresses" class="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      @if (activeProfileSection() === 'overview') {
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <button
+            type="button"
+            class="group rounded-2xl border border-border bg-surface p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+            (click)="activeProfileSection.set('addresses')"
+          >
+            <span
+              class="mb-4 grid size-10 place-items-center rounded-xl border border-border bg-accent text-primary transition group-hover:bg-primary group-hover:text-sidebar-foreground"
+              ><app-icon name="location"
+            /></span>
+            <p class="m-0 text-xs font-semibold uppercase tracking-wide text-muted">Addresses</p>
+            <p class="mb-0 mt-1 text-3xl font-semibold">{{ addresses().length }}</p>
+            <p class="mb-0 mt-2 text-xs text-muted">View and update customer addresses</p>
+          </button>
+          <button
+            type="button"
+            class="group rounded-2xl border border-border bg-surface p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+            (click)="activeProfileSection.set('related')"
+          >
+            <span
+              class="mb-4 grid size-10 place-items-center rounded-xl border border-border bg-accent text-primary transition group-hover:bg-primary group-hover:text-sidebar-foreground"
+              ><app-icon name="peopleGroup"
+            /></span>
+            <p class="m-0 text-xs font-semibold uppercase tracking-wide text-muted">
+              Related people
+            </p>
+            <p class="mb-0 mt-1 text-3xl font-semibold">{{ relatedParties().length }}</p>
+            <p class="mb-0 mt-2 text-xs text-muted">Nominees, family, and introducers</p>
+          </button>
+          <button
+            type="button"
+            class="group rounded-2xl border border-border bg-surface p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+            (click)="activeProfileSection.set('documents')"
+          >
+            <span
+              class="mb-4 grid size-10 place-items-center rounded-xl border border-border bg-accent text-primary transition group-hover:bg-primary group-hover:text-sidebar-foreground"
+              ><app-icon name="fileCheck"
+            /></span>
+            <p class="m-0 text-xs font-semibold uppercase tracking-wide text-muted">Documents</p>
+            <p class="mb-0 mt-1 text-3xl font-semibold">{{ documents().length }}</p>
+            <p class="mb-0 mt-2 text-xs text-muted">Scanned and stored customer files</p>
+          </button>
+          <button
+            type="button"
+            class="group rounded-2xl border border-border bg-surface p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+            (click)="activeProfileSection.set('kyc')"
+          >
+            <span
+              class="mb-4 grid size-10 place-items-center rounded-xl border border-border bg-accent text-primary transition group-hover:bg-primary group-hover:text-sidebar-foreground"
+              ><app-icon name="check"
+            /></span>
+            <p class="m-0 text-xs font-semibold uppercase tracking-wide text-muted">KYC status</p>
+            <p class="mb-0 mt-1 text-lg font-semibold">{{ statusLabel(customer.status) }}</p>
+            <p class="mb-0 mt-2 text-xs text-muted">{{ reviews().length }} review records</p>
+          </button>
+        </div>
+      }
+
+      @if (activeProfileSection() === 'addresses') {
+        <article
+          id="addresses"
+          class="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 shadow-sm"
+        >
           <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="m-0 text-base font-semibold">Addresses</h2>
-              <p class="mb-0 mt-1 text-xs text-muted">Organization-scoped contact and residence details</p>
+              <p class="mb-0 mt-1 text-xs text-muted">
+                Organization-scoped contact and residence details
+              </p>
             </div>
             @if (canCreateCustomers() && availableAddressTypes().length > 0) {
               <button
@@ -89,343 +270,1370 @@
           </div>
 
           @if (addressSuccess()) {
-            <p class="mb-4 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success" role="status">{{ addressSuccess() }}</p>
+            <p
+              class="mb-4 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success"
+              role="status"
+            >
+              {{ addressSuccess() }}
+            </p>
           }
           @if (addressError()) {
-            <p class="mb-4 rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-sm text-foreground" role="alert">{{ addressError() }}</p>
-          }
-
-          @if (showAddressForm() && canCreateCustomers()) {
-            <form
-              id="customer-address-form"
-              #addressForm="ngForm"
-              class="mb-5 grid grid-cols-1 gap-3 border-b border-border pb-5 sm:grid-cols-12"
-              (ngSubmit)="addAddress(addressForm)"
+            <p
+              class="mb-4 rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-sm text-foreground"
+              role="alert"
             >
-              <app-select-field class="min-w-0 sm:col-span-4" id="customer-address-type" name="addressType" label="Address type" [options]="availableAddressTypes()" [(ngModel)]="addressDraft.addressType" />
-              <app-text-field class="min-w-0 sm:col-span-8" id="customer-address-line1" name="line1" label="Address line 1" required maxlength="200" autocomplete="address-line1" [(ngModel)]="addressDraft.line1" />
-              <app-text-field class="min-w-0 sm:col-span-8" id="customer-address-line2" name="line2" label="Address line 2 (optional)" maxlength="200" autocomplete="address-line2" [(ngModel)]="addressDraft.line2" />
-              <app-text-field class="min-w-0 sm:col-span-4" id="customer-address-city" name="city" label="City" required maxlength="100" autocomplete="address-level2" [(ngModel)]="addressDraft.city" />
-              <app-text-field class="min-w-0 sm:col-span-4" id="customer-address-district" name="district" label="District (optional)" maxlength="100" [(ngModel)]="addressDraft.district" />
-              <app-text-field class="min-w-0 sm:col-span-4" id="customer-address-region" name="region" label="Region / state (optional)" maxlength="100" autocomplete="address-level1" [(ngModel)]="addressDraft.region" />
-              <app-text-field class="min-w-0 sm:col-span-4" id="customer-address-postal" name="postalCode" label="Postal code (optional)" maxlength="30" autocomplete="postal-code" [(ngModel)]="addressDraft.postalCode" />
-              <app-text-field class="min-w-0 sm:col-span-4" id="customer-address-country" name="countryCode" label="Country code" [uppercase]="true" required minlength="2" maxlength="3" autocomplete="country" placeholder="2–3 letters" [(ngModel)]="addressDraft.countryCode" />
-              <div class="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:col-span-12 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  class="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground"
-                  (click)="toggleAddressForm()"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                  [disabled]="addressForm.invalid || isAddingAddress()"
-                >
-                  {{ isAddingAddress() ? 'Saving address…' : 'Save address' }}
-                </button>
-              </div>
-            </form>
+              {{ addressError() }}
+            </p>
           }
 
           @if (isLoadingAddresses()) {
             <p class="m-0 py-5 text-center text-sm text-muted">Loading addresses…</p>
           } @else if (addresses().length === 0) {
-            <p class="m-0 rounded-xl border border-dashed border-border bg-background/60 px-4 py-5 text-center text-sm text-muted">No addresses have been recorded for this profile.</p>
+            <p
+              class="m-0 rounded-xl border border-dashed border-border bg-background/60 px-4 py-5 text-center text-sm text-muted"
+            >
+              No addresses have been recorded for this profile.
+            </p>
           } @else {
-            <ul class="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
+            <ul class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4">
               @for (address of addresses(); track address.id) {
                 <li class="rounded-xl border border-border bg-background/60 p-3">
-                  <p class="m-0 text-xs font-semibold text-primary">{{ addressTypeLabel(address.addressType) }}</p>
-                  <p class="mb-0 mt-1 break-words text-sm font-medium">{{ address.line1 }}{{ address.line2 ? ', ' + address.line2 : '' }}</p>
-                  <p class="mb-0 mt-1 break-words text-xs leading-5 text-muted">
-                    {{ address.city }}{{ address.district ? ', ' + address.district : '' }}{{ address.region ? ', ' + address.region : '' }}{{ address.postalCode ? ' ' + address.postalCode : '' }} · {{ address.countryCode }}
-                  </p>
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                      <p class="m-0 text-xs font-semibold text-primary">
+                        {{ addressTypeLabel(address.addressType) }}
+                      </p>
+                      <p class="mb-0 mt-1 break-words text-sm font-medium">
+                        {{ address.line1 }}{{ address.line2 ? ', ' + address.line2 : '' }}
+                      </p>
+                      <p class="mb-0 mt-1 break-words text-xs leading-5 text-muted">
+                        {{ address.city }}{{ address.district ? ', ' + address.district : ''
+                        }}{{ address.region ? ', ' + address.region : ''
+                        }}{{ address.postalCode ? ' ' + address.postalCode : '' }} ·
+                        {{ address.countryCode }}
+                      </p>
+                    </div>
+                    @if (canCreateCustomers()) {
+                      <button
+                        type="button"
+                        class="shrink-0 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium"
+                        (click)="startAddressEdit(address)"
+                      >
+                        Edit
+                      </button>
+                    }
+                  </div>
                 </li>
               }
             </ul>
           }
           @if (!canCreateCustomers()) {
-            <p class="mb-0 mt-3 text-xs text-muted">Your role can view addresses but cannot add them.</p>
+            <p class="mb-0 mt-3 text-xs text-muted">
+              Your role can view addresses but cannot add them.
+            </p>
           }
         </article>
+      }
 
-        <article id="related-people" class="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 shadow-sm">
-          <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="m-0 text-base font-semibold">Family, nominees &amp; introducers</h2>
-              <p class="mb-0 mt-1 text-xs text-muted">Contact records linked to this customer</p>
+      @if (activeProfileSection() === 'related') {
+        <article
+          id="related-people"
+          class="scroll-mt-24 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
+            <div class="flex items-center gap-3">
+              <span class="grid size-10 place-items-center rounded-xl border border-primary/15 bg-accent/50 text-primary">
+                <app-icon name="peopleGroup" />
+              </span>
+              <div>
+                <h2 class="m-0 text-base font-semibold">Family, nominees &amp; introducers</h2>
+                <p class="mb-0 mt-1 text-xs text-muted">{{ relatedParties().length }} related contact{{ relatedParties().length === 1 ? '' : 's' }}</p>
+              </div>
             </div>
             @if (canCreateCustomers()) {
               <button
                 type="button"
-                class="rounded-xl border border-primary/30 bg-accent px-3 py-2 text-xs font-semibold text-primary"
+                class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-primary bg-primary px-4 text-xs font-semibold text-sidebar-foreground shadow-sm"
                 [attr.aria-expanded]="showRelatedPartyForm()"
                 aria-controls="customer-related-party-form"
                 (click)="toggleRelatedPartyForm()"
               >
-                {{ showRelatedPartyForm() ? 'Close form' : 'Add related person' }}
+                <app-icon name="plus" />
+                Add related person
               </button>
             }
           </div>
-          <p class="mb-4 text-xs leading-5 text-muted">These records do not set nominee shares, benefits, or membership eligibility.</p>
+          <div class="p-5 sm:p-6">
+            <p class="mb-4 text-xs leading-5 text-muted">
+              These records do not set nominee shares, benefits, or membership eligibility.
+            </p>
 
           @if (relatedPartySuccess()) {
-            <p class="mb-4 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success" role="status">{{ relatedPartySuccess() }}</p>
+            <p
+              class="mb-4 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success"
+              role="status"
+            >
+              {{ relatedPartySuccess() }}
+            </p>
           }
           @if (relatedPartyError()) {
-            <p class="mb-4 rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-sm text-foreground" role="alert">{{ relatedPartyError() }}</p>
-          }
-
-          @if (showRelatedPartyForm() && canCreateCustomers()) {
-            <form
-              id="customer-related-party-form"
-              #relatedPartyForm="ngForm"
-              class="mb-5 grid grid-cols-1 gap-3 border-b border-border pb-5 sm:grid-cols-12"
-              (ngSubmit)="addRelatedParty(relatedPartyForm)"
+            <p
+              class="mb-4 rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-sm text-foreground"
+              role="alert"
             >
-              <app-select-field class="min-w-0 sm:col-span-4" id="related-party-type" name="partyType" label="Record type" [options]="relatedPartyTypes" placeholder="Choose a record type" [(ngModel)]="relatedPartyDraft.partyType" required />
-              <app-text-field class="min-w-0 sm:col-span-8" id="related-party-name" name="relatedPartyName" label="Person name" required minlength="2" maxlength="150" autocomplete="off" [(ngModel)]="relatedPartyDraft.name" />
-              <app-text-field class="min-w-0 sm:col-span-6" id="related-party-relationship" name="relationship" label="Relationship to customer" required minlength="2" maxlength="100" [(ngModel)]="relatedPartyDraft.relationship" />
-              <app-text-field class="min-w-0 sm:col-span-3" id="related-party-email" name="relatedPartyEmail" label="Email (optional)" type="email" maxlength="256" autocomplete="off" [(ngModel)]="relatedPartyDraft.email" />
-              <app-text-field class="min-w-0 sm:col-span-3" id="related-party-phone" name="relatedPartyPhone" label="Phone (optional)" type="tel" maxlength="30" autocomplete="off" [(ngModel)]="relatedPartyDraft.phone" />
-              <div class="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:col-span-12 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  class="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground"
-                  (click)="toggleRelatedPartyForm()"
-                >Cancel</button>
-                <button
-                  type="submit"
-                  class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                  [disabled]="relatedPartyForm.invalid || isAddingRelatedParty()"
-                >
-                  {{ isAddingRelatedParty() ? 'Saving…' : 'Save contact' }}
-                </button>
-              </div>
-            </form>
+              {{ relatedPartyError() }}
+            </p>
           }
 
           @if (isLoadingRelatedParties()) {
             <p class="m-0 py-5 text-center text-sm text-muted">Loading related people…</p>
           } @else if (relatedParties().length === 0) {
-            <p class="m-0 rounded-xl border border-dashed border-border bg-background/60 px-4 py-5 text-center text-sm text-muted">No related people have been recorded.</p>
+            <p
+              class="m-0 rounded-xl border border-dashed border-border bg-background/60 px-4 py-5 text-center text-sm text-muted"
+            >
+              No related people have been recorded.
+            </p>
           } @else {
-            <ul class="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
+            <ul class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-3">
               @for (party of relatedParties(); track party.id) {
-                <li class="rounded-xl border border-border bg-background/60 p-3">
-                  <p class="m-0 text-xs font-semibold text-primary">{{ relatedPartyTypeLabel(party.partyType) }}</p>
-                  <p class="mb-0 mt-1 text-sm font-medium">{{ party.name }}</p>
-                  <p class="mb-0 mt-1 text-xs text-muted">{{ party.relationship }}</p>
-                  @if (party.email || party.phone) {
-                    <p class="mb-0 mt-2 break-all text-xs text-muted">{{ party.email || party.phone }}</p>
-                  }
+                <li class="group rounded-xl border border-border bg-background/40 p-4 transition hover:border-primary/30 hover:shadow-sm">
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-surface text-primary">
+                      <app-icon name="peopleGroup" />
+                    </div>
+                    @if (canCreateCustomers()) {
+                      <button
+                        type="button"
+                        class="shrink-0 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium transition hover:border-primary/30 hover:text-primary"
+                        (click)="startRelatedPartyEdit(party)"
+                      >
+                        Edit
+                      </button>
+                    }
+                  </div>
+                  <div class="mt-3 min-w-0">
+                      <p class="m-0 text-[10px] font-semibold uppercase tracking-[.12em] text-primary">
+                        {{ relatedPartyTypeLabel(party.partyType) }}
+                      </p>
+                      <p class="mb-0 mt-1 truncate text-sm font-semibold">{{ party.name }}</p>
+                      <p class="mb-0 mt-1 text-xs text-muted">{{ party.relationship }}</p>
+                      @if (party.email || party.phone) {
+                        <div class="mt-3 space-y-1 border-t border-border pt-3">
+                          @if (party.email) { <p class="m-0 truncate text-xs text-muted">{{ party.email }}</p> }
+                          @if (party.phone) { <p class="m-0 truncate text-xs text-muted">{{ party.phone }}</p> }
+                        </div>
+                      }
+                    </div>
                 </li>
               }
             </ul>
           }
           @if (!canCreateCustomers()) {
-            <p class="mb-0 mt-3 text-xs text-muted">Your role can view related people but cannot add them.</p>
+            <p class="mb-0 mt-3 text-xs text-muted">
+              Your role can view related people but cannot add them.
+            </p>
           }
+          </div>
         </article>
+      }
 
-        <article id="documents" class="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 shadow-sm">
-          <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="grid size-8 place-items-center rounded-lg border border-border bg-accent text-primary"><app-icon name="fileCheck" /></span>
-                <h2 class="m-0 text-base font-semibold">Customer documents</h2>
+      @if (activeProfileSection() === 'documents') {
+        <article
+          id="documents"
+          class="scroll-mt-24 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"
+        >
+          <!-- Header -->
+          <div
+            class="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5"
+          >
+            <div class="flex min-w-0 items-center gap-3">
+              <span
+                class="grid size-9 shrink-0 place-items-center rounded-lg border border-primary/15 bg-accent/50 text-primary"
+              >
+                <app-icon name="fileCheck" />
+              </span>
+
+              <div class="min-w-0">
+                <h2 class="m-0 text-sm font-semibold">Customer documents</h2>
+                <p class="mb-0 mt-0.5 text-xs text-muted">
+                  {{ documents().length }} secure file{{ documents().length === 1 ? '' : 's' }} on
+                  this profile
+                </p>
               </div>
-              <p class="mb-0 mt-1 text-xs text-muted">Private files are scanned before they are stored or made available.</p>
             </div>
+
             @if (canCreateCustomers()) {
-              <div class="flex flex-wrap items-center gap-2">
+              <span class="hidden shrink-0 text-[11px] text-muted sm:block">
+                PDF, JPEG or PNG · 3 MiB max
+              </span>
+            }
+          </div>
+
+          <!-- Content -->
+          <div class="space-y-4 p-4 sm:p-5">
+            <!-- Upload Form -->
+            @if (canCreateCustomers()) {
+              <div
+                class="grid grid-cols-1 items-end gap-3 rounded-xl border border-border bg-background/50 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+              >
                 <app-file-field
-                  class="max-w-56"
                   id="customer-document-file"
                   name="customerDocument"
+                  label="Document file"
                   ariaLabel="Choose a customer document"
                   accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                  hint="PDF, JPEG, or PNG · max 3 MiB"
                   [ngModel]="selectedDocumentFile()"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="selectDocumentFile($event)"
                 />
+
+                <app-text-field
+                  id="customer-document-title"
+                  name="customerDocumentTitle"
+                  label="Document title"
+                  placeholder="e.g. National ID"
+                  minlength="2"
+                  maxlength="150"
+                  [ngModel]="documentTitle()"
+                  (ngModelChange)="documentTitle.set($event)"
+                />
+
                 <button
                   type="button"
-                  class="rounded-xl border border-primary bg-primary px-3 py-2 text-xs font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                  [disabled]="!selectedDocumentFile() || isUploadingDocument()"
+                  class="min-h-10 rounded-lg border border-primary bg-primary px-5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                  [disabled]="
+                    !selectedDocumentFile() ||
+                    documentTitle().trim().length < 2 ||
+                    isUploadingDocument()
+                  "
                   (click)="uploadDocument()"
                 >
-                  {{ isUploadingDocument() ? 'Scanning & uploading…' : 'Upload' }}
+                  {{ isUploadingDocument() ? 'Uploading…' : 'Upload document' }}
                 </button>
               </div>
             }
-          </div>
 
-          @if (documentSuccess()) {
-            <p class="mb-4 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success" role="status">{{ documentSuccess() }}</p>
-          }
-          @if (documentError()) {
-            <p class="mb-4 rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-sm text-foreground" role="alert">{{ documentError() }}</p>
-          }
-          @if (documentLoadError()) {
-            <p class="mb-4 rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-sm text-foreground" role="alert">{{ documentLoadError() }}</p>
-          }
+            <!-- Feedback Messages -->
+            @if (documentSuccess()) {
+              <p
+                class="m-0 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs text-success"
+                role="status"
+              >
+                {{ documentSuccess() }}
+              </p>
+            }
 
-          @if (isLoadingDocuments()) {
-            <p class="m-0 py-5 text-center text-sm text-muted">Loading customer documents…</p>
-          } @else if (documentLoadError()) {
-            <p class="m-0 py-4 text-sm text-muted" role="status">Documents could not be loaded.</p>
-          } @else if (documents().length === 0) {
-            <p class="m-0 rounded-xl border border-dashed border-border bg-background/60 px-4 py-5 text-center text-sm text-muted">No documents have been added to this profile.</p>
-          } @else {
-            <ul class="m-0 list-none divide-y divide-border p-0">
-              @for (document of documents(); track document.id) {
-                <li class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                  <div class="min-w-0">
-                    <p class="m-0 break-all text-sm font-medium">{{ document.fileName }}</p>
-                    <p class="mb-0 mt-1 text-xs text-muted">{{ document.contentType }} · {{ documentSizeLabel(document.sizeBytes) }} · {{ document.createdAt | date:'mediumDate' }}</p>
-                  </div>
+            @if (documentError()) {
+              <p
+                class="m-0 rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-xs text-foreground"
+                role="alert"
+              >
+                {{ documentError() }}
+              </p>
+            }
+
+            @if (documentLoadError()) {
+              <p
+                class="m-0 rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-xs text-foreground"
+                role="alert"
+              >
+                {{ documentLoadError() }}
+              </p>
+            }
+
+            <!-- Document List -->
+            @if (isLoadingDocuments()) {
+              <div class="py-8 text-center text-sm text-muted">Loading customer documents…</div>
+            } @else if (documentLoadError()) {
+              <p class="m-0 py-3 text-sm text-muted" role="status">
+                Documents could not be loaded.
+              </p>
+            } @else if (documents().length === 0) {
+              <div
+                class="grid min-h-36 place-items-center rounded-xl border border-dashed border-border bg-background/40 p-5 text-center"
+              >
+                <div>
+                  <span
+                    class="mx-auto grid size-10 place-items-center rounded-xl border border-border bg-surface text-primary"
+                  >
+                    <app-icon name="fileCheck" />
+                  </span>
+
+                  <p class="mb-0 mt-2 text-sm font-semibold">No documents uploaded</p>
+
+                  <p class="mb-0 mt-1 text-xs text-muted">
+                    Add an identity, address, or supporting document above.
+                  </p>
+                </div>
+              </div>
+            } @else {
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                @for (document of documents(); track document.id) {
                   <button
                     type="button"
-                    class="rounded-lg border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground hover:bg-accent"
-                    (click)="downloadDocument(document)"
+                    class="group flex min-h-[60px] min-w-0 items-center gap-2.5 rounded-lg border border-border bg-background/50 p-2.5 text-left transition hover:border-primary/30 hover:bg-accent/20"
+                    (click)="previewDocument(document)"
                   >
-                    Download
-                  </button>
-                </li>
-              }
-            </ul>
-          }
-          @if (!canCreateCustomers()) {
-            <p class="mb-0 mt-3 text-xs text-muted">Your role can view and download documents but cannot upload them.</p>
-          }
-        </article>
+                    <span
+                      class="relative grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-accent/40 text-primary"
+                    >
+                      <app-icon name="fileCheck" />
 
+                      <span
+                        class="absolute -bottom-1 -right-1 rounded border border-border bg-surface px-1 py-0.5 text-[8px] font-bold uppercase leading-none text-muted"
+                      >
+                        {{ document.contentType === 'application/pdf' ? 'PDF' : 'IMG' }}
+                      </span>
+                    </span>
+
+                    <span class="flex min-w-0 flex-1 flex-col justify-center gap-1">
+                      <span class="truncate text-xs font-semibold leading-4">
+                        {{ document.title || document.fileName }}
+                      </span>
+
+                      <span class="truncate text-[10px] leading-3 text-muted">
+                        {{ documentSizeLabel(document.sizeBytes) }}
+                        ·
+                        {{ document.createdAt | date: 'mediumDate' }}
+                      </span>
+                    </span>
+
+                    <span
+                      class="grid size-7 shrink-0 place-items-center rounded-md border border-border text-muted transition group-hover:border-primary/30 group-hover:text-primary"
+                    >
+                      <app-icon name="arrowRight" />
+                    </span>
+                  </button>
+                }
+              </div>
+            }
+
+            @if (!canCreateCustomers()) {
+              <p class="m-0 border-t border-border pt-3 text-xs text-muted">
+                Your role can view and download documents but cannot upload them.
+              </p>
+            }
           </div>
-          <aside class="min-w-0 space-y-4" aria-label="KYC and customer history">
-        <article id="activity" class="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+        </article>
+      }
+
+      @if (activeProfileSection() === 'activity') {
+        <article
+          id="activity"
+          class="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 shadow-sm"
+        >
           <div class="mb-4 flex items-center justify-between gap-3">
             <div>
               <div class="flex items-center gap-2">
-                <span class="grid size-8 place-items-center rounded-lg border border-border bg-accent text-primary"><app-icon name="clock" /></span>
+                <span
+                  class="grid size-8 place-items-center rounded-lg border border-border bg-accent text-primary"
+                  ><app-icon name="clock"
+                /></span>
                 <h2 class="m-0 text-base font-semibold">Recent activity</h2>
               </div>
-              <p class="mb-0 mt-1 text-xs text-muted">Customer, KYC, document, and membership events</p>
+              <p class="mb-0 mt-1 text-xs text-muted">
+                Customer, KYC, document, and membership events
+              </p>
             </div>
-            <span class="rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-medium text-muted">{{ customerActivities().length }} events</span>
+            <span
+              class="rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-medium text-muted"
+              >{{ customerActivities().length }} events</span
+            >
           </div>
 
           @if (customerActivityError()) {
-            <p class="mb-4 rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-sm text-foreground" role="alert">{{ customerActivityError() }}</p>
+            <p
+              class="mb-4 rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-sm text-foreground"
+              role="alert"
+            >
+              {{ customerActivityError() }}
+            </p>
           }
           @if (isLoadingCustomerActivity()) {
             <p class="m-0 py-5 text-center text-sm text-muted">Loading customer activity…</p>
           } @else if (customerActivityError() && customerActivities().length === 0) {
-            <p class="m-0 py-4 text-sm text-muted" role="status">Customer activity could not be loaded.</p>
+            <p class="m-0 py-4 text-sm text-muted" role="status">
+              Customer activity could not be loaded.
+            </p>
           } @else if (customerActivities().length === 0) {
-            <p class="m-0 rounded-xl border border-dashed border-border bg-background/60 px-4 py-5 text-center text-sm text-muted">Activity will appear here as profile actions are recorded.</p>
+            <p
+              class="m-0 rounded-xl border border-dashed border-border bg-background/60 px-4 py-5 text-center text-sm text-muted"
+            >
+              Activity will appear here as profile actions are recorded.
+            </p>
           } @else {
             <ol class="m-0 list-none space-y-3 p-0">
               @for (activity of customerActivities(); track activity.id) {
                 <li class="relative border-l border-border pb-1 pl-5 last:border-transparent">
-                  <span class="absolute -left-[5px] top-1 size-2.5 rounded-full border-2 border-surface bg-primary"></span>
+                  <span
+                    class="absolute -left-[5px] top-1 size-2.5 rounded-full border-2 border-surface bg-primary"
+                  ></span>
                   <div class="flex flex-wrap items-start justify-between gap-2">
-                    <span class="text-sm font-medium">{{ activityLabel(activity.activityType) }}</span>
-                    <time class="text-xs text-muted" [attr.datetime]="activity.occurredAt">{{ activity.occurredAt | date:'medium' }}</time>
+                    <span class="text-sm font-medium">{{
+                      activityLabel(activity.activityType)
+                    }}</span>
+                    <time class="text-xs text-muted" [attr.datetime]="activity.occurredAt">{{
+                      activity.occurredAt | date: 'medium'
+                    }}</time>
                   </div>
                   @if (activity.actorUserId) {
-                    <p class="mb-0 mt-1 text-xs text-muted">Staff account recorded</p>
+                    <p class="mb-0 mt-1 text-xs text-muted">
+                      Performed by {{ activity.actorName || ('Staff ' + activity.actorUserId.slice(0, 8)) }}
+                    </p>
                   }
                 </li>
               }
             </ol>
           }
         </article>
+      }
 
-        @if (canReviewKyc() && customer.status !== CustomerStatus.Suspended) {
-          <article id="kyc-review" class="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 shadow-sm">
-            <div class="mb-4">
-              <div class="flex items-center gap-2">
-                <span class="grid size-8 place-items-center rounded-lg border border-border bg-accent text-primary"><app-icon name="check" /></span>
-                <h2 class="m-0 text-base font-semibold">Record KYC decision</h2>
+      @if (activeProfileSection() === 'kyc') {
+        <div class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+          <div
+            class="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/40 px-4 py-3 sm:px-5"
+          >
+            <div class="flex items-center gap-3">
+              <span
+                class="grid size-9 place-items-center rounded-lg border border-primary/15 bg-accent/50 text-primary"
+                ><app-icon name="check"
+              /></span>
+              <div>
+                <p class="m-0 text-xs font-semibold">KYC verification</p>
+                <p class="mb-0 mt-0.5 text-[11px] text-muted">
+                  {{ reviews().length }} decision{{ reviews().length === 1 ? '' : 's' }} recorded
+                </p>
               </div>
-              <p class="mb-0 mt-2 text-xs leading-5 text-muted">Record the decision and checks completed. Do not enter identity numbers or copy document contents into this summary.</p>
             </div>
-
-            @if (reviewSuccess()) {
-              <p class="mb-4 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success" role="status">{{ reviewSuccess() }}</p>
-            }
-            @if (reviewError()) {
-              <p class="mb-4 rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-sm text-foreground" role="alert">{{ reviewError() }}</p>
-            }
-
-            <form #reviewForm="ngForm" class="grid grid-cols-1 gap-3 sm:grid-cols-12" (ngSubmit)="submitReview(reviewForm)">
-              <app-select-field class="min-w-0 sm:col-span-4" id="kyc-decision" name="decision" label="Decision" [options]="reviewDecisionOptions" [(ngModel)]="reviewDraft.decision" />
-              <app-textarea-field class="min-w-0 sm:col-span-12" id="kyc-evidence-summary" name="evidenceSummary" label="Evidence summary" required minlength="1" maxlength="2000" [rows]="3" placeholder="Summarize the verification steps completed" [(ngModel)]="reviewDraft.evidenceSummary" />
-              <app-textarea-field class="min-w-0 sm:col-span-12" id="kyc-notes" name="notes" label="Notes (optional)" maxlength="1000" [rows]="2" placeholder="Add concise follow-up context" [(ngModel)]="reviewDraft.notes" />
-              <div class="flex justify-end border-t border-border pt-3 sm:col-span-12">
-                <button
-                  type="submit"
-                  class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                  [disabled]="reviewForm.invalid || isSubmittingReview()"
-                >
-                  {{ isSubmittingReview() ? 'Saving review…' : 'Save review' }}
-                </button>
-              </div>
-            </form>
-          </article>
-        } @else if (customer.status === CustomerStatus.Suspended) {
-          <p id="kyc-review" class="scroll-mt-24 m-0 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted">Suspended profiles cannot receive a KYC review.</p>
-        } @else {
-          <p id="kyc-review" class="scroll-mt-24 m-0 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted">Your role does not include permission to record KYC decisions.</p>
-        }
-
-        <article id="review-history" class="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 shadow-sm">
-          <div class="mb-4 flex items-start justify-between gap-3">
-            <div>
-              <h2 class="m-0 text-base font-semibold">Review history</h2>
-              <p class="mb-0 mt-1 text-xs text-muted">Decision records for this customer</p>
-            </div>
-            <span class="rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-medium text-muted">{{ reviews().length }} records</span>
+            <span
+              class="rounded-full border px-2.5 py-1 text-[11px] font-semibold"
+              [class]="statusClasses(customer.status)"
+              >{{ statusLabel(customer.status) }}</span
+            >
           </div>
 
-          @if (isLoadingReviews()) {
-            <p class="m-0 py-6 text-center text-sm text-muted">Loading review history…</p>
-          } @else if (reviewError() && reviews().length === 0) {
-            <p class="m-0 py-4 text-sm text-muted" role="status">Review history could not be loaded.</p>
-          } @else if (reviews().length === 0) {
-            <div class="grid min-h-32 place-items-center rounded-xl border border-dashed border-border bg-background/60 px-4 text-center">
-              <p class="m-0 text-sm text-muted">No KYC decisions have been recorded for this profile.</p>
-            </div>
-          } @else {
-            <ol class="m-0 list-none space-y-3 p-0">
-              @for (review of reviews(); track review.id) {
-                <li class="relative border-l border-border pb-1 pl-5 last:border-transparent">
-                  <span class="absolute -left-[5px] top-1 size-2.5 rounded-full border-2 border-surface bg-primary"></span>
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-sm font-semibold">{{ decisionLabel(review.decision) }}</span>
-                    <time class="text-xs text-muted" [attr.datetime]="review.reviewedAt">{{ review.reviewedAt | date:'medium' }}</time>
+          <div class="grid grid-cols-1 xl:grid-cols-2">
+            <div class="min-w-0">
+              @if (canReviewKyc() && customer.status !== CustomerStatus.Suspended) {
+                <section id="kyc-review" class="scroll-mt-24 p-4 sm:p-5">
+                  <div class="mb-4">
+                    <p
+                      class="mb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-primary"
+                    >
+                      New review
+                    </p>
+                    <h2 class="m-0 text-sm font-semibold">Record verification decision</h2>
                   </div>
-                  <p class="mb-0 mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-foreground">{{ review.evidenceSummary }}</p>
-                  @if (review.notes) {
-                    <p class="mb-0 mt-2 whitespace-pre-wrap break-words rounded-lg bg-background px-3 py-2 text-xs leading-5 text-muted">{{ review.notes }}</p>
+                  @if (reviewSuccess()) {
+                    <p
+                      class="mb-3 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success"
+                      role="status"
+                    >
+                      {{ reviewSuccess() }}
+                    </p>
                   }
-                  <p class="mb-0 mt-2 text-[10px] text-muted">Reviewer account recorded</p>
-                </li>
+                  @if (reviewError()) {
+                    <p
+                      class="mb-3 rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-sm text-foreground"
+                      role="alert"
+                    >
+                      {{ reviewError() }}
+                    </p>
+                  }
+
+                  <form
+                    #reviewForm="ngForm"
+                    class="grid grid-cols-1 gap-3"
+                    (ngSubmit)="submitReview(reviewForm)"
+                  >
+                    <app-select-field
+                      class="min-w-0"
+                      id="kyc-decision"
+                      name="decision"
+                      label="Decision"
+                      [options]="reviewDecisionOptions"
+                      [(ngModel)]="reviewDraft.decision"
+                    />
+                    <app-textarea-field
+                      class="min-w-0"
+                      id="kyc-evidence-summary"
+                      name="evidenceSummary"
+                      label="Evidence summary"
+                      required
+                      minlength="1"
+                      maxlength="2000"
+                      [rows]="3"
+                      placeholder="Summarize verification checks"
+                      [(ngModel)]="reviewDraft.evidenceSummary"
+                    />
+                    <app-textarea-field
+                      class="min-w-0"
+                      id="kyc-notes"
+                      name="notes"
+                      label="Notes (optional)"
+                      maxlength="1000"
+                      [rows]="2"
+                      placeholder="Add concise follow-up context"
+                      [(ngModel)]="reviewDraft.notes"
+                    />
+                    <div
+                      class="flex flex-col-reverse justify-end gap-2 border-t border-border pt-3 sm:flex-row"
+                    >
+                      <button
+                        type="reset"
+                        class="min-h-[2.625rem] rounded-lg border border-border bg-surface px-4 text-sm font-medium"
+                      >
+                        Clear
+                      </button>
+                      <button
+                        type="submit"
+                        class="min-h-[2.625rem] whitespace-nowrap rounded-lg border border-primary bg-primary px-5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                        [disabled]="reviewForm.invalid || isSubmittingReview()"
+                      >
+                        {{ isSubmittingReview() ? 'Saving review…' : 'Save review' }}
+                      </button>
+                    </div>
+                  </form>
+                </section>
+              } @else if (customer.status === CustomerStatus.Suspended) {
+                <p
+                  id="kyc-review"
+                  class="m-0 rounded-2xl border border-border bg-surface px-5 py-4 text-sm text-muted"
+                >
+                  Suspended profiles cannot receive a KYC review.
+                </p>
+              } @else {
+                <p
+                  id="kyc-review"
+                  class="m-0 rounded-2xl border border-border bg-surface px-5 py-4 text-sm text-muted"
+                >
+                  Your role does not include permission to record KYC decisions.
+                </p>
               }
-            </ol>
-          }
-        </article>
-          </aside>
-        </div>
-      } @else if (isLoadingProfile()) {
-        <div class="grid min-h-64 w-full place-items-center rounded-2xl border border-border bg-surface text-sm text-muted">Loading customer profile…</div>
-      } @else {
-        <div class="grid min-h-64 w-full place-items-center rounded-2xl border border-border bg-surface px-6 text-center">
-          <p class="m-0 text-sm text-muted">This customer profile could not be found.</p>
+            </div>
+
+            <aside
+              id="review-history"
+              class="scroll-mt-24 border-t border-border bg-background/25 xl:border-l xl:border-t-0"
+              aria-label="Review history"
+            >
+              <div class="border-b border-border px-4 py-3">
+                <p class="m-0 text-xs font-semibold">Review history</p>
+                <p class="mb-0 mt-0.5 text-[11px] text-muted">
+                  {{ reviews().length }} previous decision{{ reviews().length === 1 ? '' : 's' }}
+                </p>
+              </div>
+              <div class="max-h-[32rem] overflow-y-auto px-3 py-3">
+                @if (isLoadingReviews()) {
+                  <p class="m-0 py-6 text-center text-sm text-muted">Loading review history…</p>
+                } @else if (reviewError() && reviews().length === 0) {
+                  <p class="m-0 py-4 text-sm text-muted" role="status">
+                    Review history could not be loaded.
+                  </p>
+                } @else if (reviews().length === 0) {
+                  <div
+                    class="grid min-h-32 place-items-center rounded-xl border border-dashed border-border bg-background/60 px-4 text-center"
+                  >
+                    <p class="m-0 text-sm text-muted">
+                      No KYC decisions have been recorded for this profile.
+                    </p>
+                  </div>
+                } @else {
+                  <div class="grid gap-2.5">
+                    @for (review of reviews(); track review.id) {
+                      <article class="rounded-xl border border-border bg-surface p-3.5">
+                        <div class="flex items-start justify-between gap-3">
+                          <div>
+                            <p class="m-0 text-sm font-semibold">
+                              {{ decisionLabel(review.decision) }}
+                            </p>
+                            <time
+                              class="mt-1 block text-[11px] text-muted"
+                              [attr.datetime]="review.reviewedAt"
+                              >{{ review.reviewedAt | date: 'medium' }}</time
+                            >
+                          </div>
+                          <span
+                            class="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface text-primary"
+                            ><app-icon name="check"
+                          /></span>
+                        </div>
+                        <p
+                          class="mb-0 mt-2 whitespace-pre-wrap break-words text-xs leading-5 text-foreground"
+                        >
+                          {{ review.evidenceSummary }}
+                        </p>
+                        @if (review.notes) {
+                          <p
+                            class="mb-0 mt-3 whitespace-pre-wrap break-words rounded-lg border border-border bg-surface px-3 py-2 text-xs leading-5 text-muted"
+                          >
+                            {{ review.notes }}
+                          </p>
+                        }
+                        <p class="mb-0 mt-3 border-t border-border pt-2 text-[11px] text-muted">
+                          Reviewed by {{ review.reviewerName || ('Staff ' + review.reviewerUserId.slice(0, 8)) }}
+                        </p>
+                      </article>
+                    }
+                  </div>
+                }
+              </div>
+            </aside>
+          </div>
         </div>
       }
+    } @else if (isLoadingProfile()) {
+      <div
+        class="grid min-h-64 w-full place-items-center rounded-2xl border border-border bg-surface text-sm text-muted"
+      >
+        Loading customer profile…
+      </div>
+    } @else {
+      <div
+        class="grid min-h-64 w-full place-items-center rounded-2xl border border-border bg-surface px-6 text-center"
+      >
+        <p class="m-0 text-sm text-muted">This customer profile could not be found.</p>
+      </div>
+    }
   </section>
+}
+
+@if (previewDocumentId(); as documentId) {
+  @for (document of documents(); track document.id) {
+    @if (document.id === documentId) {
+      <div
+        class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/70 p-3 sm:p-5"
+        role="presentation"
+        (click)="closeDocumentPreview()"
+      >
+        <section
+          class="flex max-h-[calc(100dvh-24px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_32%)]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="document-preview-title"
+          tabindex="-1"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="flex items-start justify-between gap-4 border-b border-border p-4 sm:px-5">
+            <div class="min-w-0">
+              <p class="mb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-primary">
+                Document preview
+              </p>
+              <h2
+                id="document-preview-title"
+                class="m-0 truncate text-base font-semibold sm:text-lg"
+              >
+                {{ document.title || document.fileName }}
+              </h2>
+              <p class="mb-0 mt-1 truncate text-xs text-muted">
+                {{ documentSizeLabel(document.sizeBytes) }} ·
+                {{ document.createdAt | date: 'mediumDate' }}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="grid size-9 shrink-0 place-items-center rounded-lg border border-border text-muted hover:bg-background hover:text-foreground"
+              aria-label="Close document preview"
+              (click)="closeDocumentPreview()"
+            >
+              <app-icon name="close" />
+            </button>
+          </div>
+          <div class="min-h-0 flex-1 bg-background p-2 sm:p-4">
+            @if (document.contentType.startsWith('image/')) {
+              <div
+                class="grid min-h-[60vh] place-items-center overflow-auto rounded-xl border border-border bg-surface p-3"
+              >
+                <img
+                  [src]="previewDocumentUrl()"
+                  [alt]="document.title"
+                  class="max-h-[70vh] max-w-full object-contain"
+                />
+              </div>
+            } @else {
+              <iframe
+                [src]="previewDocumentUrl()"
+                [title]="document.title"
+                class="h-[70vh] min-h-96 w-full rounded-xl border border-border bg-surface"
+              ></iframe>
+            }
+          </div>
+          <div class="flex justify-end border-t border-border p-3 sm:px-5">
+            <button
+              type="button"
+              class="min-h-10 rounded-xl border border-primary bg-primary px-4 text-sm font-semibold text-sidebar-foreground"
+              (click)="downloadDocument(document)"
+            >
+              Download
+            </button>
+          </div>
+        </section>
+      </div>
+    }
+  }
+}
+
+@if (showCustomerEditForm()) {
+  <div
+    class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4"
+    role="presentation"
+    (click)="toggleCustomerEditForm()"
+  >
+    <section
+      class="max-h-[calc(100dvh-32px)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_28%)] sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="customer-edit-title"
+      tabindex="-1"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="mb-5 flex items-start justify-between gap-4">
+        <div>
+          <p class="mb-1 text-xs font-semibold uppercase tracking-[.14em] text-primary">
+            Customer profile
+          </p>
+          <h2 id="customer-edit-title" class="m-0 text-xl font-semibold">Edit customer</h2>
+          <p class="mb-0 mt-1 text-sm text-muted">Update the customer’s core contact details.</p>
+        </div>
+        <button
+          type="button"
+          class="grid size-9 shrink-0 place-items-center rounded-lg border border-border text-muted hover:bg-background hover:text-foreground"
+          aria-label="Close customer editor"
+          [disabled]="isUpdatingCustomer()"
+          (click)="toggleCustomerEditForm()"
+        >
+          <app-icon name="close" />
+        </button>
+      </div>
+      <form
+        #customerEditForm="ngForm"
+        class="grid grid-cols-1 gap-3 sm:grid-cols-12"
+        (ngSubmit)="updateCustomer(customerEditForm)"
+      >
+        <div class="sm:col-span-12">
+          <div class="flex items-center gap-4 rounded-xl border border-border bg-background/50 p-3">
+            @if (profilePhotoUrl()) {
+              <img
+                [src]="profilePhotoUrl()"
+                alt="Customer profile photo"
+                class="size-16 shrink-0 rounded-xl border border-border object-cover"
+              />
+            } @else {
+              <span
+                class="grid size-16 shrink-0 place-items-center rounded-xl border border-border bg-surface text-xl text-primary"
+                ><app-icon
+                  [name]="
+                    selectedCustomer()?.customerType === CustomerType.Organization
+                      ? 'building'
+                      : 'user'
+                  "
+              /></span>
+            }
+            <app-file-field
+              class="min-w-0 flex-1"
+              id="customer-profile-photo"
+              name="customerProfilePhoto"
+              label="Customer photo"
+              ariaLabel="Choose a customer profile photo"
+              accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+              hint="JPEG or PNG, up to 3 MiB"
+              [ngModel]="profilePhotoFile()"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="selectProfilePhoto($event)"
+            />
+          </div>
+        </div>
+        <app-select-field
+          class="min-w-0 sm:col-span-4"
+          id="edit-customer-type"
+          name="editCustomerType"
+          label="Customer type"
+          [options]="customerTypeOptions"
+          [(ngModel)]="customerEditDraft.customerType"
+          required
+        />
+        @if (customerEditDraft.customerType === CustomerType.Individual) {
+          <app-text-field
+            class="min-w-0 sm:col-span-4"
+            id="edit-customer-first-name"
+            name="editFirstName"
+            label="First name"
+            required
+            maxlength="100"
+            [(ngModel)]="customerEditDraft.firstName"
+          />
+          <app-text-field
+            class="min-w-0 sm:col-span-4"
+            id="edit-customer-last-name"
+            name="editLastName"
+            label="Last name"
+            required
+            maxlength="100"
+            [(ngModel)]="customerEditDraft.lastName"
+          />
+          <app-text-field
+            class="min-w-0 sm:col-span-4"
+            id="edit-customer-date-of-birth"
+            name="editDateOfBirth"
+            label="Date of birth"
+            type="date"
+            required
+            [(ngModel)]="customerEditDraft.dateOfBirth"
+          />
+          <app-text-field
+            class="min-w-0 sm:col-span-6"
+            id="edit-customer-national-id"
+            name="editNationalId"
+            label="National ID"
+            maxlength="100"
+            [(ngModel)]="customerEditDraft.nationalId"
+          />
+          <app-text-field
+            class="min-w-0 sm:col-span-6"
+            id="edit-customer-passport-number"
+            name="editPassportNumber"
+            label="Passport number (optional)"
+            maxlength="100"
+            [(ngModel)]="customerEditDraft.passportNumber"
+          />
+          <app-textarea-field
+            class="min-w-0 sm:col-span-12"
+            id="edit-customer-address"
+            name="editAddress"
+            label="Identity address"
+            maxlength="300"
+            [rows]="3"
+            [(ngModel)]="customerEditDraft.address"
+          />
+        } @else {
+          <app-text-field
+            class="min-w-0 sm:col-span-8"
+            id="edit-customer-organization-name"
+            name="editOrganizationName"
+            label="Organization name"
+            required
+            maxlength="200"
+            [(ngModel)]="customerEditDraft.organizationName"
+          />
+        }
+        <app-text-field
+          class="min-w-0 sm:col-span-6"
+          id="edit-customer-email"
+          name="editEmail"
+          label="Email (optional)"
+          type="email"
+          maxlength="256"
+          [(ngModel)]="customerEditDraft.email"
+        />
+        <app-text-field
+          class="min-w-0 sm:col-span-6"
+          id="edit-customer-phone"
+          name="editPhone"
+          label="Phone (optional)"
+          type="tel"
+          maxlength="40"
+          [(ngModel)]="customerEditDraft.phone"
+        />
+        <div
+          class="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:col-span-12 sm:flex-row sm:justify-end"
+        >
+          <button
+            type="button"
+            class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium"
+            [disabled]="isUpdatingCustomer()"
+            (click)="toggleCustomerEditForm()"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50"
+            [disabled]="customerEditForm.invalid || isUpdatingCustomer()"
+          >
+            {{ isUpdatingCustomer() ? 'Saving…' : 'Save profile' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (showAddressForm()) {
+  <div
+    class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4"
+    role="presentation"
+    (click)="toggleAddressForm()"
+  >
+    <section
+      class="max-h-[calc(100dvh-32px)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_28%)] sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="address-create-title"
+      tabindex="-1"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="mb-5 flex items-start justify-between gap-4">
+        <div>
+          <p class="mb-1 text-xs font-semibold uppercase tracking-[.14em] text-primary">
+            Customer address
+          </p>
+          <h2 id="address-create-title" class="m-0 text-xl font-semibold">Add address</h2>
+        </div>
+        <button
+          type="button"
+          class="grid size-9 shrink-0 place-items-center rounded-lg border border-border text-muted hover:bg-background hover:text-foreground"
+          aria-label="Close address editor"
+          [disabled]="isAddingAddress()"
+          (click)="toggleAddressForm()"
+        >
+          <app-icon name="close" />
+        </button>
+      </div>
+      <form
+        #addressForm="ngForm"
+        class="grid grid-cols-1 gap-3 sm:grid-cols-12"
+        (ngSubmit)="addAddress(addressForm)"
+      >
+        <app-select-field
+          class="min-w-0 sm:col-span-4"
+          id="customer-address-type"
+          name="addressType"
+          label="Address type"
+          [options]="availableAddressTypes()"
+          [(ngModel)]="addressDraft.addressType"
+        />
+        <app-text-field
+          class="min-w-0 sm:col-span-8"
+          id="customer-address-line1"
+          name="line1"
+          label="Address line 1"
+          required
+          maxlength="200"
+          [(ngModel)]="addressDraft.line1"
+        />
+        <app-text-field
+          class="min-w-0 sm:col-span-8"
+          id="customer-address-line2"
+          name="line2"
+          label="Address line 2 (optional)"
+          maxlength="200"
+          [(ngModel)]="addressDraft.line2"
+        />
+        <app-text-field
+          class="min-w-0 sm:col-span-4"
+          id="customer-address-city"
+          name="city"
+          label="City"
+          required
+          maxlength="100"
+          [(ngModel)]="addressDraft.city"
+        />
+        <app-text-field
+          class="min-w-0 sm:col-span-4"
+          id="customer-address-district"
+          name="district"
+          label="District (optional)"
+          maxlength="100"
+          [(ngModel)]="addressDraft.district"
+        />
+        <app-text-field
+          class="min-w-0 sm:col-span-4"
+          id="customer-address-region"
+          name="region"
+          label="Region / state (optional)"
+          maxlength="100"
+          [(ngModel)]="addressDraft.region"
+        />
+        <app-text-field
+          class="min-w-0 sm:col-span-4"
+          id="customer-address-postal"
+          name="postalCode"
+          label="Postal code (optional)"
+          maxlength="30"
+          [(ngModel)]="addressDraft.postalCode"
+        />
+        <app-text-field
+          class="min-w-0 sm:col-span-4"
+          id="customer-address-country"
+          name="countryCode"
+          label="Country code"
+          [uppercase]="true"
+          required
+          minlength="2"
+          maxlength="3"
+          [(ngModel)]="addressDraft.countryCode"
+        />
+        <div
+          class="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:col-span-12 sm:flex-row sm:justify-end"
+        >
+          <button
+            type="button"
+            class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium"
+            [disabled]="isAddingAddress()"
+            (click)="toggleAddressForm()"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50"
+            [disabled]="addressForm.invalid || isAddingAddress()"
+          >
+            {{ isAddingAddress() ? 'Saving…' : 'Save address' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (editingAddressId(); as addressId) {
+  @for (address of addresses(); track address.id) {
+    @if (address.id === addressId) {
+      <div
+        class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4"
+        role="presentation"
+        (click)="cancelAddressEdit()"
+      >
+        <section
+          class="max-h-[calc(100dvh-32px)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_28%)] sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="address-edit-title"
+          tabindex="-1"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="mb-5 flex items-start justify-between gap-4">
+            <div>
+              <p class="mb-1 text-xs font-semibold uppercase tracking-[.14em] text-primary">
+                Customer address
+              </p>
+              <h2 id="address-edit-title" class="m-0 text-xl font-semibold">Edit address</h2>
+            </div>
+            <button
+              type="button"
+              class="grid size-9 shrink-0 place-items-center rounded-lg border border-border text-muted hover:bg-background hover:text-foreground"
+              aria-label="Close address editor"
+              [disabled]="isUpdatingAddress()"
+              (click)="cancelAddressEdit()"
+            >
+              <app-icon name="close" />
+            </button>
+          </div>
+          <form
+            #addressEditForm="ngForm"
+            class="grid grid-cols-1 gap-3 sm:grid-cols-12"
+            (ngSubmit)="updateAddress(addressEditForm)"
+          >
+            <app-select-field
+              class="min-w-0 sm:col-span-4"
+              [id]="'edit-address-type-' + address.id"
+              [name]="'editAddressType-' + address.id"
+              label="Address type"
+              [options]="addressTypes"
+              [(ngModel)]="addressDraft.addressType"
+            />
+            <app-text-field
+              class="min-w-0 sm:col-span-8"
+              [id]="'edit-address-line1-' + address.id"
+              [name]="'editAddressLine1-' + address.id"
+              label="Address line 1"
+              required
+              maxlength="200"
+              [(ngModel)]="addressDraft.line1"
+            />
+            <app-text-field
+              class="min-w-0 sm:col-span-8"
+              [id]="'edit-address-line2-' + address.id"
+              [name]="'editAddressLine2-' + address.id"
+              label="Address line 2"
+              maxlength="200"
+              [(ngModel)]="addressDraft.line2"
+            />
+            <app-text-field
+              class="min-w-0 sm:col-span-4"
+              [id]="'edit-address-city-' + address.id"
+              [name]="'editAddressCity-' + address.id"
+              label="City"
+              required
+              maxlength="100"
+              [(ngModel)]="addressDraft.city"
+            />
+            <app-text-field
+              class="min-w-0 sm:col-span-4"
+              [id]="'edit-address-district-' + address.id"
+              [name]="'editAddressDistrict-' + address.id"
+              label="District"
+              maxlength="100"
+              [(ngModel)]="addressDraft.district"
+            />
+            <app-text-field
+              class="min-w-0 sm:col-span-4"
+              [id]="'edit-address-region-' + address.id"
+              [name]="'editAddressRegion-' + address.id"
+              label="Region"
+              maxlength="100"
+              [(ngModel)]="addressDraft.region"
+            />
+            <app-text-field
+              class="min-w-0 sm:col-span-4"
+              [id]="'edit-address-postal-' + address.id"
+              [name]="'editAddressPostal-' + address.id"
+              label="Postal code"
+              maxlength="30"
+              [(ngModel)]="addressDraft.postalCode"
+            />
+            <app-text-field
+              class="min-w-0 sm:col-span-4"
+              [id]="'edit-address-country-' + address.id"
+              [name]="'editAddressCountry-' + address.id"
+              label="Country code"
+              [uppercase]="true"
+              required
+              minlength="2"
+              maxlength="3"
+              [(ngModel)]="addressDraft.countryCode"
+            />
+            <div
+              class="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:col-span-12 sm:flex-row sm:justify-end"
+            >
+              <button
+                type="button"
+                class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium"
+                [disabled]="isUpdatingAddress()"
+                (click)="cancelAddressEdit()"
+              >
+                Cancel</button
+              ><button
+                type="submit"
+                class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50"
+                [disabled]="addressEditForm.invalid || isUpdatingAddress()"
+              >
+                {{ isUpdatingAddress() ? 'Saving…' : 'Save address' }}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+    }
+  }
+}
+
+@if (showRelatedPartyForm()) {
+  <div
+    class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4"
+    role="presentation"
+    (click)="toggleRelatedPartyForm()"
+  >
+    <section
+      class="max-h-[calc(100dvh-32px)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_28%)] sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="party-create-title"
+      tabindex="-1"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="mb-5 flex items-start justify-between gap-4">
+        <div>
+          <p class="mb-1 text-xs font-semibold uppercase tracking-[.14em] text-primary">
+            Customer relationship
+          </p>
+          <h2 id="party-create-title" class="m-0 text-xl font-semibold">Add related person</h2>
+        </div>
+        <button
+          type="button"
+          class="grid size-9 shrink-0 place-items-center rounded-lg border border-border text-muted hover:bg-background hover:text-foreground"
+          aria-label="Close related person editor"
+          [disabled]="isAddingRelatedParty()"
+          autofocus
+          (click)="toggleRelatedPartyForm()"
+        >
+          <app-icon name="close" />
+        </button>
+      </div>
+      <form
+        #relatedPartyForm="ngForm"
+        class="grid grid-cols-1 gap-3 sm:grid-cols-12"
+        (ngSubmit)="addRelatedParty(relatedPartyForm)"
+      >
+        <app-select-field
+          class="min-w-0 sm:col-span-4"
+          id="related-party-type"
+          name="partyType"
+          label="Record type"
+          [options]="relatedPartyTypes"
+          [(ngModel)]="relatedPartyDraft.partyType"
+          required
+        />
+        <app-text-field
+          class="min-w-0 sm:col-span-8"
+          id="related-party-name"
+          name="relatedPartyName"
+          label="Person name"
+          required
+          minlength="2"
+          maxlength="150"
+          [(ngModel)]="relatedPartyDraft.name"
+        />
+        <app-text-field
+          class="min-w-0 sm:col-span-6"
+          id="related-party-relationship"
+          name="relationship"
+          label="Relationship"
+          required
+          minlength="2"
+          maxlength="100"
+          [(ngModel)]="relatedPartyDraft.relationship"
+        />
+        <app-text-field
+          class="min-w-0 sm:col-span-3"
+          id="related-party-email"
+          name="relatedPartyEmail"
+          label="Email (optional)"
+          type="email"
+          maxlength="256"
+          [(ngModel)]="relatedPartyDraft.email"
+        />
+        <app-text-field
+          class="min-w-0 sm:col-span-3"
+          id="related-party-phone"
+          name="relatedPartyPhone"
+          label="Phone (optional)"
+          type="tel"
+          maxlength="30"
+          [(ngModel)]="relatedPartyDraft.phone"
+        />
+        <div
+          class="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:col-span-12 sm:flex-row sm:justify-end"
+        >
+          <button
+            type="button"
+            class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium"
+            [disabled]="isAddingRelatedParty()"
+            (click)="toggleRelatedPartyForm()"
+          >
+            Cancel</button
+          ><button
+            type="submit"
+            class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50"
+            [disabled]="relatedPartyForm.invalid || isAddingRelatedParty()"
+          >
+            {{ isAddingRelatedParty() ? 'Saving…' : 'Save person' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (editingRelatedPartyId(); as partyId) {
+  @for (party of relatedParties(); track party.id) {
+    @if (party.id === partyId) {
+      <div
+        class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4"
+        role="presentation"
+        (click)="cancelRelatedPartyEdit()"
+      >
+        <section
+          class="max-h-[calc(100dvh-32px)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_28%)] sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="party-edit-title"
+          tabindex="-1"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="mb-5 flex items-start justify-between gap-4">
+            <div>
+              <p class="mb-1 text-xs font-semibold uppercase tracking-[.14em] text-primary">
+                Customer relationship
+              </p>
+              <h2 id="party-edit-title" class="m-0 text-xl font-semibold">Edit related person</h2>
+            </div>
+            <button
+              type="button"
+              class="grid size-9 shrink-0 place-items-center rounded-lg border border-border text-muted hover:bg-background hover:text-foreground"
+              aria-label="Close related person editor"
+              [disabled]="isUpdatingRelatedParty()"
+              autofocus
+              (click)="cancelRelatedPartyEdit()"
+            >
+              <app-icon name="close" />
+            </button>
+          </div>
+          <form
+            #partyEditForm="ngForm"
+            class="grid grid-cols-1 gap-3 sm:grid-cols-12"
+            (ngSubmit)="updateRelatedParty(partyEditForm)"
+          >
+            <app-select-field
+              class="min-w-0 sm:col-span-4"
+              [id]="'edit-party-type-' + party.id"
+              [name]="'editPartyType-' + party.id"
+              label="Record type"
+              [options]="relatedPartyTypes"
+              [(ngModel)]="relatedPartyDraft.partyType"
+              required
+            />
+            <app-text-field
+              class="min-w-0 sm:col-span-8"
+              [id]="'edit-party-name-' + party.id"
+              [name]="'editPartyName-' + party.id"
+              label="Person name"
+              required
+              minlength="2"
+              maxlength="150"
+              [(ngModel)]="relatedPartyDraft.name"
+            />
+            <app-text-field
+              class="min-w-0 sm:col-span-6"
+              [id]="'edit-party-relationship-' + party.id"
+              [name]="'editPartyRelationship-' + party.id"
+              label="Relationship"
+              required
+              minlength="2"
+              maxlength="100"
+              [(ngModel)]="relatedPartyDraft.relationship"
+            />
+            <app-text-field
+              class="min-w-0 sm:col-span-3"
+              [id]="'edit-party-email-' + party.id"
+              [name]="'editPartyEmail-' + party.id"
+              label="Email (optional)"
+              type="email"
+              maxlength="256"
+              [(ngModel)]="relatedPartyDraft.email"
+            />
+            <app-text-field
+              class="min-w-0 sm:col-span-3"
+              [id]="'edit-party-phone-' + party.id"
+              [name]="'editPartyPhone-' + party.id"
+              label="Phone (optional)"
+              type="tel"
+              maxlength="30"
+              [(ngModel)]="relatedPartyDraft.phone"
+            />
+            <div
+              class="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:col-span-12 sm:flex-row sm:justify-end"
+            >
+              <button
+                type="button"
+                class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium"
+                [disabled]="isUpdatingRelatedParty()"
+                (click)="cancelRelatedPartyEdit()"
+              >
+                Cancel</button
+              ><button
+                type="submit"
+                class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50"
+                [disabled]="partyEditForm.invalid || isUpdatingRelatedParty()"
+              >
+                {{ isUpdatingRelatedParty() ? 'Saving…' : 'Save person' }}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+    }
+  }
 }

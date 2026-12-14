@@ -84,7 +84,8 @@ public static class DefaultOrganizationRoleCatalog
             PermissionCodes.InventoryRead,
             PermissionCodes.HRRead,
             PermissionCodes.ReportRead,
-            PermissionCodes.NotificationsRead
+            PermissionCodes.NotificationsRead,
+            PermissionCodes.AuditRead
         ])
     ];
 

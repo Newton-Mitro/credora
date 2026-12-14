@@ -200,6 +200,7 @@ export class AdminLayoutComponent {
     item:
       | 'dashboard'
       | 'reports'
+      | 'audit'
       | 'organizations'
       | 'branches'
       | 'business-days'
@@ -242,6 +243,8 @@ export class AdminLayoutComponent {
         return path === '/';
       case 'reports':
         return path === '/reports';
+      case 'audit':
+        return path === '/audit';
       case 'organizations':
         return this.matchesResourceRoute(path, '/admin/organizations');
       case 'branches':
@@ -461,6 +464,7 @@ export class AdminLayoutComponent {
         createTitle: 'Queue notification',
       },
       { path: '/reports', title: 'Reports', icon: 'chartColumn' },
+      { path: '/audit', title: 'Audit log', icon: 'clock' },
       { path: '/account/profile', title: 'My profile', icon: 'addressCard' },
       { path: '/account/security', title: 'Security', icon: 'lock' },
       { path: '/admin/organizations', title: 'Organizations', icon: 'building', createTitle: 'Create organization' },

@@ -26,20 +26,35 @@
   }
 
   <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <form #profileForm="ngForm" class="grid grid-cols-1 gap-4 sm:grid-cols-12" (ngSubmit)="createCustomer(profileForm)">
-      <app-select-field class="min-w-0 sm:col-span-6" id="customer-type" name="customerType" label="Customer type" [options]="customerTypeOptions" [(ngModel)]="customerDraft.customerType" />
+    <form #profileForm="ngForm" class="grid grid-cols-1 gap-4" (ngSubmit)="createCustomer(profileForm)">
+      <div class="grid gap-4 sm:grid-cols-[minmax(10rem,.35fr)_minmax(0,1.65fr)]">
+        <app-select-field class="min-w-0" id="customer-type" name="customerType" label="Customer type" [options]="customerTypeOptions" [(ngModel)]="customerDraft.customerType" />
 
       @if (customerDraft.customerType === CustomerType.Individual) {
-        <app-text-field class="min-w-0 sm:col-span-6" id="customer-first-name" name="firstName" label="First name" required maxlength="100" autocomplete="given-name" [(ngModel)]="customerDraft.firstName" />
-        <app-text-field class="min-w-0 sm:col-span-6" id="customer-last-name" name="lastName" label="Last name" required maxlength="100" autocomplete="family-name" [(ngModel)]="customerDraft.lastName" />
+        <div class="grid min-w-0 gap-4 sm:grid-cols-2">
+          <app-text-field class="min-w-0" id="customer-first-name" name="firstName" label="First name" required maxlength="100" autocomplete="given-name" [(ngModel)]="customerDraft.firstName" />
+          <app-text-field class="min-w-0" id="customer-last-name" name="lastName" label="Last name" required maxlength="100" autocomplete="family-name" [(ngModel)]="customerDraft.lastName" />
+        </div>
       } @else {
-        <app-text-field class="min-w-0 sm:col-span-12" id="customer-organization-name" name="organizationName" label="Organization name" required maxlength="200" autocomplete="organization" [(ngModel)]="customerDraft.organizationName" />
+        <app-text-field class="min-w-0" id="customer-organization-name" name="organizationName" label="Organization name" required maxlength="200" autocomplete="organization" [(ngModel)]="customerDraft.organizationName" />
+      }
+      </div>
+
+      @if (customerDraft.customerType === CustomerType.Individual) {
+        <div class="grid gap-4 sm:grid-cols-[minmax(11rem,.45fr)_minmax(11rem,.55fr)_minmax(12rem,.7fr)]">
+          <app-text-field class="min-w-0" id="customer-date-of-birth" name="dateOfBirth" label="Date of birth" type="date" required [(ngModel)]="customerDraft.dateOfBirth" />
+          <app-text-field class="min-w-0" id="customer-national-id" name="nationalId" label="National ID" maxlength="100" autocomplete="off" [(ngModel)]="customerDraft.nationalId" />
+          <app-text-field class="min-w-0" id="customer-passport-number" name="passportNumber" label="Passport number (optional)" maxlength="100" autocomplete="off" [(ngModel)]="customerDraft.passportNumber" />
+        </div>
+        <app-textarea-field class="min-w-0" id="customer-address" name="address" label="Identity address" maxlength="300" [rows]="3" [(ngModel)]="customerDraft.address" />
       }
 
-      <app-text-field class="min-w-0 sm:col-span-7" id="customer-email" name="email" label="Email (optional)" type="email" maxlength="256" autocomplete="email" [(ngModel)]="customerDraft.email" />
-      <app-text-field class="min-w-0 sm:col-span-5" id="customer-phone" name="phone" label="Phone (optional)" type="tel" maxlength="40" autocomplete="tel" [(ngModel)]="customerDraft.phone" />
+      <div class="grid gap-4 sm:grid-cols-[minmax(0,1.4fr)_minmax(12rem,.6fr)]">
+        <app-text-field class="min-w-0" id="customer-email" name="email" label="Email (optional)" type="email" maxlength="256" autocomplete="email" [(ngModel)]="customerDraft.email" />
+        <app-text-field class="min-w-0" id="customer-phone" name="phone" label="Phone (optional)" type="tel" maxlength="40" autocomplete="tel" [(ngModel)]="customerDraft.phone" />
+      </div>
 
-      <div class="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:col-span-12 sm:flex-row sm:justify-end">
+      <div class="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
         <a routerLink="/customers/index" class="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
         <button type="submit" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50" [disabled]="profileForm.invalid || isCreatingCustomer()">{{ isCreatingCustomer() ? 'Creating…' : 'Create profile' }}</button>
       </div>

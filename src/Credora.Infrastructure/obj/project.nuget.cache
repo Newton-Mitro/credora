@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "XIlOt973Y9A=",
+  "dgSpecHash": "oQVQowcXod0=",
   "success": true,
   "projectFilePath": "/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/Credora.Infrastructure.csproj",
   "expectedPackageFiles": [
@@ -12,5 +12,18 @@
     "/home/newton/.nuget/packages/npgsql/10.0.0/npgsql.10.0.0.nupkg.sha512",
     "/home/newton/.nuget/packages/npgsql.entityframeworkcore.postgresql/10.0.0/npgsql.entityframeworkcore.postgresql.10.0.0.nupkg.sha512"
   ],
-  "logs": []
+  "logs": [
+    {
+      "code": "NU1902",
+      "level": "Warning",
+      "message": "Package 'Microsoft.AspNetCore.Identity.EntityFrameworkCore' 10.0.1 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-47j5-f64q-w7xc",
+      "projectPath": "/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/Credora.Infrastructure.csproj",
+      "warningLevel": 1,
+      "filePath": "/home/newton/Documents/workspace/personal/credora/src/Credora.Infrastructure/Credora.Infrastructure.csproj",
+      "libraryId": "Microsoft.AspNetCore.Identity.EntityFrameworkCore",
+      "targetGraphs": [
+        "net10.0"
+      ]
+    }
+  ]
 }

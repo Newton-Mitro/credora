@@ -105,6 +105,32 @@ public sealed class CustomersController(
         return customer is null ? NotFound() : Ok(customer);
     }
 
+    [HttpGet("{id:guid}/identity")]
+    [Authorize(Policy = PermissionCodes.CustomerRead)]
+    public async Task<ActionResult<CustomerIdentityResponse>> GetIdentity(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+
+        var customer = await db.Customers.AsNoTracking()
+            .Where(x => x.Id == id)
+            .Select(x => new CustomerIdentityResponse(
+                x.Id,
+                x.CustomerType,
+                x.OrganizationName,
+                x.FirstName,
+                x.LastName,
+                x.DateOfBirth,
+                x.NationalId,
+                x.PassportNumber,
+                x.Email,
+                x.Phone,
+                x.Address))
+            .FirstOrDefaultAsync(cancellationToken);
+        return customer is null ? NotFound() : Ok(customer);
+    }
+
     [HttpGet("{customerId:guid}/activity")]
     [Authorize(Policy = PermissionCodes.CustomerRead)]
     public async Task<ActionResult<IReadOnlyList<CustomerActivityResponse>>> GetActivity(
@@ -116,7 +142,7 @@ public sealed class CustomersController(
         if (limit is < 1 or > 100) return BadRequest("Activity limit must be between 1 and 100.");
         if (!await db.Customers.AnyAsync(x => x.Id == customerId, cancellationToken)) return NotFound();
 
-        return await db.CustomerActivities.AsNoTracking()
+        var activities = await db.CustomerActivities.AsNoTracking()
             .Where(x => x.CustomerId == customerId)
             .OrderByDescending(x => x.CreatedAt)
             .Take(limit)
@@ -125,8 +151,27 @@ public sealed class CustomersController(
                 x.CustomerId,
                 x.ActivityType,
                 x.CreatedAt,
-                x.CreatedById))
+                x.CreatedById,
+                null))
             .ToListAsync(cancellationToken);
+
+        var actorIds = activities
+            .Where(x => x.ActorUserId.HasValue)
+            .Select(x => x.ActorUserId!.Value)
+            .Distinct()
+            .ToArray();
+        var actorNames = await db.Users.AsNoTracking()
+            .Where(x => actorIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.DisplayName })
+            .ToDictionaryAsync(x => x.Id, x => x.DisplayName, cancellationToken);
+
+        return activities.Select(x => x with
+        {
+            ActorName = x.ActorUserId.HasValue &&
+                        actorNames.TryGetValue(x.ActorUserId.Value, out var name)
+                ? name
+                : null
+        }).ToList();
     }
 
     [HttpPost]
@@ -161,6 +206,71 @@ public sealed class CustomersController(
 
         db.Customers.Add(customer);
         AddCustomerActivity(customer.Id, CustomerActivityType.CustomerProfileCreated);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation,
+                ConstraintName: "IX_customers_OrganizationId_NationalId"
+            })
+        {
+            return Conflict("A customer with this national ID already exists in the active organization.");
+        }
+
+        return Ok(new CustomerSummaryResponse(
+            customer.Id,
+            customer.CustomerType,
+            customer.OrganizationName,
+            customer.FirstName,
+            customer.LastName,
+            customer.Email,
+            customer.Phone,
+            customer.Status,
+            customer.CreatedAt));
+    }
+
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = PermissionCodes.CustomerCreate)]
+    public async Task<ActionResult<CustomerSummaryResponse>> Update(
+        Guid id,
+        UpdateCustomerRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+
+        var customer = await db.Customers.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (customer is null) return NotFound();
+
+        var nationalId = NormalizeOptional(request.NationalId);
+        if (nationalId is not null &&
+            await db.Customers.AnyAsync(
+                x => x.Id != id && x.NationalId == nationalId,
+                cancellationToken))
+        {
+            return Conflict("A customer with this national ID already exists in the active organization.");
+        }
+
+        customer.CustomerType = request.CustomerType;
+        customer.OrganizationName = request.CustomerType == CustomerType.Organization
+            ? request.OrganizationName?.Trim()
+            : null;
+        customer.FirstName = request.CustomerType == CustomerType.Individual
+            ? request.FirstName?.Trim()
+            : null;
+        customer.LastName = request.CustomerType == CustomerType.Individual
+            ? request.LastName?.Trim()
+            : null;
+        customer.DateOfBirth = request.DateOfBirth;
+        customer.NationalId = nationalId;
+        customer.PassportNumber = NormalizeOptional(request.PassportNumber);
+        customer.Phone = NormalizeOptional(request.Phone);
+        customer.Email = NormalizeOptional(request.Email);
+        customer.Address = NormalizeOptional(request.Address);
+
+        AddCustomerActivity(customer.Id, CustomerActivityType.CustomerProfileUpdated);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -240,6 +350,45 @@ public sealed class CustomersController(
         return CreatedAtAction(nameof(GetAddresses), new { customerId }, address);
     }
 
+    [HttpPut("{customerId:guid}/addresses/{addressId:guid}")]
+    [Authorize(Policy = PermissionCodes.CustomerCreate)]
+    public async Task<ActionResult<CustomerAddress>> UpdateAddress(
+        Guid customerId,
+        Guid addressId,
+        CreateCustomerAddressRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!Enum.IsDefined(request.AddressType)) return BadRequest("Address type is invalid.");
+
+        var address = await db.CustomerAddresses.FirstOrDefaultAsync(
+            x => x.Id == addressId && x.CustomerId == customerId,
+            cancellationToken);
+        if (address is null) return NotFound();
+
+        if (await db.CustomerAddresses.AnyAsync(
+                x => x.Id != addressId &&
+                     x.CustomerId == customerId &&
+                     x.AddressType == request.AddressType,
+                cancellationToken))
+        {
+            return Conflict("An address of this type already exists for the customer.");
+        }
+
+        address.AddressType = request.AddressType;
+        address.Line1 = request.Line1.Trim();
+        address.Line2 = NormalizeOptional(request.Line2);
+        address.City = request.City.Trim();
+        address.District = NormalizeOptional(request.District);
+        address.Region = NormalizeOptional(request.Region);
+        address.PostalCode = NormalizeOptional(request.PostalCode);
+        address.CountryCode = request.CountryCode.Trim().ToUpperInvariant();
+
+        AddCustomerActivity(customerId, CustomerActivityType.CustomerAddressUpdated);
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(address);
+    }
+
     [HttpGet("{customerId:guid}/related-parties")]
     [Authorize(Policy = PermissionCodes.CustomerRead)]
     public async Task<ActionResult<IReadOnlyList<CustomerRelatedPartyResponse>>> GetRelatedParties(
@@ -307,6 +456,45 @@ public sealed class CustomersController(
                 relatedParty.CreatedAt));
     }
 
+    [HttpPut("{customerId:guid}/related-parties/{partyId:guid}")]
+    [Authorize(Policy = PermissionCodes.CustomerCreate)]
+    public async Task<ActionResult<CustomerRelatedPartyResponse>> UpdateRelatedParty(
+        Guid customerId,
+        Guid partyId,
+        CreateCustomerRelatedPartyRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!request.PartyType.HasValue || !Enum.IsDefined(request.PartyType.Value))
+        {
+            return BadRequest("Related party type is invalid.");
+        }
+
+        var relatedParty = await db.CustomerRelatedParties.FirstOrDefaultAsync(
+            x => x.Id == partyId && x.CustomerId == customerId,
+            cancellationToken);
+        if (relatedParty is null) return NotFound();
+
+        relatedParty.PartyType = request.PartyType.Value;
+        relatedParty.Name = request.Name.Trim();
+        relatedParty.Relationship = request.Relationship.Trim();
+        relatedParty.Email = NormalizeOptional(request.Email);
+        relatedParty.Phone = NormalizeOptional(request.Phone);
+
+        AddCustomerActivity(customerId, CustomerActivityType.CustomerRelatedPartyUpdated);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return Ok(new CustomerRelatedPartyResponse(
+            relatedParty.Id,
+            relatedParty.CustomerId,
+            relatedParty.PartyType,
+            relatedParty.Name,
+            relatedParty.Relationship,
+            relatedParty.Email,
+            relatedParty.Phone,
+            relatedParty.CreatedAt));
+    }
+
     [HttpGet("{customerId:guid}/documents")]
     [Authorize(Policy = PermissionCodes.CustomerRead)]
     public async Task<ActionResult<IReadOnlyList<CustomerDocumentResponse>>> GetDocuments(
@@ -322,6 +510,7 @@ public sealed class CustomersController(
             .Select(x => new CustomerDocumentResponse(
                 x.Id,
                 x.CustomerId,
+                x.Title,
                 x.FileName,
                 x.ContentType,
                 x.SizeBytes,
@@ -340,6 +529,7 @@ public sealed class CustomersController(
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
         if (!await db.Customers.AnyAsync(x => x.Id == customerId, cancellationToken)) return NotFound();
+        if (string.IsNullOrWhiteSpace(request.Title)) return BadRequest("A document title is required.");
 
         var maximumFileSize = CustomerDocumentOptions.MaximumFileSizeBytes;
         if (request.File.Length == 0) return BadRequest("The uploaded document is empty.");
@@ -409,6 +599,7 @@ public sealed class CustomersController(
             Id = Guid.NewGuid(),
             OrganizationId = organizationId,
             CustomerId = customerId,
+            Title = request.Title.Trim(),
             FileName = fileName,
             ContentType = contentType,
             SizeBytes = content.Length,
@@ -475,6 +666,7 @@ public sealed class CustomersController(
         var response = new CustomerDocumentResponse(
             document.Id,
             document.CustomerId,
+            document.Title,
             document.FileName,
             document.ContentType,
             document.SizeBytes,
@@ -570,7 +762,7 @@ public sealed class CustomersController(
                 return StatusCode(StatusCodes.Status500InternalServerError, "Document access could not be recorded.");
             }
 
-            return File(content.ToArray(), document.ContentType, document.FileName);
+            return File(content.ToArray(), document.ContentType);
         }
         catch (FileNotFoundException exception)
         {
@@ -591,22 +783,38 @@ public sealed class CustomersController(
 
     [HttpGet("{customerId:guid}/kyc-reviews")]
     [Authorize(Policy = PermissionCodes.CustomerRead)]
-    public async Task<ActionResult<IReadOnlyList<CustomerKycReview>>> GetKycReviews(
+    public async Task<ActionResult<IReadOnlyList<CustomerKycReviewResponse>>> GetKycReviews(
         Guid customerId,
         CancellationToken cancellationToken)
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
         if (!await db.Customers.AnyAsync(x => x.Id == customerId, cancellationToken)) return NotFound();
 
-        return await db.CustomerKycReviews.AsNoTracking()
+        var reviews = await db.CustomerKycReviews.AsNoTracking()
             .Where(x => x.CustomerId == customerId)
             .OrderByDescending(x => x.ReviewedAt)
             .ToListAsync(cancellationToken);
+
+        var reviewerIds = reviews.Select(x => x.ReviewerUserId).Distinct().ToArray();
+        var reviewerNames = await db.Users.AsNoTracking()
+            .Where(x => reviewerIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.DisplayName })
+            .ToDictionaryAsync(x => x.Id, x => x.DisplayName, cancellationToken);
+
+        return reviews.Select(x => new CustomerKycReviewResponse(
+            x.Id,
+            x.CustomerId,
+            x.ReviewerUserId,
+            reviewerNames.TryGetValue(x.ReviewerUserId, out var name) ? name : null,
+            x.Decision,
+            x.EvidenceSummary,
+            x.Notes,
+            x.ReviewedAt)).ToList();
     }
 
     [HttpPost("{customerId:guid}/kyc-reviews")]
     [Authorize(Policy = PermissionCodes.CustomerVerify)]
-    public async Task<ActionResult<CustomerKycReview>> CreateKycReview(
+    public async Task<ActionResult<CustomerKycReviewResponse>> CreateKycReview(
         Guid customerId,
         CreateCustomerKycReviewRequest request,
         CancellationToken cancellationToken)
@@ -642,7 +850,21 @@ public sealed class CustomersController(
             _ => CustomerActivityType.KycReviewMoreInformationRequested
         });
         await db.SaveChangesAsync(cancellationToken);
-        return CreatedAtAction(nameof(GetKycReviews), new { customerId }, review);
+        var reviewer = await db.Users.AsNoTracking().FirstOrDefaultAsync(
+            x => x.Id == review.ReviewerUserId,
+            cancellationToken);
+        return CreatedAtAction(
+            nameof(GetKycReviews),
+            new { customerId },
+            new CustomerKycReviewResponse(
+                review.Id,
+                review.CustomerId,
+                review.ReviewerUserId,
+                reviewer?.DisplayName,
+                review.Decision,
+                review.EvidenceSummary,
+                review.Notes,
+                review.ReviewedAt));
     }
 
     private static string? NormalizeOptional(string? value)

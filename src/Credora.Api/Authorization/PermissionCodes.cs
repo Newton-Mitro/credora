@@ -108,4 +108,5 @@ public static class PermissionCodes
     public const string NotificationsRead = "notifications.read";
     public const string NotificationsManage = "notifications.manage";
     public const string NotificationsAccess = "notifications.access";
+    public const string AuditRead = "audit.read";
 }

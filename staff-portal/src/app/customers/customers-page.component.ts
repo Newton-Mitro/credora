@@ -1,14 +1,15 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, HostListener, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { finalize, map } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppIconComponent } from '../shared/app-icon.component';
 import { FileFieldComponent } from '../shared/forms/file-field.component';
-import { SelectFieldComponent } from '../shared/forms/select-field.component';
+import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
@@ -17,6 +18,8 @@ import {
   CreateCustomerAddressPayload,
   CreateKycReviewPayload,
   CreateCustomerRelatedPartyPayload,
+  UpdateCustomerPayload,
+  CustomerIdentity,
   CustomerAddress,
   CustomerAddressType,
   CustomerActivity,
@@ -37,6 +40,23 @@ interface CustomerDraft {
   organizationName: string;
   firstName: string;
   lastName: string;
+  dateOfBirth: string;
+  nationalId: string;
+  passportNumber: string;
+  address: string;
+  email: string;
+  phone: string;
+}
+
+interface CustomerEditDraft {
+  customerType: CustomerType;
+  organizationName: string;
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+  nationalId: string;
+  passportNumber: string;
+  address: string;
   email: string;
   phone: string;
 }
@@ -81,6 +101,19 @@ interface RelatedPartyDraft {
   templateUrl: './customers-page.component.html',
 })
 export class CustomersPageComponent {
+  private readonly sanitizer = inject(DomSanitizer);
+  @HostListener('document:keydown.escape')
+  protected closeCustomerModalsOnEscape(): void {
+    if (this.isUpdatingCustomer() || this.isAddingAddress() || this.isUpdatingAddress() ||
+        this.isAddingRelatedParty() || this.isUpdatingRelatedParty()) {
+      return;
+    }
+    this.showCustomerEditForm.set(false);
+    this.showAddressForm.set(false);
+    this.editingAddressId.set(null);
+    this.showRelatedPartyForm.set(false);
+    this.editingRelatedPartyId.set(null);
+  }
   private readonly auth = inject(AuthService);
   private readonly api = inject(CustomersApiService);
   private readonly route = inject(ActivatedRoute);
@@ -102,6 +135,8 @@ export class CustomersPageComponent {
   private relatedPartySubmitGeneration = 0;
   private documentUploadGeneration = 0;
   private documentDownloadGeneration = 0;
+  private profilePhotoObjectUrl: string | null = null;
+  private previewObjectUrl: string | null = null;
 
   protected readonly CustomerType = CustomerType;
   protected readonly CustomerAddressType = CustomerAddressType;
@@ -131,6 +166,8 @@ export class CustomersPageComponent {
   protected readonly relatedParties = signal<CustomerRelatedParty[]>([]);
   protected readonly documents = signal<CustomerDocument[]>([]);
   protected readonly customerActivities = signal<CustomerActivity[]>([]);
+  protected readonly identity = signal<CustomerIdentity | null>(null);
+  protected readonly isLoadingIdentity = signal(false);
   protected readonly selectedCustomerId = signal<string | null>(null);
   protected readonly selectedCustomer = computed(
     () => this.customers().find((customer) => customer.id === this.selectedCustomerId()) ?? null,
@@ -157,7 +194,21 @@ export class CustomersPageComponent {
   protected readonly isAddingAddress = signal(false);
   protected readonly isAddingRelatedParty = signal(false);
   protected readonly isUploadingDocument = signal(false);
+  protected readonly showCustomerEditForm = signal(false);
+  protected readonly activeProfileSection = signal<
+    'overview' | 'addresses' | 'related' | 'documents' | 'kyc' | 'activity'
+  >('overview');
+  protected readonly isUpdatingCustomer = signal(false);
+  protected readonly editingAddressId = signal<string | null>(null);
+  protected readonly editingRelatedPartyId = signal<string | null>(null);
+  protected readonly isUpdatingAddress = signal(false);
+  protected readonly isUpdatingRelatedParty = signal(false);
   protected readonly selectedDocumentFile = signal<File | null>(null);
+  protected readonly documentTitle = signal('');
+  protected readonly previewDocumentId = signal<string | null>(null);
+  protected readonly previewDocumentUrl = signal<SafeResourceUrl | null>(null);
+  protected readonly profilePhotoFile = signal<File | null>(null);
+  protected readonly profilePhotoUrl = signal<string | null>(null);
   protected readonly showAddressForm = signal(false);
   protected readonly showRelatedPartyForm = signal(false);
   protected readonly pageError = signal<string | null>(null);
@@ -172,6 +223,10 @@ export class CustomersPageComponent {
   protected readonly documentLoadError = signal<string | null>(null);
   protected readonly documentSuccess = signal<string | null>(null);
   protected readonly customerActivityError = signal<string | null>(null);
+  protected readonly customerTypeOptions: readonly SelectFieldOption[] = [
+    { label: 'Individual', value: CustomerType.Individual },
+    { label: 'Organization', value: CustomerType.Organization },
+  ];
   protected readonly addressTypes = [
     { value: CustomerAddressType.Present, label: 'Present' },
     { value: CustomerAddressType.Permanent, label: 'Permanent' },
@@ -193,6 +248,7 @@ export class CustomersPageComponent {
     return this.addressTypes.filter((addressType) => !savedTypes.has(addressType.value));
   });
   protected customerDraft = this.createEmptyCustomerDraft();
+  protected customerEditDraft = this.createEmptyCustomerEditDraft();
   protected reviewDraft = this.createEmptyReviewDraft();
   protected addressDraft = this.createEmptyAddressDraft();
   protected relatedPartyDraft = this.createEmptyRelatedPartyDraft();
@@ -222,7 +278,11 @@ export class CustomersPageComponent {
       this.relatedParties.set([]);
       this.documents.set([]);
       this.customerActivities.set([]);
+      this.identity.set(null);
+      this.identity.set(null);
       this.selectedDocumentFile.set(null);
+      this.profilePhotoFile.set(null);
+      this.clearProfilePhoto();
       this.selectedCustomerId.set(null);
       this.pageError.set(null);
       this.reviewError.set(null);
@@ -252,6 +312,13 @@ export class CustomersPageComponent {
       this.isUploadingDocument.set(false);
       this.showAddressForm.set(false);
       this.showRelatedPartyForm.set(false);
+      this.showCustomerEditForm.set(false);
+      this.editingAddressId.set(null);
+      this.editingRelatedPartyId.set(null);
+      this.activeProfileSection.set('overview');
+      this.showCustomerEditForm.set(false);
+      this.editingAddressId.set(null);
+      this.editingRelatedPartyId.set(null);
 
       if (!organizationId || !canRead) {
         this.isLoadingCustomers.set(false);
@@ -301,12 +368,14 @@ export class CustomersPageComponent {
       organizationName: this.optionalValue(this.customerDraft.organizationName),
       firstName: this.optionalValue(this.customerDraft.firstName),
       lastName: this.optionalValue(this.customerDraft.lastName),
-      dateOfBirth: null,
-      nationalId: null,
-      passportNumber: null,
+      dateOfBirth: this.customerDraft.customerType === CustomerType.Individual
+        ? this.optionalValue(this.customerDraft.dateOfBirth)
+        : null,
+      nationalId: this.optionalValue(this.customerDraft.nationalId),
+      passportNumber: this.optionalValue(this.customerDraft.passportNumber),
       phone: this.optionalValue(this.customerDraft.phone),
       email: this.optionalValue(this.customerDraft.email),
-      address: null,
+      address: this.optionalValue(this.customerDraft.address),
     };
     const generation = this.organizationGeneration;
     const createGeneration = ++this.customerCreateGeneration;
@@ -351,6 +420,8 @@ export class CustomersPageComponent {
     this.documents.set([]);
     this.customerActivities.set([]);
     this.selectedDocumentFile.set(null);
+    this.profilePhotoFile.set(null);
+    this.clearProfilePhoto();
     this.reviewError.set(null);
     this.reviewSuccess.set(null);
     this.addressError.set(null);
@@ -375,10 +446,71 @@ export class CustomersPageComponent {
     this.loadRelatedParties(customerId);
     this.loadDocuments(customerId);
     this.loadCustomerActivity(customerId);
+    this.loadIdentity(customerId);
+  }
+
+  protected selectProfilePhoto(file: File | null): void {
+    if (file && !/\.(jpe?g|png)$/i.test(file.name)) {
+      this.profilePhotoFile.set(null);
+      this.pageError.set('Choose a JPEG or PNG image for the customer photo.');
+      return;
+    }
+    if (file && file.size > 3 * 1024 * 1024) {
+      this.profilePhotoFile.set(null);
+      this.pageError.set('The customer photo may not exceed 3 MiB.');
+      return;
+    }
+    this.profilePhotoFile.set(file);
+  }
+
+  private clearProfilePhoto(): void {
+    if (this.profilePhotoObjectUrl) {
+      URL.revokeObjectURL(this.profilePhotoObjectUrl);
+      this.profilePhotoObjectUrl = null;
+    }
+    this.profilePhotoUrl.set(null);
+  }
+
+  private loadIdentity(customerId: string): void {
+    const generation = this.organizationGeneration;
+    this.isLoadingIdentity.set(true);
+    this.api.getIdentity(customerId).pipe(
+      finalize(() => {
+        if (generation === this.organizationGeneration &&
+            this.selectedCustomerId() === customerId) {
+          this.isLoadingIdentity.set(false);
+        }
+      }),
+    ).subscribe({
+      next: (identity) => {
+        if (generation === this.organizationGeneration &&
+            this.selectedCustomerId() === customerId) {
+          this.identity.set(identity);
+        }
+      },
+      error: () => this.identity.set(null),
+    });
+  }
+
+  private loadProfilePhoto(customerId: string, documentId: string): void {
+    const generation = this.organizationGeneration;
+    this.api.downloadDocument(customerId, documentId).subscribe({
+      next: (blob) => {
+        if (generation !== this.organizationGeneration ||
+            this.selectedCustomerId() !== customerId) return;
+        if (this.profilePhotoObjectUrl) URL.revokeObjectURL(this.profilePhotoObjectUrl);
+        this.profilePhotoObjectUrl = URL.createObjectURL(blob);
+        this.profilePhotoUrl.set(this.profilePhotoObjectUrl);
+      },
+      error: () => this.clearProfilePhoto(),
+    });
   }
 
   protected selectDocumentFile(file: File | null): void {
     this.selectedDocumentFile.set(file);
+    if (file && !this.documentTitle().trim()) {
+      this.documentTitle.set(file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '));
+    }
     this.documentError.set(null);
     this.documentSuccess.set(null);
 
@@ -392,9 +524,11 @@ export class CustomersPageComponent {
   protected uploadDocument(): void {
     const customer = this.selectedCustomer();
     const file = this.selectedDocumentFile();
-    if (!customer || !this.canCreateCustomers() || !file ||
+    const title = this.documentTitle().trim();
+    if (!customer || !this.canCreateCustomers() || !file || title.length < 2 ||
         file.size > 3 * 1024 * 1024 || !/\.(pdf|jpe?g|png)$/i.test(file.name) ||
         this.isUploadingDocument()) {
+      if (!title) this.documentError.set('Enter a document title.');
       return;
     }
 
@@ -405,7 +539,7 @@ export class CustomersPageComponent {
     this.documentSuccess.set(null);
     this.isUploadingDocument.set(true);
 
-    this.api.uploadDocument(customerId, file).pipe(
+    this.api.uploadDocument(customerId, file, title).pipe(
       finalize(() => {
         if (uploadGeneration === this.documentUploadGeneration) {
           this.isUploadingDocument.set(false);
@@ -420,6 +554,7 @@ export class CustomersPageComponent {
             right.createdAt.localeCompare(left.createdAt)),
         );
         this.selectedDocumentFile.set(null);
+        this.documentTitle.set('');
         this.documentSuccess.set('Document uploaded and scanned successfully.');
       },
       error: (error: unknown) => {
@@ -429,6 +564,32 @@ export class CustomersPageComponent {
         }
       },
     });
+  }
+
+  protected previewDocument(document: CustomerDocument): void {
+    const customer = this.selectedCustomer();
+    if (!customer) return;
+    this.documentError.set(null);
+    this.api.downloadDocument(customer.id, document.id).subscribe({
+      next: (content) => {
+        if (this.previewObjectUrl) URL.revokeObjectURL(this.previewObjectUrl);
+        this.previewObjectUrl = URL.createObjectURL(
+          new Blob([content], { type: document.contentType || 'application/pdf' }),
+        );
+        this.previewDocumentId.set(document.id);
+        this.previewDocumentUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl));
+      },
+      error: (error: unknown) => this.documentError.set(this.describeRequestError(error)),
+    });
+  }
+
+  protected closeDocumentPreview(): void {
+    if (this.previewObjectUrl) {
+      URL.revokeObjectURL(this.previewObjectUrl);
+      this.previewObjectUrl = null;
+    }
+    this.previewDocumentId.set(null);
+    this.previewDocumentUrl.set(null);
   }
 
   protected downloadDocument(document: CustomerDocument): void {
@@ -460,6 +621,196 @@ export class CustomersPageComponent {
           this.documentError.set(this.describeRequestError(error));
         }
       },
+    });
+  }
+
+  protected toggleCustomerEditForm(): void {
+    const customer = this.selectedCustomer();
+    if (!customer) return;
+    if (!this.showCustomerEditForm()) {
+      this.api.getIdentity(customer.id).subscribe({
+        next: (identity) => {
+          this.customerEditDraft = {
+            customerType: identity.customerType,
+            organizationName: identity.organizationName ?? '',
+            firstName: identity.firstName ?? '',
+            lastName: identity.lastName ?? '',
+            dateOfBirth: identity.dateOfBirth ?? '',
+            nationalId: identity.nationalId ?? '',
+            passportNumber: identity.passportNumber ?? '',
+            address: identity.address ?? '',
+            email: identity.email ?? '',
+            phone: identity.phone ?? '',
+          };
+          this.showCustomerEditForm.set(true);
+        },
+        error: (error: unknown) => this.pageError.set(this.describeRequestError(error)),
+      });
+      return;
+    }
+    this.showCustomerEditForm.update((open) => !open);
+  }
+
+  protected updateCustomer(form: NgForm): void {
+    const customer = this.selectedCustomer();
+    if (!customer || !this.canCreateCustomers() || form.invalid || this.isUpdatingCustomer()) {
+      form.control.markAllAsTouched();
+      return;
+    }
+
+    const payload: UpdateCustomerPayload = {
+      customerType: this.customerEditDraft.customerType,
+      organizationName: this.customerEditDraft.customerType === CustomerType.Organization
+        ? this.optionalValue(this.customerEditDraft.organizationName)
+        : null,
+      firstName: this.customerEditDraft.customerType === CustomerType.Individual
+        ? this.optionalValue(this.customerEditDraft.firstName)
+        : null,
+      lastName: this.customerEditDraft.customerType === CustomerType.Individual
+        ? this.optionalValue(this.customerEditDraft.lastName)
+        : null,
+      dateOfBirth: this.customerEditDraft.customerType === CustomerType.Individual
+        ? this.optionalValue(this.customerEditDraft.dateOfBirth)
+        : null,
+      nationalId: this.optionalValue(this.customerEditDraft.nationalId),
+      passportNumber: this.optionalValue(this.customerEditDraft.passportNumber),
+      phone: this.optionalValue(this.customerEditDraft.phone),
+      email: this.optionalValue(this.customerEditDraft.email),
+      address: this.optionalValue(this.customerEditDraft.address),
+    };
+
+    this.isUpdatingCustomer.set(true);
+    this.pageError.set(null);
+    const saveProfile = (): void => {
+      this.api.update(customer.id, payload).pipe(
+        finalize(() => this.isUpdatingCustomer.set(false)),
+      ).subscribe({
+        next: (updated) => {
+          this.customers.update((customers) =>
+            customers.map((item) => item.id === updated.id ? updated : item),
+          );
+          this.profilePhotoFile.set(null);
+          this.showCustomerEditForm.set(false);
+          this.loadDocuments(customer.id);
+        },
+        error: (error: unknown) => this.pageError.set(this.describeRequestError(error)),
+      });
+    };
+
+    const photo = this.profilePhotoFile();
+    if (photo) {
+      this.api.uploadDocument(customer.id, photo).subscribe({
+        next: () => saveProfile(),
+        error: (error: unknown) => {
+          this.isUpdatingCustomer.set(false);
+          this.pageError.set(this.describeRequestError(error));
+        },
+      });
+    } else {
+      saveProfile();
+    }
+  }
+
+  protected startAddressEdit(address: CustomerAddress): void {
+    this.editingAddressId.set(address.id);
+    this.addressDraft = {
+      addressType: address.addressType,
+      line1: address.line1,
+      line2: address.line2 ?? '',
+      city: address.city,
+      district: address.district ?? '',
+      region: address.region ?? '',
+      postalCode: address.postalCode ?? '',
+      countryCode: address.countryCode,
+    };
+  }
+
+  protected cancelAddressEdit(): void {
+    this.editingAddressId.set(null);
+  }
+
+  protected updateAddress(form: NgForm): void {
+    const customer = this.selectedCustomer();
+    const addressId = this.editingAddressId();
+    if (!customer || !addressId || !this.canCreateCustomers() || form.invalid || this.isUpdatingAddress()) {
+      form.control.markAllAsTouched();
+      return;
+    }
+
+    const payload: CreateCustomerAddressPayload = {
+      addressType: this.addressDraft.addressType,
+      line1: this.addressDraft.line1.trim(),
+      line2: this.optionalValue(this.addressDraft.line2),
+      city: this.addressDraft.city.trim(),
+      district: this.optionalValue(this.addressDraft.district),
+      region: this.optionalValue(this.addressDraft.region),
+      postalCode: this.optionalValue(this.addressDraft.postalCode),
+      countryCode: this.addressDraft.countryCode.trim().toUpperCase(),
+    };
+
+    this.isUpdatingAddress.set(true);
+    this.addressError.set(null);
+    this.addressSuccess.set(null);
+    this.api.updateAddress(customer.id, addressId, payload).pipe(
+      finalize(() => this.isUpdatingAddress.set(false)),
+    ).subscribe({
+      next: (address) => {
+        this.addresses.update((addresses) =>
+          addresses.map((item) => item.id === address.id ? address : item),
+        );
+        this.editingAddressId.set(null);
+        this.addressSuccess.set('Address updated.');
+      },
+      error: (error: unknown) => this.addressError.set(this.describeRequestError(error)),
+    });
+  }
+
+  protected startRelatedPartyEdit(party: CustomerRelatedParty): void {
+    this.editingRelatedPartyId.set(party.id);
+    this.relatedPartyDraft = {
+      partyType: party.partyType,
+      name: party.name,
+      relationship: party.relationship,
+      email: party.email ?? '',
+      phone: party.phone ?? '',
+    };
+  }
+
+  protected cancelRelatedPartyEdit(): void {
+    this.editingRelatedPartyId.set(null);
+  }
+
+  protected updateRelatedParty(form: NgForm): void {
+    const customer = this.selectedCustomer();
+    const partyId = this.editingRelatedPartyId();
+    if (!customer || !partyId || !this.canCreateCustomers() || form.invalid || this.isUpdatingRelatedParty()) {
+      form.control.markAllAsTouched();
+      return;
+    }
+    if (this.relatedPartyDraft.partyType === null) return;
+
+    const payload: CreateCustomerRelatedPartyPayload = {
+      partyType: this.relatedPartyDraft.partyType,
+      name: this.relatedPartyDraft.name.trim(),
+      relationship: this.relatedPartyDraft.relationship.trim(),
+      email: this.optionalValue(this.relatedPartyDraft.email),
+      phone: this.optionalValue(this.relatedPartyDraft.phone),
+    };
+
+    this.isUpdatingRelatedParty.set(true);
+    this.relatedPartyError.set(null);
+    this.relatedPartySuccess.set(null);
+    this.api.updateRelatedParty(customer.id, partyId, payload).pipe(
+      finalize(() => this.isUpdatingRelatedParty.set(false)),
+    ).subscribe({
+      next: (party) => {
+        this.relatedParties.update((parties) =>
+          parties.map((item) => item.id === party.id ? party : item),
+        );
+        this.editingRelatedPartyId.set(null);
+        this.relatedPartySuccess.set('Related person updated.');
+      },
+      error: (error: unknown) => this.relatedPartyError.set(this.describeRequestError(error)),
     });
   }
 
@@ -703,6 +1054,9 @@ export class CustomersPageComponent {
       case CustomerActivityType.CustomerProfileCreated: return 'Customer profile created';
       case CustomerActivityType.CustomerAddressAdded: return 'Address added';
       case CustomerActivityType.CustomerRelatedPartyAdded: return 'Related person added';
+      case CustomerActivityType.CustomerProfileUpdated: return 'Customer profile updated';
+      case CustomerActivityType.CustomerAddressUpdated: return 'Address updated';
+      case CustomerActivityType.CustomerRelatedPartyUpdated: return 'Related person updated';
       case CustomerActivityType.KycReviewApproved: return 'KYC review approved';
       case CustomerActivityType.KycReviewRejected: return 'KYC review rejected';
       case CustomerActivityType.KycReviewMoreInformationRequested:
@@ -873,6 +1227,11 @@ export class CustomersPageComponent {
             documentGeneration === this.documentGeneration &&
             this.selectedCustomerId() === customerId) {
           this.documents.set(documents);
+          const photo = documents.find((document) =>
+            /^image\/(jpeg|png)$/i.test(document.contentType),
+          );
+          if (photo) this.loadProfilePhoto(customerId, photo.id);
+          else this.clearProfilePhoto();
         }
       },
       error: (error: unknown) => {
@@ -941,12 +1300,31 @@ export class CustomersPageComponent {
     return 'The request could not be completed. Try again.';
   }
 
+  private createEmptyCustomerEditDraft(): CustomerEditDraft {
+    return {
+      customerType: CustomerType.Individual,
+      organizationName: '',
+      firstName: '',
+      lastName: '',
+      dateOfBirth: '',
+      nationalId: '',
+      passportNumber: '',
+      address: '',
+      email: '',
+      phone: '',
+    };
+  }
+
   private createEmptyCustomerDraft(): CustomerDraft {
     return {
       customerType: CustomerType.Individual,
       organizationName: '',
       firstName: '',
       lastName: '',
+      dateOfBirth: '',
+      nationalId: '',
+      passportNumber: '',
+      address: '',
       email: '',
       phone: '',
     };

@@ -1,0 +1,81 @@
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Security &amp; compliance</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Audit log</h1>
+    <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">Review successful staff changes, affected resources, and request metadata.</p>
+  </div>
+</section>
+
+@if (!canReadAudit()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+    <h2 class="m-0 text-lg font-semibold">Audit access unavailable</h2>
+    <p class="mb-0 mt-2 text-sm text-muted">Your role does not include permission to read audit events.</p>
+  </section>
+} @else {
+  <section class="mb-5 grid gap-3 sm:grid-cols-[minmax(10rem,.45fr)_minmax(10rem,.55fr)_auto] sm:items-end">
+    <app-text-field id="audit-resource" name="resourceType" label="Resource" placeholder="customers, branches, members…" [ngModel]="resourceType()" (ngModelChange)="resourceType.set($event)" />
+    <app-text-field id="audit-actor" name="actor" label="Staff name" placeholder="Search actor" [ngModel]="actor()" (ngModelChange)="actor.set($event)" />
+    <button type="button" class="min-h-[2.625rem] rounded-xl border border-primary bg-primary px-4 text-sm font-semibold text-sidebar-foreground" (click)="applyFilters()">Apply filters</button>
+  </section>
+
+  @if (errorMessage()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+  }
+
+  <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+    <div class="flex items-center justify-between border-b border-border px-5 py-4">
+      <div>
+        <h2 class="m-0 text-sm font-semibold">Successful changes</h2>
+        <p class="mb-0 mt-1 text-xs text-muted">{{ totalCount() }} audit event{{ totalCount() === 1 ? '' : 's' }}</p>
+      </div>
+      <span class="rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-semibold text-muted">Organization scoped</span>
+    </div>
+
+    @if (loading()) {
+      <div class="grid min-h-48 place-items-center text-sm text-muted">Loading audit events…</div>
+    } @else if (events().length === 0) {
+      <div class="grid min-h-52 place-items-center px-5 text-center">
+        <div>
+          <span class="mx-auto grid size-12 place-items-center rounded-2xl border border-border bg-accent text-primary"><app-icon name="clock" /></span>
+          <p class="mb-0 mt-3 text-sm font-semibold">No audit events found</p>
+          <p class="mb-0 mt-1 text-xs text-muted">Successful organization changes will appear here.</p>
+        </div>
+      </div>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left text-sm">
+          <thead class="bg-background/70 text-xs text-muted">
+            <tr>
+              <th class="px-5 py-3 font-medium">Staff</th>
+              <th class="px-5 py-3 font-medium">Action</th>
+              <th class="px-5 py-3 font-medium">Resource</th>
+              <th class="px-5 py-3 font-medium">Request</th>
+              <th class="px-5 py-3 font-medium">Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (event of events(); track event.id) {
+              <tr class="border-t border-border">
+                <td class="px-5 py-4">
+                  <p class="m-0 font-medium">{{ event.actorName }}</p>
+                  <p class="mb-0 mt-1 truncate text-xs text-muted">{{ event.actorUserId || 'System' }}</p>
+                </td>
+                <td class="px-5 py-4"><span class="rounded-lg border px-2.5 py-1 text-xs font-semibold" [class]="methodClasses(event.httpMethod)">{{ event.action }} · {{ event.httpMethod }}</span></td>
+                <td class="px-5 py-4">
+                  <p class="m-0 font-medium">{{ event.resourceType }}</p>
+                  @if (event.resourceId) { <p class="mb-0 mt-1 font-mono text-[11px] text-muted">{{ event.resourceId }}</p> }
+                </td>
+                <td class="max-w-64 px-5 py-4">
+                  <p class="m-0 break-all text-xs text-muted">{{ event.routeTemplate }}</p>
+                  @if (event.ipAddress) { <p class="mb-0 mt-1 text-[11px] text-muted">{{ event.ipAddress }}</p> }
+                </td>
+                <td class="whitespace-nowrap px-5 py-4 text-xs text-muted">{{ event.occurredAt | date:'medium' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination [page]="page()" [pageSize]="pageSize" [totalCount]="totalCount()" (pageChange)="load($event)" />
+    }
+  </section>
+}

@@ -7,4 +7,5 @@ public sealed record CustomerActivityResponse(
     Guid CustomerId,
     CustomerActivityType ActivityType,
     DateTimeOffset OccurredAt,
-    Guid? ActorUserId);
+    Guid? ActorUserId,
+    string? ActorName);

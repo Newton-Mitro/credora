@@ -10,6 +10,7 @@ public sealed class CustomerDocumentConfiguration : IEntityTypeConfiguration<Cus
     {
         builder.ToTable("customer_documents");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Title).HasMaxLength(150).IsRequired();
         builder.Property(x => x.FileName).HasMaxLength(255).IsRequired();
         builder.Property(x => x.ContentType).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Sha256).HasMaxLength(64).IsRequired();

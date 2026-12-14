@@ -32,6 +32,11 @@ export const routes: Routes = [
           .then((component) => component.ReportsPageComponent),
       },
       {
+        path: 'audit',
+        loadComponent: () => import('./audit/audit-page.component')
+          .then((component) => component.AuditPageComponent),
+      },
+      {
         path: 'account/profile',
         loadComponent: () => import('./auth/account-profile-page.component')
           .then((component) => component.AccountProfilePageComponent),

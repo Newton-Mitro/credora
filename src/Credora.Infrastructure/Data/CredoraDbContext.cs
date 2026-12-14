@@ -1,5 +1,6 @@
 using Credora.Domain.Common;
 using Credora.Domain.Accounting;
+using Credora.Domain.Audit;
 using Credora.Domain.Customers;
 using Credora.Domain.Deposits;
 using Credora.Domain.Memberships;
@@ -66,6 +67,7 @@ public sealed class CredoraDbContext(
     public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
     public DbSet<CustomerKycReview> CustomerKycReviews => Set<CustomerKycReview>();
     public DbSet<CustomerDocument> CustomerDocuments => Set<CustomerDocument>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<CustomerRelatedParty> CustomerRelatedParties => Set<CustomerRelatedParty>();
     public DbSet<Member> Members => Set<Member>();
     public DbSet<MembershipApplication> MembershipApplications => Set<MembershipApplication>();
@@ -174,6 +176,8 @@ public sealed class CredoraDbContext(
         modelBuilder.Entity<CustomerDocument>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<CustomerRelatedParty>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<AuditEvent>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<Member>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);

@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "hnlvmSx8ukA=",
+  "dgSpecHash": "IaDc1QDmxbI=",
   "success": true,
   "projectFilePath": "/home/newton/Documents/workspace/personal/credora/tests/Credora.Tests/Credora.Tests.csproj",
   "expectedPackageFiles": [
@@ -73,6 +73,18 @@
       "code": "NU1902",
       "level": "Warning",
       "message": "Package 'Microsoft.Extensions.Identity.Core' 10.0.1 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-47j5-f64q-w7xc",
+      "projectPath": "/home/newton/Documents/workspace/personal/credora/tests/Credora.Tests/Credora.Tests.csproj",
+      "warningLevel": 1,
+      "filePath": "/home/newton/Documents/workspace/personal/credora/tests/Credora.Tests/Credora.Tests.csproj",
+      "libraryId": "Microsoft.Extensions.Identity.Core",
+      "targetGraphs": [
+        "net10.0"
+      ]
+    },
+    {
+      "code": "NU1903",
+      "level": "Warning",
+      "message": "Package 'Microsoft.Extensions.Identity.Core' 10.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-fq9x-gv3c-8fxr",
       "projectPath": "/home/newton/Documents/workspace/personal/credora/tests/Credora.Tests/Credora.Tests.csproj",
       "warningLevel": 1,
       "filePath": "/home/newton/Documents/workspace/personal/credora/tests/Credora.Tests/Credora.Tests.csproj",

@@ -118,7 +118,8 @@ export class MembershipApplicationsPageComponent {
   protected readonly availableCustomers = computed(() => {
     const applicationCustomerIds = new Set(this.applications().map((application) => application.customerId));
     return this.customers().filter((customer) =>
-      customer.status === CustomerStatus.Verified && !applicationCustomerIds.has(customer.id),
+      customer.status === CustomerStatus.Verified &&
+      !applicationCustomerIds.has(customer.id),
     );
   });
 
@@ -562,7 +563,11 @@ export class MembershipApplicationsPageComponent {
         return 'Your session or role does not allow this action. Refresh your session or contact an administrator.';
       }
       if (error.status === 409) {
-        return 'The application may have changed, may not meet eligibility requirements, or may not be reviewed by its creator or submitter. Reload the queue and try again.';
+        const apiMessage = typeof error.error === 'string'
+          ? error.error.trim()
+          : error.error?.message;
+        return apiMessage ||
+          'The application may have changed or no longer meet eligibility requirements. Reload the queue and try again.';
       }
       return `The request failed (HTTP ${error.status}). Check the details and try again.`;
     }
