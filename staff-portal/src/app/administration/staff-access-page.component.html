@@ -252,6 +252,7 @@
               <form #existingStaffForm="ngForm" class="grid gap-4" (ngSubmit)="addExistingStaff(existingStaffForm)">
                 <app-text-field id="existing-staff-email" name="existingStaffEmail" label="Existing staff work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="existingStaffEmail" />
                 <app-select-field id="existing-staff-role" name="roleId" label="Organization role" [options]="roleOptions()" [placeholder]="loadingRoles() ? 'Loading roles…' : 'Choose a role'" [(ngModel)]="selectedRoleId" [disabled]="loadingRoles() || roleOptions().length === 0" required />
+                <app-select-field id="existing-staff-branch" name="branchId" label="Assigned branch (optional)" [options]="staffBranchOptions()" [placeholder]="loadingStaffBranches() ? 'Loading branches…' : 'Choose a branch'" [(ngModel)]="existingStaffBranchId" [disabled]="loadingStaffBranches()" />
                 <div class="mt-1 flex items-start gap-2 rounded-xl border border-success/20 bg-success/10 px-3 py-3 text-xs leading-5 text-muted">
                   <app-icon name="check" class="mt-0.5 shrink-0 text-success" />
                   <span>The account must be active and have a verified email address.</span>
@@ -278,6 +279,7 @@
                 <app-text-field id="invite-name" name="displayName" label="Invitee name" required minlength="2" maxlength="100" autocomplete="name" [(ngModel)]="displayName" />
                 <app-text-field id="invite-email" name="email" label="Work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="email" />
                 <app-select-field id="invite-role" name="roleId" label="Organization role" [options]="roleOptions()" [placeholder]="loadingRoles() ? 'Loading roles…' : 'Choose a role'" [(ngModel)]="selectedRoleId" [disabled]="loadingRoles() || roleOptions().length === 0" required />
+                <app-select-field id="invite-branch" name="branchId" label="Assigned branch (optional)" [options]="staffBranchOptions()" [placeholder]="loadingStaffBranches() ? 'Loading branches…' : 'Choose a branch'" [(ngModel)]="invitationBranchId" [disabled]="loadingStaffBranches()" />
                 <div class="mt-1 flex items-start gap-2 rounded-xl border border-primary/15 bg-accent/60 px-3 py-3 text-xs leading-5 text-muted">
                   <app-icon name="clock" class="mt-0.5 shrink-0 text-primary" />
                   <span>The invitation expires after seven days and reserves one staff seat.</span>
@@ -442,6 +444,7 @@
                 <tr>
                   <th class="px-5 py-3 font-medium">Staff member</th>
                   <th class="px-5 py-3 font-medium">Organization role</th>
+                  <th class="px-5 py-3 font-medium">Assigned branch</th>
                   <th class="px-5 py-3 font-medium">Access</th>
                   <th class="px-5 py-3 font-medium">Action</th>
                 </tr>
@@ -472,6 +475,17 @@
                         />
                       }
                     </td>
+                    <td class="min-w-56 px-5 py-4">
+                      <app-select-field
+                        [id]="'assignment-branch-' + assignment.userId"
+                        [name]="'assignment-branch-' + assignment.userId"
+                        [label]="'Assigned branch for ' + assignment.displayName"
+                        labelClass="sr-only"
+                        [options]="staffBranchOptions()"
+                        [(ngModel)]="assignment.branchId"
+                        [disabled]="loadingStaffBranches() || updatingAssignmentId() !== null"
+                      />
+                    </td>
                     <td class="px-5 py-4">
                       @if (assignment.roleCode === 'OWNER') {
                         <span class="text-xs text-muted">Platform-managed owner access</span>
@@ -485,9 +499,7 @@
                       }
                     </td>
                     <td class="px-5 py-4">
-                      @if (assignment.roleCode !== 'OWNER') {
-                        <button type="button" class="rounded-lg border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-50" [disabled]="updatingAssignmentId() !== null || !assignment.roleId" (click)="updateAssignment(assignment)">{{ updatingAssignmentId() === assignment.userId ? 'Saving…' : 'Save access' }}</button>
-                      }
+                      <button type="button" class="rounded-lg border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-50" [disabled]="updatingAssignmentId() !== null || !assignment.roleId || loadingStaffBranches()" (click)="updateAssignment(assignment)">{{ updatingAssignmentId() === assignment.userId ? 'Saving…' : 'Save access' }}</button>
                     </td>
                   </tr>
                 }

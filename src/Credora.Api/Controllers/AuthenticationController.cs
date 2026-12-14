@@ -612,21 +612,37 @@ public sealed class AuthenticationController(
             .Where(x => x.UserId == userId && x.IsActive)
             .ToListAsync(cancellationToken);
         var organizationIds = assignments.Select(x => x.OrganizationId).ToArray();
+        var branchIds = assignments
+            .Where(x => x.BranchId.HasValue)
+            .Select(x => x.BranchId!.Value)
+            .Distinct()
+            .ToArray();
         var organizations = await db.Organizations.AsNoTracking()
             .Where(x => organizationIds.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, cancellationToken);
+        var branchesByAssignment = (await db.Branches.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => branchIds.Contains(x.Id))
+                .ToListAsync(cancellationToken))
+            .ToDictionary(x => (x.Id, x.OrganizationId));
 
         var access = assignments
             .Where(x => organizations.ContainsKey(x.OrganizationId))
             .Select(x =>
             {
                 var organization = organizations[x.OrganizationId];
+                var branch = x.BranchId is Guid branchId &&
+                             branchesByAssignment.TryGetValue((branchId, x.OrganizationId), out var assignedBranch)
+                    ? assignedBranch
+                    : null;
                 return new OrganizationAccessSummary(
                     organization.Id,
                     organization.Code,
                     organization.Name,
                     x.Role.Code,
-                    x.Role.Permissions.Select(permission => permission.PermissionCode).Order().ToArray());
+                    x.BranchId,
+                    x.Role.Permissions.Select(permission => permission.PermissionCode).Order().ToArray(),
+                    branch?.Code,
+                    branch?.Name);
             })
             .OrderBy(x => x.Name)
             .ToArray();

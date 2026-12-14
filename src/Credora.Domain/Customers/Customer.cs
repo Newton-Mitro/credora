@@ -4,6 +4,7 @@ namespace Credora.Domain.Customers;
 
 public sealed class Customer : OrganizationScopedEntity
 {
+    public Guid? BranchId { get; set; }
     public CustomerType CustomerType { get; set; }
     public string? OrganizationName { get; set; }
     public string? FirstName { get; set; }

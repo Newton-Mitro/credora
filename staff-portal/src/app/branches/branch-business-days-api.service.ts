@@ -28,13 +28,19 @@ export class BranchBusinessDaysApiService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = '/api/v1/branches/business-days';
 
-  listPage(page: number, pageSize: number, branchId: string): Observable<PagedResult<BranchBusinessDay>> {
+  listPage(
+    page: number,
+    pageSize: number,
+    branchId: string,
+    includeAllBranches = false,
+  ): Observable<PagedResult<BranchBusinessDay>> {
     const params: Record<string, string | number> = { page, pageSize };
     if (branchId) params['branchId'] = branchId;
+    if (includeAllBranches) params['includeAllBranches'] = 'true';
     return this.http.get<PagedResult<BranchBusinessDay>>(`${this.baseUrl}/paged`, { params });
   }
 
-  open(branchId: string, businessDate: string): Observable<BranchBusinessDay> {
+  open(branchId: string | null, businessDate: string): Observable<BranchBusinessDay> {
     return this.http.post<BranchBusinessDay>(this.baseUrl, { branchId, businessDate });
   }
 

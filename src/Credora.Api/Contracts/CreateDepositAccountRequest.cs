@@ -4,4 +4,5 @@ namespace Credora.Api.Contracts;
 
 public sealed record CreateDepositAccountRequest(
     [param: Required] Guid CustomerId,
-    [param: Required] Guid DepositProductId);
+    [param: Required] Guid DepositProductId,
+    Guid? BranchId = null);

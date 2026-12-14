@@ -15,7 +15,7 @@ namespace Credora.Api.Controllers;
 public sealed class BranchesController(CredoraDbContext db, IOrganizationContext organization) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = PermissionCodes.BranchRead)]
+    [Authorize(Policy = PermissionCodes.BranchReadAccess)]
     public async Task<ActionResult<IReadOnlyList<Branch>>> GetAll(CancellationToken cancellationToken)
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
@@ -23,7 +23,7 @@ public sealed class BranchesController(CredoraDbContext db, IOrganizationContext
     }
 
     [HttpGet("paged")]
-    [Authorize(Policy = PermissionCodes.BranchRead)]
+    [Authorize(Policy = PermissionCodes.BranchReadAccess)]
     public async Task<ActionResult<PagedResponse<Branch>>> GetPaged(
         [FromQuery] PaginationQuery pagination,
         CancellationToken cancellationToken)

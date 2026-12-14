@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using Credora.Api.Authorization;
+using Credora.Api.Branches;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
 using Credora.Domain.Accounting;
@@ -79,6 +80,13 @@ public sealed class JournalVouchersController(
         CancellationToken cancellationToken)
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!OrganizationBranchAssignment.CanSelect(request.BranchId, actor.AssignedBranchId, User))
+            return Forbid();
+        var branchId = OrganizationBranchAssignment.ForCreate(request.BranchId, actor.AssignedBranchId);
+        if (!await OrganizationBranchValidator.IsValidAsync(db, branchId, cancellationToken))
+        {
+            return BadRequest("The selected branch was not found in the active organization.");
+        }
         var validationError = ValidateRequest(
             request.TransactionDate,
             request.Description,
@@ -99,6 +107,7 @@ public sealed class JournalVouchersController(
         var voucher = new JournalVoucher
         {
             OrganizationId = organizationId,
+            BranchId = branchId,
             TransactionDate = request.TransactionDate,
             Description = request.Description.Trim(),
             Reference = NormalizeOptional(request.Reference),
@@ -125,6 +134,12 @@ public sealed class JournalVouchersController(
             .Include(x => x.Lines)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (voucher is null) return NotFound();
+        if (!OrganizationBranchAssignment.CanSelect(
+                request.BranchId,
+                actor.AssignedBranchId,
+                User,
+                voucher.BranchId))
+            return Forbid();
         if (voucher.Status != JournalVoucherStatus.Draft)
         {
             return Conflict("Only draft journal vouchers can be changed.");
@@ -132,6 +147,14 @@ public sealed class JournalVouchersController(
         if (voucher.ReversalOfPostingId.HasValue)
         {
             return Conflict("A reversal draft is an exact copy of the original posting and cannot be edited.");
+        }
+        var branchId = OrganizationBranchAssignment.ForUpdate(
+            request.BranchId,
+            voucher.BranchId,
+            actor.AssignedBranchId);
+        if (!await OrganizationBranchValidator.IsValidAsync(db, branchId, cancellationToken))
+        {
+            return BadRequest("The selected branch was not found in the active organization.");
         }
 
         var validationError = ValidateRequest(
@@ -163,6 +186,7 @@ public sealed class JournalVouchersController(
         voucher.TransactionDate = request.TransactionDate;
         voucher.Description = request.Description.Trim();
         voucher.Reference = NormalizeOptional(request.Reference);
+        voucher.BranchId = branchId;
 
         await db.SaveChangesAsync(cancellationToken);
         await LoadLinesWithAccountsAsync(voucher, cancellationToken);
@@ -231,6 +255,7 @@ public sealed class JournalVouchersController(
         var reversal = new JournalVoucher
         {
             OrganizationId = original.OrganizationId,
+            BranchId = original.Posting.BranchId ?? original.BranchId,
             TransactionDate = request.TransactionDate,
             Description = $"Reversal of voucher {original.Id:N}",
             Reference = original.Reference,
@@ -278,6 +303,10 @@ public sealed class JournalVouchersController(
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
         if (!actor.UserId.HasValue) return Unauthorized();
+        if (!await OrganizationBranchValidator.IsValidAsync(db, request.BranchId, cancellationToken))
+        {
+            return BadRequest("The selected branch was not found in the active organization.");
+        }
         if (request.PostingDate == default || request.IdempotencyKey == Guid.Empty)
         {
             return BadRequest("A posting date and unique posting request key are required.");
@@ -296,6 +325,19 @@ public sealed class JournalVouchersController(
                 .ThenInclude(x => x!.ReversalVouchers)
                 .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
             if (voucher is null) return NotFound();
+            if (!OrganizationBranchAssignment.CanSelect(
+                    request.BranchId,
+                    actor.AssignedBranchId,
+                    User,
+                    voucher.BranchId))
+            {
+                return Forbid();
+            }
+            var branchId = request.BranchId ?? voucher.BranchId ?? actor.AssignedBranchId;
+            if (!await OrganizationBranchValidator.IsValidAsync(db, branchId, cancellationToken))
+            {
+                return BadRequest("The selected branch was not found in the active organization.");
+            }
 
             if (voucher.Status == JournalVoucherStatus.Posted)
             {
@@ -367,6 +409,7 @@ public sealed class JournalVouchersController(
             var posting = new JournalPosting
             {
                 OrganizationId = voucher.OrganizationId,
+                BranchId = branchId,
                 JournalVoucherId = voucher.Id,
                 PostingDate = request.PostingDate,
                 PostedAt = DateTimeOffset.UtcNow,
@@ -375,6 +418,7 @@ public sealed class JournalVouchersController(
                 Entries = voucher.Lines.Select(line => new JournalLedgerEntry
                 {
                     OrganizationId = voucher.OrganizationId,
+                    BranchId = branchId,
                     JournalVoucherLineId = line.Id,
                     ChartOfAccountId = line.ChartOfAccountId,
                     Side = line.Side,
@@ -574,7 +618,8 @@ public sealed class JournalVouchersController(
                 line.ChartOfAccount?.Name ?? string.Empty,
                 line.Side,
                 FormatAmount(line.Amount),
-                line.Description)).ToList());
+                line.Description)).ToList(),
+            voucher.BranchId);
 
     private static bool IsExactReversal(JournalVoucher voucher, JournalPosting originalPosting)
     {

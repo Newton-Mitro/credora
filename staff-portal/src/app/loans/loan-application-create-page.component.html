@@ -36,6 +36,23 @@
         [disabled]="isLoadingCustomers() || isSaving() || customers().length === 0"
         class="min-w-0 sm:col-span-2"
       />
+      @if (branchOptions.canOverrideAssignedBranch()) {
+      <app-select-field
+        id="loan-branch"
+        name="branchId"
+        label="Branch (optional)"
+        [options]="[{ value: '', label: branchOptions.assignedBranchId() ? 'Use assigned branch' : 'No branch selected' }, ...branchOptions.options()]"
+        [placeholder]="branchOptions.loading() ? 'Loading branches…' : 'Choose a branch'"
+        [(ngModel)]="draft.branchId"
+        [disabled]="branchOptions.loading()"
+        class="min-w-0 sm:col-span-2"
+      />
+      @if (branchOptions.error()) {
+        <p class="text-sm text-secondary sm:col-span-2" role="alert">{{ branchOptions.error() }}</p>
+      }
+      } @else {
+        <p class="text-sm text-muted sm:col-span-2">Assigned branch: {{ branchOptions.assignedBranchLabel() }}</p>
+      }
       <app-select-field
         id="loan-product"
         name="loanProductId"

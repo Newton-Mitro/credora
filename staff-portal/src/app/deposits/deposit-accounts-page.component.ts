@@ -5,6 +5,7 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { BranchOptionsService } from '../shared/branch-options.service';
 import { CustomersApiService, CustomerStatus, CustomerSummary, CustomerType } from '../customers/customers-api.service';
 import { AppIconComponent } from '../shared/app-icon.component';
 import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
@@ -25,6 +26,7 @@ import {
 })
 export class DepositAccountsPageComponent {
   private readonly auth = inject(AuthService);
+  protected readonly branchOptions = inject(BranchOptionsService);
   private readonly api = inject(DepositAccountsApiService);
   private readonly customersApi = inject(CustomersApiService);
   private readonly productsApi = inject(DepositProductsApiService);
@@ -78,6 +80,7 @@ export class DepositAccountsPageComponent {
   protected readonly reviewNotesByAccount = signal<Record<string, string>>({});
   protected customerIdDraft = '';
   protected depositProductIdDraft = '';
+  protected branchIdDraft: string | null = null;
   constructor() {
     effect(() => {
       const organizationId = this.auth.activeOrganizationId();
@@ -92,6 +95,7 @@ export class DepositAccountsPageComponent {
       this.totalCount.set(0);
       this.customerIdDraft = '';
       this.depositProductIdDraft = '';
+      this.branchIdDraft = this.branchOptions.assignedBranchId();
       this.pageError.set(null);
       this.optionsError.set(null);
       this.actionError.set(null);
@@ -103,6 +107,7 @@ export class DepositAccountsPageComponent {
       this.processingAccountId.set(null);
 
       if (!organizationId || !canRead) return;
+      this.branchOptions.load();
       if (this.isIndexPage) this.loadAccounts(generation, 1);
       if (!this.isIndexPage && canOpen) this.loadOptions(generation);
     });
@@ -124,7 +129,11 @@ export class DepositAccountsPageComponent {
     this.actionError.set(null);
     this.successMessage.set(null);
     this.isOpening.set(true);
-    this.api.open(this.customerIdDraft, this.depositProductIdDraft).pipe(
+    this.api.open(
+      this.customerIdDraft,
+      this.depositProductIdDraft,
+      this.branchIdDraft,
+    ).pipe(
       finalize(() => {
         if (generation === this.organizationGeneration) this.isOpening.set(false);
       }),

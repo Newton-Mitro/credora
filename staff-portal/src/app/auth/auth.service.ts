@@ -23,6 +23,9 @@ export interface OrganizationAccess {
   code: string;
   name: string;
   roleCode: string;
+  branchId: string | null;
+  branchCode?: string | null;
+  branchName?: string | null;
   permissions: string[];
 }
 
@@ -161,6 +164,13 @@ export class AuthService {
     return this.currentUser()?.organizations.some(
       (organization) => organization.id === organizationId && organization.permissions.includes(permission),
     ) ?? false;
+  }
+
+  activeOrganizationBranchId(): string | null {
+    const organizationId = this.activeOrganizationId();
+    return this.currentUser()?.organizations.find(
+      (organization) => organization.id === organizationId,
+    )?.branchId ?? null;
   }
 
   changePassword(currentPassword: string, newPassword: string): Observable<void> {

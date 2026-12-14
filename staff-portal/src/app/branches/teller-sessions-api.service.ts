@@ -48,9 +48,15 @@ export class TellerSessionsApiService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = '/api/v1/branches/teller-sessions';
 
-  listPage(page: number, pageSize: number, branchId: string): Observable<PagedResult<TellerSession>> {
+  listPage(
+    page: number,
+    pageSize: number,
+    branchId: string,
+    includeAllBranches = false,
+  ): Observable<PagedResult<TellerSession>> {
     const params: Record<string, string | number> = { page, pageSize };
     if (branchId) params['branchId'] = branchId;
+    if (includeAllBranches) params['includeAllBranches'] = 'true';
     return this.http.get<PagedResult<TellerSession>>(`${this.baseUrl}/paged`, { params });
   }
 
@@ -66,9 +72,11 @@ export class TellerSessionsApiService {
     page: number,
     pageSize: number,
     branchId: string,
+    includeAllBranches = false,
   ): Observable<PagedResult<TellerCashTransfer>> {
     const params: Record<string, string | number> = { page, pageSize };
     if (branchId) params['branchId'] = branchId;
+    if (includeAllBranches) params['includeAllBranches'] = 'true';
     return this.http.get<PagedResult<TellerCashTransfer>>(`${this.baseUrl}/cash-transfers/paged`, { params });
   }
 

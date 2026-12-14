@@ -58,6 +58,83 @@ public sealed class CustomerDuplicateDetectionTests
     }
 
     [Fact]
+    public async Task CreateRejectsIndividualWithoutNationalIdUsingNameAndDateOfBirth()
+    {
+        var organizationId = Guid.NewGuid();
+        var context = new TestOrganizationContext(organizationId);
+        var options = CreateOptions();
+        await using var db = CreateDbContext(options, context);
+        db.Customers.Add(CreateCustomer(
+            organizationId,
+            null,
+            "Test",
+            "Customer",
+            new DateOnly(1990, 5, 10)));
+        await db.SaveChangesAsync();
+
+        var action = await CreateController(db, context).Create(
+            CreateRequest(
+                null,
+                " test ",
+                " customer ",
+                new DateOnly(1990, 5, 10)),
+            CancellationToken.None);
+
+        var conflict = Assert.IsType<ConflictObjectResult>(action.Result);
+        Assert.Equal(
+            "A customer with this name and date of birth already exists in the active organization.",
+            conflict.Value);
+    }
+
+    [Fact]
+    public async Task CreateAllowsIndividualWithSameNameAndDifferentDateOfBirth()
+    {
+        var organizationId = Guid.NewGuid();
+        var context = new TestOrganizationContext(organizationId);
+        var options = CreateOptions();
+        await using var db = CreateDbContext(options, context);
+        db.Customers.Add(CreateCustomer(
+            organizationId,
+            null,
+            "Test",
+            "Customer",
+            new DateOnly(1990, 5, 10)));
+        await db.SaveChangesAsync();
+
+        var action = await CreateController(db, context).Create(
+            CreateRequest(
+                null,
+                "Test",
+                "Customer",
+                new DateOnly(1991, 5, 10)),
+            CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(action.Result);
+    }
+
+    [Fact]
+    public async Task CreateRejectsOrganizationWithNormalizedDuplicateName()
+    {
+        var organizationId = Guid.NewGuid();
+        var context = new TestOrganizationContext(organizationId);
+        var options = CreateOptions();
+        await using var db = CreateDbContext(options, context);
+        db.Customers.Add(CreateOrganizationCustomer(
+            organizationId,
+            "  Example   Cooperative "));
+        await db.SaveChangesAsync();
+
+        var action = await CreateController(db, context).Create(
+            CreateOrganizationRequest("example cooperative"),
+            CancellationToken.None);
+
+        var conflict = Assert.IsType<ConflictObjectResult>(action.Result);
+        Assert.Equal(
+            "A customer organization with this name already exists in the active organization.",
+            conflict.Value);
+    }
+
+    [Fact]
     public void NationalIdUniqueIndexIsOrganizationScoped()
     {
         var context = new TestOrganizationContext(Guid.NewGuid());
@@ -92,14 +169,30 @@ public sealed class CustomerDuplicateDetectionTests
             new UnusedCustomerDocumentStorage(),
             NullLogger<CustomersController>.Instance);
 
-    private static Customer CreateCustomer(Guid organizationId, string nationalId) =>
+    private static Customer CreateCustomer(
+        Guid organizationId,
+        string? nationalId,
+        string? firstName = "Test",
+        string? lastName = "Customer",
+        DateOnly? dateOfBirth = null) =>
         new()
         {
             OrganizationId = organizationId,
             CustomerType = CustomerType.Individual,
-            FirstName = "Test",
-            LastName = "Customer",
+            FirstName = firstName,
+            LastName = lastName,
+            DateOfBirth = dateOfBirth,
             NationalId = nationalId
+        };
+
+    private static Customer CreateOrganizationCustomer(
+        Guid organizationId,
+        string organizationName) =>
+        new()
+        {
+            OrganizationId = organizationId,
+            CustomerType = CustomerType.Organization,
+            OrganizationName = organizationName
         };
 
     private static CreateCustomerRequest CreateRequest(string nationalId) =>
@@ -110,6 +203,37 @@ public sealed class CustomerDuplicateDetectionTests
             "Customer",
             null,
             nationalId,
+            null,
+            null,
+            null,
+            null);
+
+    private static CreateCustomerRequest CreateRequest(
+        string? nationalId,
+        string firstName,
+        string lastName,
+        DateOnly dateOfBirth) =>
+        new(
+            CustomerType.Individual,
+            null,
+            firstName,
+            lastName,
+            dateOfBirth,
+            nationalId,
+            null,
+            null,
+            null,
+            null);
+
+    private static CreateCustomerRequest CreateOrganizationRequest(
+        string organizationName) =>
+        new(
+            CustomerType.Organization,
+            organizationName,
+            null,
+            null,
+            null,
+            null,
             null,
             null,
             null,

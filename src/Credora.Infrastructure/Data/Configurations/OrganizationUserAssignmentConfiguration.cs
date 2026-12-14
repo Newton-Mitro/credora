@@ -16,5 +16,10 @@ public sealed class OrganizationUserAssignmentConfiguration : IEntityTypeConfigu
             .HasForeignKey(x => new { x.RoleId, x.OrganizationId })
             .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Credora.Domain.Organizations.Branch>()
+            .WithMany()
+            .HasForeignKey(x => new { x.BranchId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

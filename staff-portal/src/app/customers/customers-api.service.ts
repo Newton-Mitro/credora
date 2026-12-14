@@ -54,6 +54,7 @@ export enum CustomerKycDecision {
 
 export interface CustomerSummary {
   id: string;
+  branchId: string | null;
   customerType: CustomerType;
   organizationName: string | null;
   firstName: string | null;
@@ -66,6 +67,7 @@ export interface CustomerSummary {
 
 export interface CustomerIdentity {
   id: string;
+  branchId: string | null;
   customerType: CustomerType;
   organizationName: string | null;
   firstName: string | null;
@@ -134,6 +136,7 @@ export interface CustomerActivity {
 }
 
 export interface CreateCustomerPayload {
+  branchId: string | null;
   customerType: CustomerType;
   organizationName: string | null;
   firstName: string | null;

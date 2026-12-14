@@ -34,7 +34,7 @@ import {
   templateUrl: './teller-sessions-page.component.html',
 })
 export class TellerSessionsPageComponent {
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly branchesApi = inject(BranchesApiService);
@@ -115,13 +115,14 @@ export class TellerSessionsPageComponent {
       this.auth.hasActiveOrganizationPermission('branches.teller-sessions.close') ||
       this.auth.hasActiveOrganizationPermission('branches.teller-sessions.transfer')
     );
+  protected readonly canManageBranches = this.auth.hasActiveOrganizationPermission('branches.manage');
   protected readonly canTransfer = this.auth.hasActiveOrganizationPermission('branches.teller-sessions.transfer');
   protected readonly canRecordCashTransaction = this.auth.hasActiveOrganizationPermission('branches.teller-cash-transactions.record');
   protected readonly canApproveCashTransactions = this.auth.hasActiveOrganizationPermission('branches.teller-cash-transactions.approve');
   protected readonly DepositCashTransactionType = DepositCashTransactionType;
   protected readonly DepositCashTransactionStatus = DepositCashTransactionStatus;
   protected readonly currentUserId = this.auth.currentUser()?.id;
-  protected selectedBranchId = '';
+  protected selectedBranchId = this.auth.activeOrganizationBranchId() ?? '';
   protected fromTellerSessionId = '';
   protected toTellerSessionId = '';
   protected transferAmount = '';
@@ -167,7 +168,12 @@ export class TellerSessionsPageComponent {
   protected load(): void {
     this.loading.set(true);
     this.errorMessage.set(null);
-    this.api.listPage(this.page(), this.pageSize, this.selectedBranchId)
+    this.api.listPage(
+      this.page(),
+      this.pageSize,
+      this.selectedBranchId,
+      this.canManageBranches && !this.selectedBranchId,
+    )
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (result) => {
@@ -193,6 +199,7 @@ export class TellerSessionsPageComponent {
       this.transferPage(),
       this.transferPageSize,
       this.selectedBranchId,
+      this.canManageBranches && !this.selectedBranchId,
     ).subscribe({
       next: (result) => {
         this.transfers.set(result.items);
@@ -424,6 +431,7 @@ export class TellerSessionsPageComponent {
       this.cashTransactionPage(),
       this.cashTransactionPageSize,
       this.selectedBranchId,
+      this.canManageBranches && !this.selectedBranchId,
     ).subscribe({
       next: (result) => {
         this.cashTransactions.set(result.items);

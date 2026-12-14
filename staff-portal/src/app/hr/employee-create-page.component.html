@@ -23,6 +23,23 @@
       <app-text-field class="md:col-span-4" id="employee-email" name="email" label="Email" type="email" [(ngModel)]="draft.email" controlClass="rounded-xl border border-border px-3 py-2.5" />
       <app-text-field class="md:col-span-2" id="employee-phone" name="phone" label="Phone" type="tel" [(ngModel)]="draft.phone" controlClass="rounded-xl border border-border px-3 py-2.5" />
       <app-text-field class="md:col-span-2" id="employee-joined-on" name="joinedOn" label="Joined on" type="date" [(ngModel)]="draft.joinedOn" controlClass="rounded-xl border border-border px-3 py-2.5" />
+      @if (branchOptions.canOverrideAssignedBranch()) {
+      <app-select-field
+        class="md:col-span-6"
+        id="employee-branch"
+        name="branchId"
+        label="Branch (optional)"
+        [options]="[{ value: '', label: branchOptions.assignedBranchId() ? 'Use assigned branch' : 'No branch selected' }, ...branchOptions.options()]"
+        [placeholder]="branchOptions.loading() ? 'Loading branches…' : 'Choose a branch'"
+        [(ngModel)]="draft.branchId"
+        [disabled]="branchOptions.loading()"
+      />
+      @if (branchOptions.error()) {
+        <p class="text-sm text-secondary md:col-span-6" role="alert">{{ branchOptions.error() }}</p>
+      }
+      } @else {
+        <p class="text-sm text-muted md:col-span-6">Assigned branch: {{ branchOptions.assignedBranchLabel() }}</p>
+      }
       <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-6">
         <a routerLink="/hr/employees" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
         <button type="submit" [disabled]="employeeForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">

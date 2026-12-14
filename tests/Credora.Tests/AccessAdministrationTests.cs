@@ -180,10 +180,14 @@ public sealed class AccessAdministrationTests
 
         Assert.IsType<CreatedAtActionResult>(result.Result);
         var organization = await db.Organizations.SingleAsync();
+        var defaultBranch = await db.Branches.SingleAsync(x => x.OrganizationId == organization.Id);
         var ownerRole = await db.OrganizationRoles
             .Include(x => x.Permissions)
             .SingleAsync(x => x.OrganizationId == organization.Id && x.Code == "OWNER");
         Assert.Equal(7, organization.StaffSeatLimit);
+        Assert.Equal("MAIN", defaultBranch.Code);
+        Assert.Equal("Main Branch", defaultBranch.Name);
+        Assert.True(defaultBranch.IsActive);
         Assert.Equal("Organization Owner", ownerRole.Name);
         Assert.Equal(
             OrganizationPermissionCatalog.All.Order().ToArray(),

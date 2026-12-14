@@ -116,6 +116,10 @@ builder.Services.AddAuthorization(options =>
         .Build();
     options.AddPolicy(PermissionCodes.PlatformAdministrator, policy =>
         policy.RequireAuthenticatedUser().RequireClaim("platform_admin", "true"));
+    options.AddPolicy(PermissionCodes.BranchReadAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.BranchRead, PermissionCodes.BranchManage));
     options.AddPolicy(PermissionCodes.ShareProductAccess, policy =>
         policy.RequireAuthenticatedUser()
             .RequireClaim("organization_id")

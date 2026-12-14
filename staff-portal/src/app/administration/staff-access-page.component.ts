@@ -15,6 +15,7 @@ import {
   InvitationsApiService,
   OrganizationStaffSeatCapacity,
   OrganizationStaffAssignment,
+  OrganizationStaffBranch,
   OrganizationRoleSummary,
   OrganizationSummary,
   UpdateOrganizationRolePayload,
@@ -67,6 +68,14 @@ export class StaffAccessPageComponent {
   protected readonly organizations = signal<OrganizationSummary[]>([]);
   protected readonly roles = signal<OrganizationRoleSummary[]>([]);
   protected readonly assignments = signal<OrganizationStaffAssignment[]>([]);
+  protected readonly staffBranches = signal<OrganizationStaffBranch[]>([]);
+  protected readonly staffBranchOptions = computed(() => [
+    { value: '', label: 'No branch assigned' },
+    ...this.staffBranches().map((branch) => ({
+      value: branch.id,
+      label: `${branch.name} (${branch.code})`,
+    })),
+  ]);
   protected readonly organizationOptions = computed(() =>
     this.organizations().map((organization) => ({
       value: organization.id,
@@ -82,6 +91,7 @@ export class StaffAccessPageComponent {
   protected readonly loadingOrganizations = signal(true);
   protected readonly loadingRoles = signal(false);
   protected readonly loadingAssignments = signal(false);
+  protected readonly loadingStaffBranches = signal(false);
   protected readonly loadingCapacity = signal(false);
   protected readonly loadingOwnerPermissions = signal(false);
   protected readonly savingOwnerPermissions = signal(false);
@@ -98,6 +108,8 @@ export class StaffAccessPageComponent {
   protected editingRoleId = '';
   protected email = '';
   protected existingStaffEmail = '';
+  protected existingStaffBranchId = '';
+  protected invitationBranchId = '';
   protected existingOwnerEmail = '';
   protected displayName = '';
   protected roleDraft = { code: '', name: '' };
@@ -221,6 +233,9 @@ export class StaffAccessPageComponent {
     this.editingRoleName = '';
     this.roles.set([]);
     this.assignments.set([]);
+    this.staffBranches.set([]);
+    this.existingStaffBranchId = '';
+    this.invitationBranchId = '';
     this.capacity.set(null);
     this.ownerPermissions.set([]);
     this.editingRolePermissions.set([]);
@@ -233,6 +248,7 @@ export class StaffAccessPageComponent {
       }
       if (!this.isAdministrator()) {
         this.loadRoles(organizationId);
+        this.loadStaffBranches(organizationId);
         if (this.activeSection() === 'assignments') this.loadAssignments(organizationId);
       }
     }
@@ -337,6 +353,7 @@ export class StaffAccessPageComponent {
     this.api.updateAssignment(this.selectedOrganizationId, assignment.userId, {
       roleId: assignment.roleId,
       isActive: assignment.isActive,
+      branchId: assignment.branchId || null,
     }).pipe(finalize(() => this.updatingAssignmentId.set(null))).subscribe({
       next: (updated) => {
         this.assignments.update((items) =>
@@ -453,6 +470,7 @@ export class StaffAccessPageComponent {
       email: this.email.trim(),
       displayName: this.displayName.trim(),
       roleId: this.selectedRoleId,
+      branchId: this.invitationBranchId || null,
     };
     this.submittingInvitation.set(true);
     this.pageError.set(null);
@@ -461,7 +479,8 @@ export class StaffAccessPageComponent {
       next: (invitation) => {
         this.email = '';
         this.displayName = '';
-        form.resetForm({ email: '', displayName: '', roleId: this.selectedRoleId });
+        this.invitationBranchId = '';
+        form.resetForm({ email: '', displayName: '', roleId: this.selectedRoleId, branchId: '' });
         this.successMessage.set(`Invitation sent to ${invitation.email}.`);
         this.loadCapacity(this.selectedOrganizationId);
       },
@@ -485,6 +504,7 @@ export class StaffAccessPageComponent {
     const payload: AddExistingOrganizationStaffPayload = {
       email: this.existingStaffEmail.trim(),
       roleId: this.selectedRoleId,
+      branchId: this.existingStaffBranchId || null,
     };
     const organizationId = this.selectedOrganizationId;
     this.addingExistingStaff.set(true);
@@ -495,7 +515,8 @@ export class StaffAccessPageComponent {
       .subscribe({
         next: (assignment) => {
           this.existingStaffEmail = '';
-          form.resetForm({ existingStaffEmail: '', roleId: this.selectedRoleId });
+          this.existingStaffBranchId = '';
+          form.resetForm({ existingStaffEmail: '', roleId: this.selectedRoleId, branchId: '' });
           this.assignments.update((items) => [assignment, ...items]);
           this.successMessage.set(`${assignment.displayName} was added to this organization.`);
           this.loadCapacity(organizationId);
@@ -562,6 +583,22 @@ export class StaffAccessPageComponent {
       next: (assignments) => this.assignments.set(assignments),
       error: (error: unknown) => this.pageError.set(this.describeError(error)),
     });
+  }
+
+  private loadStaffBranches(organizationId: string): void {
+    this.loadingStaffBranches.set(true);
+    this.api.listStaffBranches(organizationId)
+      .pipe(finalize(() => this.loadingStaffBranches.set(false)))
+      .subscribe({
+        next: (branches) => {
+          if (this.selectedOrganizationId === organizationId) this.staffBranches.set(branches);
+        },
+        error: (error: unknown) => {
+          if (this.selectedOrganizationId === organizationId) {
+            this.pageError.set(this.describeError(error));
+          }
+        },
+      });
   }
 
   private describeError(error: unknown): string {

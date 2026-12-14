@@ -1,4 +1,5 @@
 using Credora.Domain.Accounting;
+using Credora.Domain.Organizations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using OrganizationEntity = Credora.Domain.Organizations.Organization;
@@ -18,6 +19,11 @@ public sealed class JournalVoucherConfiguration : IEntityTypeConfiguration<Journ
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(x => x.ReversalReason).HasMaxLength(500);
         builder.HasIndex(x => new { x.OrganizationId, x.TransactionDate });
+        builder.HasIndex(x => new { x.OrganizationId, x.BranchId });
+        builder.HasOne<Branch>().WithMany()
+            .HasForeignKey(x => new { x.BranchId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.OrganizationId, x.ReversalOfPostingId })
             .IsUnique()
             .HasFilter("\"ReversalOfPostingId\" IS NOT NULL");
@@ -69,6 +75,11 @@ public sealed class JournalPostingConfiguration : IEntityTypeConfiguration<Journ
         builder.HasIndex(x => new { x.OrganizationId, x.JournalVoucherId }).IsUnique();
         builder.HasIndex(x => new { x.OrganizationId, x.IdempotencyKey }).IsUnique();
         builder.HasIndex(x => new { x.OrganizationId, x.PostingDate });
+        builder.HasIndex(x => new { x.OrganizationId, x.BranchId });
+        builder.HasOne<Branch>().WithMany()
+            .HasForeignKey(x => new { x.BranchId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<OrganizationEntity>().WithMany()
             .HasForeignKey(x => x.OrganizationId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -90,6 +101,11 @@ public sealed class JournalLedgerEntryConfiguration : IEntityTypeConfiguration<J
         builder.Property(x => x.Description).HasMaxLength(150);
         builder.HasIndex(x => new { x.OrganizationId, x.JournalVoucherLineId }).IsUnique();
         builder.HasIndex(x => new { x.OrganizationId, x.ChartOfAccountId });
+        builder.HasIndex(x => new { x.OrganizationId, x.BranchId });
+        builder.HasOne<Branch>().WithMany()
+            .HasForeignKey(x => new { x.BranchId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<JournalVoucherLine>()
             .WithMany()
             .HasForeignKey(x => new { x.JournalVoucherLineId, x.OrganizationId })

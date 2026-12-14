@@ -4,4 +4,5 @@ public interface IOrganizationContext
 {
     Guid? OrganizationId { get; }
     bool HasOrganization { get; }
+    Guid? AssignedBranchId => null;
 }

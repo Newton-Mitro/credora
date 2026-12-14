@@ -26,30 +26,46 @@
   }
 
   <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <form #profileForm="ngForm" class="grid grid-cols-1 gap-4" (ngSubmit)="createCustomer(profileForm)">
-      <div class="grid gap-4 sm:grid-cols-[minmax(10rem,.35fr)_minmax(0,1.65fr)]">
+    <form #profileForm="ngForm" class="grid w-full grid-cols-1 gap-5" (ngSubmit)="createCustomer(profileForm)">
+      <div class="grid gap-4 sm:grid-cols-2">
         <app-select-field class="min-w-0" id="customer-type" name="customerType" label="Customer type" [options]="customerTypeOptions" [(ngModel)]="customerDraft.customerType" />
-
-      @if (customerDraft.customerType === CustomerType.Individual) {
-        <div class="grid min-w-0 gap-4 sm:grid-cols-2">
-          <app-text-field class="min-w-0" id="customer-first-name" name="firstName" label="First name" required maxlength="100" autocomplete="given-name" [(ngModel)]="customerDraft.firstName" />
-          <app-text-field class="min-w-0" id="customer-last-name" name="lastName" label="Last name" required maxlength="100" autocomplete="family-name" [(ngModel)]="customerDraft.lastName" />
-        </div>
-      } @else {
-        <app-text-field class="min-w-0" id="customer-organization-name" name="organizationName" label="Organization name" required maxlength="200" autocomplete="organization" [(ngModel)]="customerDraft.organizationName" />
-      }
+        @if (branchOptions.canOverrideAssignedBranch()) {
+          <div class="grid min-w-0 gap-2">
+            <app-select-field
+              class="min-w-0"
+              id="customer-branch"
+              name="branchId"
+              label="Branch"
+              [options]="branchSelectOptions()"
+              [placeholder]="branchOptions.loading() ? 'Loading branches…' : 'Choose a branch'"
+              [(ngModel)]="customerDraft.branchId"
+              [disabled]="branchOptions.loading()"
+            />
+            @if (branchOptions.error()) {
+              <p class="m-0 text-sm text-secondary" role="alert">{{ branchOptions.error() }}</p>
+            }
+          </div>
+        } @else {
+          <p class="m-0 self-end pb-2 text-sm text-muted">Assigned branch: {{ branchOptions.assignedBranchLabel() }}</p>
+        }
       </div>
 
       @if (customerDraft.customerType === CustomerType.Individual) {
-        <div class="grid gap-4 sm:grid-cols-[minmax(11rem,.45fr)_minmax(11rem,.55fr)_minmax(12rem,.7fr)]">
+        <div class="grid min-w-0 gap-4 md:grid-cols-2">
+          <app-text-field class="min-w-0" id="customer-first-name" name="firstName" label="First name" required maxlength="100" autocomplete="given-name" [(ngModel)]="customerDraft.firstName" />
+          <app-text-field class="min-w-0" id="customer-last-name" name="lastName" label="Last name" required maxlength="100" autocomplete="family-name" [(ngModel)]="customerDraft.lastName" />
+        </div>
+        <div class="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <app-text-field class="min-w-0" id="customer-date-of-birth" name="dateOfBirth" label="Date of birth" type="date" required [(ngModel)]="customerDraft.dateOfBirth" />
           <app-text-field class="min-w-0" id="customer-national-id" name="nationalId" label="National ID" maxlength="100" autocomplete="off" [(ngModel)]="customerDraft.nationalId" />
           <app-text-field class="min-w-0" id="customer-passport-number" name="passportNumber" label="Passport number (optional)" maxlength="100" autocomplete="off" [(ngModel)]="customerDraft.passportNumber" />
         </div>
         <app-textarea-field class="min-w-0" id="customer-address" name="address" label="Identity address" maxlength="300" [rows]="3" [(ngModel)]="customerDraft.address" />
+      } @else {
+        <app-text-field class="min-w-0" id="customer-organization-name" name="organizationName" label="Organization name" required maxlength="200" autocomplete="organization" [(ngModel)]="customerDraft.organizationName" />
       }
 
-      <div class="grid gap-4 sm:grid-cols-[minmax(0,1.4fr)_minmax(12rem,.6fr)]">
+      <div class="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(12rem,.6fr)]">
         <app-text-field class="min-w-0" id="customer-email" name="email" label="Email (optional)" type="email" maxlength="256" autocomplete="email" [(ngModel)]="customerDraft.email" />
         <app-text-field class="min-w-0" id="customer-phone" name="phone" label="Phone (optional)" type="tel" maxlength="40" autocomplete="tel" [(ngModel)]="customerDraft.phone" />
       </div>

@@ -18,7 +18,7 @@ import { BranchBusinessDay, BranchBusinessDaysApiService } from './branch-busine
   templateUrl: './branch-business-days-page.component.html',
 })
 export class BranchBusinessDaysPageComponent {
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly branchesApi = inject(BranchesApiService);
   private readonly api = inject(BranchBusinessDaysApiService);
   private readonly feedback = inject(UserFeedbackService);
@@ -39,7 +39,8 @@ export class BranchBusinessDaysPageComponent {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly canOpen = this.auth.hasActiveOrganizationPermission('branches.business-days.open');
   protected readonly canClose = this.auth.hasActiveOrganizationPermission('branches.business-days.close');
-  protected selectedBranchId = '';
+  protected readonly canManageBranches = this.auth.hasActiveOrganizationPermission('branches.manage');
+  protected selectedBranchId = this.auth.activeOrganizationBranchId() ?? '';
 
   constructor() {
     const successMessage = window.history.state?.successMessage;
@@ -63,7 +64,12 @@ export class BranchBusinessDaysPageComponent {
   protected load(): void {
     this.loading.set(true);
     this.errorMessage.set(null);
-    this.api.listPage(this.page(), this.pageSize, this.selectedBranchId)
+    this.api.listPage(
+      this.page(),
+      this.pageSize,
+      this.selectedBranchId,
+      this.canManageBranches && !this.selectedBranchId,
+    )
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (result) => {

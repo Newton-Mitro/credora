@@ -6,6 +6,7 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, map } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { BranchOptionsService } from '../shared/branch-options.service';
 import { CustomerSummary, CustomerType, CustomersApiService } from '../customers/customers-api.service';
 import { AppIconComponent } from '../shared/app-icon.component';
 import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
@@ -53,6 +54,7 @@ import {
 })
 export class LoanApplicationsPageComponent {
   private readonly auth = inject(AuthService);
+  protected readonly branchOptions = inject(BranchOptionsService);
   private readonly api = inject(LoanApplicationsApiService);
   private readonly customersApi = inject(CustomersApiService);
   private readonly productsApi = inject(LoanProductsApiService);
@@ -270,6 +272,7 @@ export class LoanApplicationsPageComponent {
       const canAssessRestructuringRequest = this.canAssessRestructuringRequest();
       const editId = this.editId();
       const generation = ++this.organizationGeneration;
+      this.branchOptions.load();
 
       this.applications.set([]);
       this.page.set(1);
@@ -900,6 +903,7 @@ export class LoanApplicationsPageComponent {
     const generation = this.organizationGeneration;
     const editingId = this.editingApplicationId();
     const payload: LoanApplicationPayload = {
+      branchId: this.draft.branchId,
       customerId: this.draft.customerId,
       loanProductId: this.draft.loanProductId,
       requestedAmount: Number(this.draft.requestedAmount),
@@ -1349,6 +1353,7 @@ export class LoanApplicationsPageComponent {
           if (this.isEditPage && application.status === LoanApplicationStatus.Draft) {
             this.editingApplicationId.set(application.id);
             this.draft = {
+              branchId: application.branchId ?? this.branchOptions.assignedBranchId(),
               customerId: application.customerId,
               loanProductId: application.loanProductId,
               requestedAmount: application.requestedAmount,
@@ -1422,7 +1427,13 @@ export class LoanApplicationsPageComponent {
   }
 
   private emptyDraft(): LoanApplicationPayload {
-    return { customerId: '', loanProductId: '', requestedAmount: 0, purpose: '' };
+    return {
+      branchId: this.branchOptions.assignedBranchId(),
+      customerId: '',
+      loanProductId: '',
+      requestedAmount: 0,
+      purpose: '',
+    };
   }
 
   private emptyAssessmentDraft(): {

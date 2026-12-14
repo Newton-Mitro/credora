@@ -27,6 +27,7 @@ export interface CreateOrganizationInvitationPayload {
   email: string;
   displayName: string;
   roleId: string;
+  branchId: string | null;
 }
 
 export interface OrganizationInvitationResponse {
@@ -64,6 +65,7 @@ export interface OrganizationStaffAssignment {
   roleId: string;
   roleCode: string;
   roleName: string;
+  branchId: string | null;
   isActive: boolean;
   userIsActive: boolean;
   emailConfirmed: boolean;
@@ -72,11 +74,19 @@ export interface OrganizationStaffAssignment {
 export interface UpdateOrganizationStaffAssignmentPayload {
   roleId: string;
   isActive: boolean;
+  branchId: string | null;
 }
 
 export interface AddExistingOrganizationStaffPayload {
   email: string;
   roleId: string;
+  branchId: string | null;
+}
+
+export interface OrganizationStaffBranch {
+  id: string;
+  code: string;
+  name: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -161,6 +171,12 @@ export class InvitationsApiService {
     );
   }
 
+  listStaffBranches(organizationId: string): Observable<OrganizationStaffBranch[]> {
+    return this.http.get<OrganizationStaffBranch[]>(
+      `/api/v1/organization-access/${organizationId}/branches`,
+    );
+  }
+
   updateAssignment(
     organizationId: string,
     userId: string,
@@ -194,7 +210,7 @@ export class InvitationsApiService {
 
   createOwnerInvitation(
     organizationId: string,
-    payload: Omit<CreateOrganizationInvitationPayload, 'roleId'>,
+    payload: Omit<CreateOrganizationInvitationPayload, 'roleId' | 'branchId'>,
   ): Observable<OrganizationInvitationResponse> {
     return this.http.post<OrganizationInvitationResponse>(
       `/api/v1/admin/organizations/${organizationId}/owner-invitation`,

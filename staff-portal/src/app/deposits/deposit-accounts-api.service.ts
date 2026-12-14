@@ -24,6 +24,7 @@ export interface DepositAccountOpeningDecision {
 
 export interface DepositAccount {
   id: string;
+  branchId: string | null;
   customerId: string;
   customerName: string;
   depositProductId: string;
@@ -51,8 +52,16 @@ export class DepositAccountsApiService {
     });
   }
 
-  open(customerId: string, depositProductId: string): Observable<DepositAccount> {
-    return this.http.post<DepositAccount>(this.baseUrl, { customerId, depositProductId });
+  open(
+    customerId: string,
+    depositProductId: string,
+    branchId: string | null,
+  ): Observable<DepositAccount> {
+    return this.http.post<DepositAccount>(this.baseUrl, {
+      customerId,
+      depositProductId,
+      branchId,
+    });
   }
 
   recordOpeningDecision(

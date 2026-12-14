@@ -11,4 +11,5 @@ public sealed record CustomerSummaryResponse(
     string? Email,
     string? Phone,
     CustomerStatus Status,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    Guid? BranchId = null);

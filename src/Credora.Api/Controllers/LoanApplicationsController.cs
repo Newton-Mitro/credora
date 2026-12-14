@@ -1,4 +1,5 @@
 using Credora.Api.Authorization;
+using Credora.Api.Branches;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
 using Credora.Domain.Loans;
@@ -107,6 +108,13 @@ public sealed class LoanApplicationsController(
         CancellationToken cancellationToken)
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!OrganizationBranchAssignment.CanSelect(request.BranchId, actor.AssignedBranchId, User))
+            return Forbid();
+        var branchId = OrganizationBranchAssignment.ForCreate(request.BranchId, actor.AssignedBranchId);
+        if (!await OrganizationBranchValidator.IsValidAsync(db, branchId, cancellationToken))
+        {
+            return BadRequest("The selected branch was not found in the active organization.");
+        }
         if (!IsValidAmount(request.RequestedAmount))
         {
             return BadRequest("Requested amount must be positive and have at most four decimal places.");
@@ -128,6 +136,7 @@ public sealed class LoanApplicationsController(
         var application = new LoanApplication
         {
             OrganizationId = organization.OrganizationId.Value,
+            BranchId = branchId,
             CustomerId = request.CustomerId,
             LoanProductId = product.Id,
             ApplicationNumber = $"LA-{Guid.NewGuid():N}".ToUpperInvariant(),
@@ -158,6 +167,20 @@ public sealed class LoanApplicationsController(
 
         var application = await db.LoanApplications.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (application is null) return NotFound();
+        if (!OrganizationBranchAssignment.CanSelect(
+                request.BranchId,
+                actor.AssignedBranchId,
+                User,
+                application.BranchId))
+            return Forbid();
+        var branchId = OrganizationBranchAssignment.ForUpdate(
+            request.BranchId,
+            application.BranchId,
+            actor.AssignedBranchId);
+        if (!await OrganizationBranchValidator.IsValidAsync(db, branchId, cancellationToken))
+        {
+            return BadRequest("The selected branch was not found in the active organization.");
+        }
         if (application.Status != LoanApplicationStatus.Draft) return Conflict("Only draft applications can be changed.");
 
         var customerExists = await db.Customers.AnyAsync(x => x.Id == request.CustomerId, cancellationToken);
@@ -192,6 +215,7 @@ public sealed class LoanApplicationsController(
                 product.CurrencyCode,
                 NormalizePurpose(request.Purpose),
                 policyVersionId);
+            application.BranchId = branchId;
         }
         catch (InvalidOperationException exception)
         {
@@ -973,7 +997,8 @@ public sealed class LoanApplicationsController(
                         request.Assessment.AssessedByUserId,
                         request.Assessment.AssessedAt)))
             .ToList(),
-        application.CreatedAt);
+        application.CreatedAt,
+        application.BranchId);
 
     private Task<LoanProductPolicyVersion?> GetEffectivePolicyVersionAsync(
         Guid loanProductId,

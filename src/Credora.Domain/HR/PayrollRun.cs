@@ -13,6 +13,7 @@ public enum PayrollRunStatus
 
 public sealed class PayrollRun : OrganizationScopedEntity
 {
+    public Guid? BranchId { get; set; }
     public string Reference { get; set; } = string.Empty;
     public DateOnly PeriodStart { get; set; }
     public DateOnly PeriodEnd { get; set; }

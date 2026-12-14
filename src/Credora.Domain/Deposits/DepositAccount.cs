@@ -5,6 +5,7 @@ namespace Credora.Domain.Deposits;
 
 public sealed class DepositAccount : OrganizationScopedEntity
 {
+    public Guid? BranchId { get; set; }
     public Guid CustomerId { get; set; }
     public Guid DepositProductId { get; set; }
     public Guid DepositProductPolicyVersionId { get; set; }

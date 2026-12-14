@@ -76,6 +76,7 @@ public sealed class OrganizationScopeMiddleware(RequestDelegate next)
         }
 
         organizationContext.SetOrganization(organizationId);
+        organizationContext.SetAssignedBranch(assignment.BranchId);
         if (context.User.Identity is ClaimsIdentity identity)
         {
             identity.AddClaim(new Claim("organization_id", organizationId.ToString()));

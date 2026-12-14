@@ -1,11 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppIconComponent } from '../shared/app-icon.component';
-import { OrganizationReportSummary, ReportsApiService } from './reports-api.service';
+import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
+import {
+  BranchReportOption,
+  BranchReportSummary,
+  OrganizationReportSummary,
+  ReportsApiService,
+} from './reports-api.service';
 
 interface SummaryMetric {
   label: string;
@@ -23,7 +30,7 @@ interface SummaryMetric {
 
 @Component({
   selector: 'app-reports-page',
-  imports: [AppIconComponent, DecimalPipe, RouterLink],
+  imports: [AppIconComponent, DecimalPipe, FormsModule, RouterLink, SelectFieldComponent],
   templateUrl: './reports-page.component.html',
 })
 export class ReportsPageComponent {
@@ -31,21 +38,42 @@ export class ReportsPageComponent {
   private readonly api = inject(ReportsApiService);
   private readonly refreshVersion = signal(0);
   private organizationGeneration = 0;
+  private branchListGeneration = 0;
+  private branchSummaryGeneration = 0;
 
   protected readonly summary = signal<OrganizationReportSummary | null>(null);
+  protected readonly branches = signal<BranchReportOption[]>([]);
+  protected readonly selectedBranchId = signal(this.auth.activeOrganizationBranchId() ?? '');
+  protected readonly branchSummary = signal<BranchReportSummary | null>(null);
   protected readonly loading = signal(false);
+  protected readonly branchListLoading = signal(false);
+  protected readonly branchLoading = signal(false);
   protected readonly exporting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly fromDate = signal('');
   protected readonly toDate = signal('');
   protected readonly exportError = signal<string | null>(null);
+  protected readonly branchOptions = computed<readonly SelectFieldOption[]>(() =>
+    [
+      { value: '', label: 'All branches' },
+      ...this.branches().map((branch) => ({
+        value: branch.id,
+        label: `${branch.name} (${branch.code})`,
+      })),
+    ],
+  );
   protected readonly activeOrganization = computed(() => {
     const organizationId = this.auth.activeOrganizationId();
+    const branchId = this.selectedBranchId();
     return this.auth.currentUser()?.organizations.find((organization) => organization.id === organizationId) ?? null;
   });
   protected readonly hasReportAccess = computed(() =>
     Boolean(this.auth.activeOrganizationId()) &&
     this.auth.hasActiveOrganizationPermission('reports.read'),
+  );
+  protected readonly hasBranchReportAccess = computed(() =>
+    Boolean(this.auth.activeOrganizationBranchId()) ||
+    this.auth.hasActiveOrganizationPermission('branches.manage'),
   );
   protected readonly canExport = computed(() =>
     this.auth.hasActiveOrganizationPermission('reports.export'),
@@ -99,6 +127,7 @@ export class ReportsPageComponent {
   constructor() {
     effect((onCleanup) => {
       const organizationId = this.auth.activeOrganizationId();
+      const branchId = this.selectedBranchId();
       this.refreshVersion();
       const generation = ++this.organizationGeneration;
       this.summary.set(null);
@@ -109,7 +138,10 @@ export class ReportsPageComponent {
       }
 
       this.loading.set(true);
-      const request = this.api.getOrganizationSummary()
+      const request = this.api.getOrganizationSummary(
+        branchId,
+        this.auth.hasActiveOrganizationPermission('branches.manage') && !branchId,
+      )
         .pipe(finalize(() => {
           if (generation === this.organizationGeneration) {
             this.loading.set(false);
@@ -129,6 +161,83 @@ export class ReportsPageComponent {
         });
       onCleanup(() => request.unsubscribe());
     });
+
+    effect((onCleanup) => {
+      const organizationId = this.auth.activeOrganizationId();
+      this.refreshVersion();
+      const generation = ++this.branchListGeneration;
+      this.branches.set([]);
+      this.selectedBranchId.set(this.auth.activeOrganizationBranchId() ?? '');
+      this.branchSummary.set(null);
+      if (!organizationId ||
+          !this.auth.hasActiveOrganizationPermission('reports.read') ||
+          !this.hasBranchReportAccess()) {
+        this.branchListLoading.set(false);
+        return;
+      }
+
+      this.branchListLoading.set(true);
+      const request = this.api.listBranches()
+        .pipe(finalize(() => {
+          if (generation === this.branchListGeneration) {
+            this.branchListLoading.set(false);
+          }
+        }))
+        .subscribe({
+          next: (branches) => {
+            if (generation !== this.branchListGeneration) return;
+            this.branches.set(branches);
+            this.selectedBranchId.set(this.auth.activeOrganizationBranchId() ?? '');
+          },
+          error: (error: unknown) => {
+            if (generation === this.branchListGeneration) {
+              this.errorMessage.set(this.describeError(error));
+            }
+          },
+        });
+      onCleanup(() => request.unsubscribe());
+    });
+
+    effect((onCleanup) => {
+      const organizationId = this.auth.activeOrganizationId();
+      const branchId = this.selectedBranchId();
+      this.refreshVersion();
+      const generation = ++this.branchSummaryGeneration;
+      this.branchSummary.set(null);
+      if (!organizationId ||
+          !this.auth.hasActiveOrganizationPermission('reports.read') ||
+          !this.hasBranchReportAccess()) {
+        this.branchLoading.set(false);
+        return;
+      }
+
+      this.branchLoading.set(true);
+      const request = (branchId
+        ? this.api.getBranchSummary(branchId)
+        : this.api.getAllBranchesSummary())
+        .pipe(finalize(() => {
+          if (generation === this.branchSummaryGeneration) {
+            this.branchLoading.set(false);
+          }
+        }))
+        .subscribe({
+          next: (summary) => {
+            if (generation === this.branchSummaryGeneration) {
+              this.branchSummary.set(summary);
+            }
+          },
+          error: (error: unknown) => {
+            if (generation === this.branchSummaryGeneration) {
+              this.errorMessage.set(this.describeError(error));
+            }
+          },
+        });
+      onCleanup(() => request.unsubscribe());
+    });
+  }
+
+  protected selectBranch(branchId: string): void {
+    this.selectedBranchId.set(branchId);
   }
 
   protected metricValue(key: SummaryMetric['value']): string {
@@ -175,7 +284,12 @@ export class ReportsPageComponent {
     const generation = this.organizationGeneration;
     const organizationId = this.auth.activeOrganizationId();
     this.exporting.set(true);
-    this.api.exportTrialBalance(this.fromDate(), this.toDate())
+    this.api.exportTrialBalance(
+      this.fromDate(),
+      this.toDate(),
+      this.selectedBranchId(),
+      this.auth.hasActiveOrganizationPermission('branches.manage') && !this.selectedBranchId(),
+    )
       .pipe(finalize(() => {
         if (generation === this.organizationGeneration &&
             organizationId === this.auth.activeOrganizationId()) {
@@ -214,6 +328,6 @@ export class ReportsPageComponent {
     if (error instanceof HttpErrorResponse && typeof error.error === 'string') {
       return error.error;
     }
-    return 'The organization report summary could not be loaded.';
+    return 'The report could not be loaded.';
   }
 }

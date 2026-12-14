@@ -61,6 +61,23 @@
             class="min-w-0"
           />
         }
+        @if (branchOptions.canOverrideAssignedBranch()) {
+        <app-select-field
+          id="deposit-account-branch"
+          name="branchId"
+          label="Branch (optional)"
+          [options]="[{ value: '', label: branchOptions.assignedBranchId() ? 'Use assigned branch' : 'No branch selected' }, ...branchOptions.options()]"
+          [placeholder]="branchOptions.loading() ? 'Loading branches…' : 'Choose a branch'"
+          [(ngModel)]="branchIdDraft"
+          [disabled]="branchOptions.loading()"
+          class="min-w-0"
+        />
+        @if (branchOptions.error()) {
+          <p class="text-sm text-secondary" role="alert">{{ branchOptions.error() }}</p>
+        }
+        } @else {
+          <p class="text-sm text-muted">Assigned branch: {{ branchOptions.assignedBranchLabel() }}</p>
+        }
         @if (selectedProduct(); as product) {
           <div class="rounded-xl border border-border bg-background px-4 py-3 text-sm">
             <p class="m-0 font-medium">Opening balance: {{ product.currencyCode }} 0.00</p>

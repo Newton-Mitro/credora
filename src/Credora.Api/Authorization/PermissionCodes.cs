@@ -5,6 +5,7 @@ public static class PermissionCodes
     public const string PlatformAdministrator = "platform-admin";
     public const string OrganizationStaffManage = "organization.staff.manage";
     public const string BranchRead = "branches.read";
+    public const string BranchReadAccess = "branches.read-access";
     public const string BranchManage = "branches.manage";
     public const string BranchBusinessDaysRead = "branches.business-days.read";
     public const string BranchBusinessDaysOpen = "branches.business-days.open";

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Credora.Api.Authorization;
+using Credora.Api.Branches;
 using Credora.Api.Contracts;
 using Credora.Api.Email;
 using Credora.Infrastructure.Data;
@@ -58,7 +59,8 @@ public sealed class OrganizationInvitationsController(
             request.Email,
             request.DisplayName,
             isOwner: true,
-            cancellationToken);
+            branchId: null,
+            cancellationToken: cancellationToken);
     }
 
     [HttpPost("organization-access/{organizationId:guid}/invitations")]
@@ -69,6 +71,10 @@ public sealed class OrganizationInvitationsController(
         CancellationToken cancellationToken)
     {
         if (organizationContext.OrganizationId != organizationId) return NotFound();
+        if (!await OrganizationBranchValidator.IsValidAsync(db, request.BranchId, cancellationToken))
+        {
+            return BadRequest("The selected branch was not found in the active organization.");
+        }
 
         var role = await db.OrganizationRoles
             .SingleOrDefaultAsync(x => x.Id == request.RoleId, cancellationToken);
@@ -81,7 +87,8 @@ public sealed class OrganizationInvitationsController(
             request.Email,
             request.DisplayName,
             isOwner: false,
-            cancellationToken);
+            branchId: request.BranchId,
+            cancellationToken: cancellationToken);
     }
 
     private async Task<IActionResult> CreateInvitationAsync(
@@ -90,6 +97,7 @@ public sealed class OrganizationInvitationsController(
         string emailAddress,
         string displayName,
         bool isOwner,
+        Guid? branchId,
         CancellationToken cancellationToken)
     {
         if (!emailDelivery.IsConfigured)
@@ -115,6 +123,7 @@ public sealed class OrganizationInvitationsController(
             NormalizedEmail = normalizedEmail,
             DisplayName = displayName.Trim(),
             RoleId = role.Id,
+            BranchId = branchId,
             TokenHash = HashToken(token),
             ExpiresAt = now.Add(InvitationLifetime)
         };

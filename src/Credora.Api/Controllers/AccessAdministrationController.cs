@@ -1,4 +1,5 @@
 using Credora.Api.Authorization;
+using Credora.Api.Branches;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
 using Credora.Infrastructure.Data;
@@ -151,11 +152,28 @@ public sealed class AccessAdministrationController(
                 x.RoleId,
                 x.Role.Code,
                 x.Role.Name,
+                x.BranchId,
                 x.IsActive,
                 x.User.IsActive,
                 x.User.EmailConfirmed))
             .ToListAsync(cancellationToken);
         return Ok(assignments);
+    }
+
+    [HttpGet("branches")]
+    public async Task<ActionResult<IReadOnlyList<OrganizationStaffBranchOption>>> GetBranches(
+        Guid organizationId,
+        CancellationToken cancellationToken)
+    {
+        if (organizationContext.OrganizationId != organizationId) return NotFound();
+        if (!await db.Organizations.AnyAsync(x => x.Id == organizationId, cancellationToken)) return NotFound();
+        organizationContext.SetOrganization(organizationId);
+
+        return Ok(await db.Branches.AsNoTracking()
+            .Where(x => x.IsActive)
+            .OrderBy(x => x.Name)
+            .Select(x => new OrganizationStaffBranchOption(x.Id, x.Code, x.Name))
+            .ToListAsync(cancellationToken));
     }
 
     [HttpPut("assignments/{userId:guid}")]
@@ -168,6 +186,10 @@ public sealed class AccessAdministrationController(
         if (organizationContext.OrganizationId != organizationId) return NotFound();
         if (!await db.Organizations.AnyAsync(x => x.Id == organizationId, cancellationToken)) return NotFound();
         organizationContext.SetOrganization(organizationId);
+        if (!await OrganizationBranchValidator.IsValidAsync(db, request.BranchId, cancellationToken))
+        {
+            return BadRequest("The selected branch was not found in the active organization.");
+        }
 
         var assignment = await db.OrganizationUserAssignments
             .Include(x => x.User)
@@ -177,13 +199,24 @@ public sealed class AccessAdministrationController(
                 cancellationToken);
         if (assignment is null) return NotFound("Staff assignment was not found in the organization.");
 
-        var role = await db.OrganizationRoles.SingleOrDefaultAsync(
-            x => x.Id == request.RoleId && x.OrganizationId == organizationId,
-            cancellationToken);
-        if (role is null) return NotFound("Role was not found in the organization.");
-        if (assignment.Role.Code == "OWNER" || role.Code == "OWNER")
+        var role = assignment.Role;
+        if (role.Code == "OWNER")
         {
-            return Conflict("The organization owner role can only be assigned through the owner invitation process.");
+            if (request.RoleId != role.Id || request.IsActive != assignment.IsActive)
+            {
+                return Conflict("The organization owner role and access status are managed by the platform.");
+            }
+        }
+        else
+        {
+            role = await db.OrganizationRoles.SingleOrDefaultAsync(
+                x => x.Id == request.RoleId && x.OrganizationId == organizationId,
+                cancellationToken);
+            if (role is null) return NotFound("Role was not found in the organization.");
+            if (role.Code == "OWNER")
+            {
+                return Conflict("The organization owner role can only be assigned through the owner invitation process.");
+            }
         }
 
         if (request.IsActive && (!assignment.User.IsActive || !assignment.User.EmailConfirmed))
@@ -194,6 +227,7 @@ public sealed class AccessAdministrationController(
         assignment.RoleId = role.Id;
         assignment.Role = role;
         assignment.IsActive = request.IsActive;
+        assignment.BranchId = request.BranchId;
         await db.SaveChangesAsync(cancellationToken);
 
         return Ok(new OrganizationStaffAssignmentResponse(
@@ -203,6 +237,7 @@ public sealed class AccessAdministrationController(
             role.Id,
             role.Code,
             role.Name,
+            assignment.BranchId,
             assignment.IsActive,
             assignment.User.IsActive,
             assignment.User.EmailConfirmed));
@@ -217,6 +252,10 @@ public sealed class AccessAdministrationController(
         if (organizationContext.OrganizationId != organizationId) return NotFound();
         if (!await db.Organizations.AnyAsync(x => x.Id == organizationId, cancellationToken)) return NotFound();
         organizationContext.SetOrganization(organizationId);
+        if (!await OrganizationBranchValidator.IsValidAsync(db, request.BranchId, cancellationToken))
+        {
+            return BadRequest("The selected branch was not found in the active organization.");
+        }
 
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
         var user = await db.Users.IgnoreQueryFilters()
@@ -254,6 +293,7 @@ public sealed class AccessAdministrationController(
             OrganizationId = organizationId,
             UserId = user.Id,
             RoleId = role.Id,
+            BranchId = request.BranchId,
             IsActive = true
         };
         db.OrganizationUserAssignments.Add(assignment);
@@ -266,6 +306,7 @@ public sealed class AccessAdministrationController(
             role.Id,
             role.Code,
             role.Name,
+            assignment.BranchId,
             true,
             user.IsActive,
             user.EmailConfirmed));

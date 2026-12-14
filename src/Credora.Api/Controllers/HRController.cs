@@ -1,5 +1,6 @@
 using System.Globalization;
 using Credora.Api.Authorization;
+using Credora.Api.Branches;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
 using Credora.Domain.HR;
@@ -30,6 +31,13 @@ public sealed class HRController(
     public async Task<ActionResult<Employee>> CreateEmployee(CreateEmployeeRequest request, CancellationToken cancellationToken)
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!OrganizationBranchAssignment.CanSelect(request.BranchId, actor.AssignedBranchId, User))
+            return Forbid();
+        var branchId = OrganizationBranchAssignment.ForCreate(request.BranchId, actor.AssignedBranchId);
+        if (!await OrganizationBranchValidator.IsValidAsync(db, branchId, cancellationToken))
+        {
+            return BadRequest("The selected branch was not found in the active organization.");
+        }
         var number = request.EmployeeNumber.Trim().ToUpperInvariant();
         var name = request.DisplayName.Trim();
         if (number.Length is < 2 or > 30 || name.Length is < 2 or > 200)
@@ -40,6 +48,7 @@ public sealed class HRController(
         var employee = new Employee
         {
             OrganizationId = organization.OrganizationId.Value,
+            BranchId = branchId,
             EmployeeNumber = number,
             DisplayName = name,
             UserId = request.UserId,
@@ -154,6 +163,13 @@ public sealed class HRController(
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
         if (!actor.UserId.HasValue) return Unauthorized();
+        if (!OrganizationBranchAssignment.CanSelect(request.BranchId, actor.AssignedBranchId, User))
+            return Forbid();
+        var branchId = OrganizationBranchAssignment.ForCreate(request.BranchId, actor.AssignedBranchId);
+        if (!await OrganizationBranchValidator.IsValidAsync(db, branchId, cancellationToken))
+        {
+            return BadRequest("The selected branch was not found in the active organization.");
+        }
         if (request.IdempotencyKey == Guid.Empty || request.PeriodEnd < request.PeriodStart)
             return BadRequest("Provide a valid period and idempotency key.");
 
@@ -172,6 +188,7 @@ public sealed class HRController(
         var run = new PayrollRun
         {
             OrganizationId = organization.OrganizationId.Value,
+            BranchId = branchId,
             Reference = $"PAYRUN-{Guid.NewGuid():N}".ToUpperInvariant(),
             PeriodStart = request.PeriodStart,
             PeriodEnd = request.PeriodEnd,

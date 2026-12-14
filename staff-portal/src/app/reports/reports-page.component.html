@@ -56,6 +56,93 @@
       </button>
     </div>
 
+    @if (hasBranchReportAccess()) {
+    <section class="mb-5 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm" aria-label="Branch report">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-gradient-to-r from-accent/60 via-surface to-background px-5 py-4">
+        <div>
+          <p class="mb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-primary">Branch activity</p>
+          <h2 class="m-0 text-base font-semibold">Branch-wise report</h2>
+          <p class="mb-0 mt-1 text-xs text-muted">Teller sessions, cash transactions, and transfers across all branches or one selected branch.</p>
+        </div>
+        @if (branches().length > 0 && auth.hasActiveOrganizationPermission('branches.manage')) {
+          <app-select-field
+            class="w-full sm:w-72"
+            id="report-branch"
+            name="reportBranch"
+            label="Branch"
+            [options]="branchOptions()"
+            [ngModel]="selectedBranchId()"
+            [searchable]="false"
+            (ngModelChange)="selectBranch($event)"
+          />
+        }
+      </div>
+
+      @if (branches().length === 0 && !branchListLoading() && !branchSummary() && !branchLoading()) {
+        <div class="grid min-h-36 place-items-center px-5 text-center text-sm text-muted">
+          No active branches are available for this organization.
+        </div>
+      } @else if (branchLoading() && !branchSummary()) {
+        <div class="grid min-h-36 place-items-center px-5 text-sm text-muted">Loading branch report…</div>
+      } @else if (branchSummary(); as branch) {
+        <div class="p-5">
+          <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="m-0 text-sm font-semibold">{{ branch.branchName }}</p>
+              @if (branch.branchCode) {
+                <p class="mb-0 mt-1 font-mono text-[11px] text-muted">{{ branch.branchCode }}</p>
+              }
+            </div>
+            <span class="rounded-full border border-primary/15 bg-accent px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">{{ selectedBranchId() ? 'Selected branch' : 'All branches' }}</span>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <article class="rounded-xl border border-border bg-background/50 p-4">
+              <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Business days</p>
+              <p class="mb-0 mt-2 text-2xl font-semibold">{{ branch.businessDayCount }}</p>
+              <p class="mb-0 mt-1 text-xs text-muted">{{ branch.openBusinessDayCount }} open</p>
+            </article>
+            <article class="rounded-xl border border-border bg-background/50 p-4">
+              <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Teller sessions</p>
+              <p class="mb-0 mt-2 text-2xl font-semibold">{{ branch.tellerSessionCount }}</p>
+              <p class="mb-0 mt-1 text-xs text-muted">{{ branch.openTellerSessionCount }} open</p>
+            </article>
+            <article class="rounded-xl border border-border bg-background/50 p-4">
+              <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Cash transactions</p>
+              <p class="mb-0 mt-2 text-2xl font-semibold">{{ branch.cashTransactionCount }}</p>
+              <p class="mb-0 mt-1 text-xs text-muted">{{ branch.pendingCashTransactionCount }} pending · {{ branch.postedCashTransactionCount }} posted</p>
+            </article>
+            <article class="rounded-xl border border-border bg-background/50 p-4">
+              <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Cash transfers</p>
+              <p class="mb-0 mt-2 text-2xl font-semibold">{{ branch.cashTransferCount }}</p>
+              <p class="mb-0 mt-1 text-xs text-muted">{{ branch.pendingCashTransferCount }} pending · {{ branch.acceptedCashTransferCount }} accepted</p>
+            </article>
+          </div>
+
+          <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <article class="rounded-xl border border-success/20 bg-success/10 p-4">
+              <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Posted deposits</p>
+              <p class="mb-0 mt-2 text-lg font-semibold text-success">{{ formatAmount(branch.postedDepositAmount) }}</p>
+            </article>
+            <article class="rounded-xl border border-secondary/20 bg-secondary/10 p-4">
+              <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Posted withdrawals</p>
+              <p class="mb-0 mt-2 text-lg font-semibold">{{ formatAmount(branch.postedWithdrawalAmount) }}</p>
+            </article>
+            <article class="rounded-xl border border-primary/15 bg-accent/60 p-4">
+              <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Accepted transfer amount</p>
+              <p class="mb-0 mt-2 text-lg font-semibold text-primary">{{ formatAmount(branch.acceptedCashTransferAmount) }}</p>
+            </article>
+            <article class="rounded-xl border border-border bg-background/50 p-4">
+              <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Rejected transactions</p>
+              <p class="mb-0 mt-2 text-lg font-semibold">{{ branch.rejectedCashTransactionCount }}</p>
+              <p class="mb-0 mt-1 text-xs text-muted">{{ branch.cancelledCashTransferCount }} cancelled transfers</p>
+            </article>
+          </div>
+        </div>
+      }
+    </section>
+    }
+
     @if (errorMessage()) {
       <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">
         <span>{{ errorMessage() }}</span>

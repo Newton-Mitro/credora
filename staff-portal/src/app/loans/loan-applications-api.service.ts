@@ -135,6 +135,7 @@ export interface LoanApplicationRestructuringAssessment {
 
 export interface LoanApplication {
   id: string;
+  branchId: string | null;
   customerId: string;
   loanProductId: string;
   loanProductPolicyVersionId: string | null;
@@ -158,6 +159,7 @@ export interface LoanApplication {
 }
 
 export interface LoanApplicationPayload {
+  branchId: string | null;
   customerId: string;
   loanProductId: string;
   requestedAmount: number;

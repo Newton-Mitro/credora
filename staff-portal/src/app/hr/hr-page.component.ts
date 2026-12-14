@@ -3,18 +3,21 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { BranchOptionsService } from '../shared/branch-options.service';
+import { SelectFieldComponent } from '../shared/forms/select-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { Employee, HrApiService, PayrollRun } from './hr-api.service';
 
 @Component({
   selector: 'app-hr-page',
-  imports: [FormsModule, RouterLink, TextFieldComponent],
+  imports: [FormsModule, RouterLink, SelectFieldComponent, TextFieldComponent],
   templateUrl: './hr-page.component.html',
 })
 export class HrPageComponent {
   private readonly auth = inject(AuthService);
   private readonly api = inject(HrApiService);
   private readonly route = inject(ActivatedRoute);
+  protected readonly branchOptions = inject(BranchOptionsService);
   protected readonly employees = signal<Employee[]>([]);
   protected readonly payrollRuns = signal<PayrollRun[]>([]);
   protected readonly activeSection = signal<'employees' | 'payroll'>('employees');
@@ -40,7 +43,12 @@ export class HrPageComponent {
   protected readonly canRead = computed(() =>
     this.activeSection() === 'employees' ? this.canReadEmployees() : this.canReadPayroll(),
   );
-  protected payrollDraft = { periodStart: '', periodEnd: '', notes: '' };
+  protected payrollDraft = {
+    periodStart: '',
+    periodEnd: '',
+    notes: '',
+    branchId: this.branchOptions.assignedBranchId(),
+  };
 
   constructor() {
     if (this.route.snapshot.data['section'] === 'payroll') {
@@ -51,6 +59,7 @@ export class HrPageComponent {
     }
     effect(() => {
       const organizationId = this.auth.activeOrganizationId();
+      this.branchOptions.load();
       if (organizationId && this.canRead()) this.load();
       else {
         this.employees.set([]);
@@ -69,10 +78,16 @@ export class HrPageComponent {
       periodEnd: this.payrollDraft.periodEnd,
       idempotencyKey: crypto.randomUUID(),
       notes: this.payrollDraft.notes || null,
+      branchId: this.payrollDraft.branchId,
     }).pipe(finalize(() => this.isSaving.set(false))).subscribe({
       next: (run) => {
         this.payrollRuns.update((items) => [run, ...items]);
-        this.payrollDraft = { periodStart: '', periodEnd: '', notes: '' };
+        this.payrollDraft = {
+          periodStart: '',
+          periodEnd: '',
+          notes: '',
+          branchId: this.branchOptions.assignedBranchId(),
+        };
         this.success.set('Payroll run created as draft.');
       },
       error: (error) => this.error.set(this.describeError(error)),

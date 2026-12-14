@@ -1,5 +1,6 @@
 using Credora.Domain.Customers;
 using Credora.Domain.Deposits;
+using Credora.Domain.Organizations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -21,6 +22,11 @@ public sealed class DepositAccountConfiguration : IEntityTypeConfiguration<Depos
         builder.HasIndex(x => new { x.OrganizationId, x.AccountReference }).IsUnique();
         builder.HasIndex(x => new { x.OrganizationId, x.CustomerId, x.CreatedAt });
         builder.HasIndex(x => new { x.OrganizationId, x.Status, x.CreatedAt });
+        builder.HasIndex(x => new { x.OrganizationId, x.BranchId });
+        builder.HasOne<Branch>().WithMany()
+            .HasForeignKey(x => new { x.BranchId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.Customer).WithMany()
             .HasForeignKey(x => new { x.CustomerId, x.OrganizationId })
             .HasPrincipalKey(x => new { x.Id, x.OrganizationId })

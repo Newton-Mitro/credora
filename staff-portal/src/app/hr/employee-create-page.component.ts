@@ -4,18 +4,21 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { BranchOptionsService } from '../shared/branch-options.service';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
+import { SelectFieldComponent } from '../shared/forms/select-field.component';
 import { HrApiService } from './hr-api.service';
 
 @Component({
   selector: 'app-employee-create-page',
-  imports: [FormsModule, RouterLink, TextFieldComponent],
+  imports: [FormsModule, RouterLink, SelectFieldComponent, TextFieldComponent],
   templateUrl: './employee-create-page.component.html',
 })
 export class EmployeeCreatePageComponent {
   private readonly auth = inject(AuthService);
   private readonly api = inject(HrApiService);
   private readonly router = inject(Router);
+  protected readonly branchOptions = inject(BranchOptionsService);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly canManage = signal(
@@ -27,7 +30,12 @@ export class EmployeeCreatePageComponent {
     email: '',
     phone: '',
     joinedOn: '',
+    branchId: this.branchOptions.assignedBranchId(),
   };
+
+  constructor() {
+    this.branchOptions.load();
+  }
 
   protected create(form: NgForm): void {
     if (form.invalid || !this.canManage() || this.saving()) {
@@ -44,6 +52,7 @@ export class EmployeeCreatePageComponent {
       email: this.draft.email || null,
       phone: this.draft.phone || null,
       joinedOn: this.draft.joinedOn || null,
+      branchId: this.draft.branchId,
     }).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => this.router.navigate(['/hr/employees'], {
         state: { successMessage: 'Employee created.' },

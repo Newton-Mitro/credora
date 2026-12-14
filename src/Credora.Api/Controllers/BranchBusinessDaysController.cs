@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using Credora.Api.Authorization;
+using Credora.Api.Branches;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
 using Credora.Domain.Organizations;
@@ -26,7 +27,8 @@ public sealed class BranchBusinessDaysController(
     public async Task<ActionResult<PagedResponse<BranchBusinessDayResponse>>> GetPaged(
         [FromQuery] PaginationQuery pagination,
         [FromQuery] Guid? branchId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] bool includeAllBranches = false)
     {
         if (!organization.OrganizationId.HasValue)
         {
@@ -36,6 +38,11 @@ public sealed class BranchBusinessDaysController(
         {
             return BadRequest(PaginationQuery.InvalidMessage);
         }
+        if (!OrganizationBranchAssignment.TryResolveFilter(
+                branchId, includeAllBranches, actor.AssignedBranchId, User, out var effectiveBranchId))
+        {
+            return Forbid();
+        }
 
         var query =
             from businessDay in db.BranchBusinessDays.AsNoTracking()
@@ -43,9 +50,9 @@ public sealed class BranchBusinessDaysController(
                 on new { businessDay.BranchId, businessDay.OrganizationId }
                 equals new { BranchId = branch.Id, branch.OrganizationId }
             select new { BusinessDay = businessDay, Branch = branch };
-        if (branchId.HasValue)
+        if (effectiveBranchId.HasValue)
         {
-            query = query.Where(x => x.BusinessDay.BranchId == branchId.Value);
+            query = query.Where(x => x.BusinessDay.BranchId == effectiveBranchId.Value);
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
@@ -131,13 +138,18 @@ public sealed class BranchBusinessDaysController(
         {
             return Unauthorized();
         }
-        if (request.BranchId == Guid.Empty || request.BusinessDate == default)
+        if (!OrganizationBranchAssignment.CanSelect(request.BranchId, actor.AssignedBranchId, User))
         {
-            return BadRequest("A branch and business date are required.");
+            return Forbid();
+        }
+        var branchId = OrganizationBranchAssignment.ForCreate(request.BranchId, actor.AssignedBranchId);
+        if (!branchId.HasValue || branchId == Guid.Empty || request.BusinessDate == default)
+        {
+            return BadRequest("Assign this staff member to a branch and provide a business date.");
         }
 
         var branch = await db.Branches
-            .SingleOrDefaultAsync(x => x.Id == request.BranchId && x.IsActive, cancellationToken);
+            .SingleOrDefaultAsync(x => x.Id == branchId.Value && x.IsActive, cancellationToken);
         if (branch is null)
         {
             return NotFound("The active branch was not found in this organization.");
@@ -147,14 +159,14 @@ public sealed class BranchBusinessDaysController(
         try
         {
             if (await db.BranchBusinessDays.AnyAsync(
-                    x => x.BranchId == request.BranchId && !x.IsClosed,
+                    x => x.BranchId == branchId.Value && !x.IsClosed,
                     cancellationToken))
             {
                 return Conflict("Close the current branch business day before opening another.");
             }
 
             var latestDate = await db.BranchBusinessDays
-                .Where(x => x.BranchId == request.BranchId)
+                .Where(x => x.BranchId == branchId.Value)
                 .Select(x => (DateOnly?)x.BusinessDate)
                 .MaxAsync(cancellationToken);
             if (latestDate.HasValue && request.BusinessDate <= latestDate.Value)

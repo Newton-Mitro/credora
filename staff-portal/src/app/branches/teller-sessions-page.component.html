@@ -25,7 +25,11 @@
       <h2 class="m-0 text-sm font-semibold">Filter history</h2>
       <p class="mb-0 mt-1 text-xs text-muted">View sessions for a specific branch or all branches.</p>
     </div>
-    <app-select-field class="w-full sm:max-w-sm" id="teller-filter-branch" name="filterBranchId" label="Branch" [options]="branchOptions()" [(ngModel)]="selectedBranchId" (ngModelChange)="changeBranch()" />
+    @if (canManageBranches) {
+      <app-select-field class="w-full sm:max-w-sm" id="teller-filter-branch" name="filterBranchId" label="Branch" [options]="branchOptions()" [(ngModel)]="selectedBranchId" (ngModelChange)="changeBranch()" />
+    } @else {
+      <p class="m-0 text-sm text-muted">Showing your assigned branch.</p>
+    }
   </section>
 }
 @if (activeOperation() === 'sessions') {

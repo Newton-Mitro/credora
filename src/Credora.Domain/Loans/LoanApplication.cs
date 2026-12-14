@@ -4,6 +4,7 @@ namespace Credora.Domain.Loans;
 
 public sealed class LoanApplication : OrganizationScopedEntity
 {
+    public Guid? BranchId { get; set; }
     public Guid CustomerId { get; set; }
     public Guid LoanProductId { get; set; }
     public Guid? LoanProductPolicyVersionId { get; private set; }

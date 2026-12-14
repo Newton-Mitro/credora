@@ -25,6 +25,7 @@ export interface JournalVoucherLine {
 
 export interface JournalVoucher {
   id: string;
+  branchId: string | null;
   transactionDate: string;
   description: string;
   reference: string | null;
@@ -50,6 +51,7 @@ export interface JournalVoucherLinePayload {
 }
 
 export interface JournalVoucherPayload {
+  branchId: string | null;
   transactionDate: string;
   description: string;
   reference: string | null;
@@ -59,6 +61,7 @@ export interface JournalVoucherPayload {
 export interface JournalVoucherPostingPayload {
   postingDate: string;
   idempotencyKey: string;
+  branchId: string | null;
 }
 
 export interface JournalVoucherReversalPayload {

@@ -12,17 +12,20 @@ public sealed record CreateJournalVoucherRequest(
     DateOnly TransactionDate,
     string Description,
     string? Reference,
-    IReadOnlyList<JournalVoucherLineRequest> Lines);
+    IReadOnlyList<JournalVoucherLineRequest> Lines,
+    Guid? BranchId = null);
 
 public sealed record UpdateJournalVoucherRequest(
     DateOnly TransactionDate,
     string Description,
     string? Reference,
-    IReadOnlyList<JournalVoucherLineRequest> Lines);
+    IReadOnlyList<JournalVoucherLineRequest> Lines,
+    Guid? BranchId = null);
 
 public sealed record PostJournalVoucherRequest(
     DateOnly PostingDate,
-    Guid IdempotencyKey);
+    Guid IdempotencyKey,
+    Guid? BranchId = null);
 
 public sealed record CreateJournalVoucherReversalRequest(
     DateOnly TransactionDate,
@@ -53,4 +56,5 @@ public sealed record JournalVoucherResponse(
     JournalVoucherStatus? ReversalVoucherStatus,
     string TotalDebits,
     string TotalCredits,
-    IReadOnlyList<JournalVoucherLineResponse> Lines);
+    IReadOnlyList<JournalVoucherLineResponse> Lines,
+    Guid? BranchId = null);

@@ -24,7 +24,11 @@
 } @else {
   <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
     <form #openForm="ngForm" class="grid gap-4 md:grid-cols-[minmax(0,1.5fr)_minmax(180px,.65fr)]" (ngSubmit)="open(openForm)">
-      <app-select-field id="business-day-branch" name="branchId" label="Branch" [options]="activeBranchOptions()" [(ngModel)]="selectedBranchId" required placeholder="Choose a branch" />
+      @if (canOverrideBranch) {
+        <app-select-field id="business-day-branch" name="branchId" label="Branch" [options]="activeBranchOptions()" [(ngModel)]="selectedBranchId" required placeholder="Choose a branch" />
+      } @else {
+        <p class="m-0 self-center text-sm text-muted">Assigned branch: {{ assignedBranchId() ? assignedBranchName() : 'No branch assigned' }}</p>
+      }
       <app-text-field id="business-day-date" name="businessDate" label="Business date" type="date" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" [(ngModel)]="businessDate" required />
       <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
         <a routerLink="/branches/business-days" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>

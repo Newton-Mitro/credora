@@ -20,6 +20,8 @@ export class BranchBusinessDayOpenPageComponent {
   private readonly api = inject(BranchBusinessDaysApiService);
   private readonly router = inject(Router);
   protected readonly canOpen = this.auth.hasActiveOrganizationPermission('branches.business-days.open');
+  protected readonly canOverrideBranch = this.auth.hasActiveOrganizationPermission('branches.manage');
+  protected readonly assignedBranchId = computed(() => this.auth.activeOrganizationBranchId());
   protected readonly branches = signal<Branch[]>([]);
   protected readonly loadingBranches = signal(true);
   protected readonly saving = signal(false);
@@ -29,7 +31,11 @@ export class BranchBusinessDayOpenPageComponent {
       .filter((branch) => branch.isActive)
       .map((branch) => ({ value: branch.id, label: `${branch.code} — ${branch.name}` })),
   );
-  protected selectedBranchId = '';
+  protected readonly assignedBranchName = computed(() => {
+    const branchId = this.assignedBranchId();
+    return this.branches().find((branch) => branch.id === branchId)?.name ?? 'Assigned branch';
+  });
+  protected selectedBranchId = this.auth.activeOrganizationBranchId() ?? '';
   protected businessDate = this.localDate();
 
   constructor() {
@@ -45,17 +51,18 @@ export class BranchBusinessDayOpenPageComponent {
   }
 
   protected open(form: NgForm): void {
-    if (form.invalid || !this.selectedBranchId || this.saving()) {
+    const branchId = this.selectedBranchId || this.assignedBranchId();
+    if (form.invalid || !branchId || this.saving()) {
       form.control.markAllAsTouched();
-      if (!this.selectedBranchId) {
-        this.errorMessage.set('Choose a branch before opening its business day.');
+      if (!branchId) {
+        this.errorMessage.set('Assign a branch to this staff member or choose one before opening its business day.');
       }
       return;
     }
 
     this.saving.set(true);
     this.errorMessage.set(null);
-    this.api.open(this.selectedBranchId, this.businessDate)
+    this.api.open(branchId, this.businessDate)
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: () => this.router.navigate(['/branches/business-days'], {

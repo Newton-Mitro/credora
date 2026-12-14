@@ -8,6 +8,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { finalize, map } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppIconComponent } from '../shared/app-icon.component';
+import { BranchOptionsService } from '../shared/branch-options.service';
 import { FileFieldComponent } from '../shared/forms/file-field.component';
 import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
@@ -36,6 +37,7 @@ import {
 } from './customers-api.service';
 
 interface CustomerDraft {
+  branchId: string | null;
   customerType: CustomerType;
   organizationName: string;
   firstName: string;
@@ -49,6 +51,7 @@ interface CustomerDraft {
 }
 
 interface CustomerEditDraft {
+  branchId: string | null;
   customerType: CustomerType;
   organizationName: string;
   firstName: string;
@@ -102,6 +105,7 @@ interface RelatedPartyDraft {
 })
 export class CustomersPageComponent implements OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
+  protected readonly branchOptions = inject(BranchOptionsService);
   @HostListener('document:keydown.escape')
   protected closeCustomerModalsOnEscape(): void {
     if (this.isUpdatingCustomer() || this.isAddingAddress() || this.isUpdatingAddress() ||
@@ -228,6 +232,12 @@ export class CustomersPageComponent implements OnDestroy {
     { label: 'Individual', value: CustomerType.Individual },
     { label: 'Organization', value: CustomerType.Organization },
   ];
+  protected readonly branchSelectOptions = computed(() =>
+    [{
+      value: '',
+      label: this.branchOptions.assignedBranchId() ? 'Use assigned branch' : 'No branch selected',
+    }, ...this.branchOptions.options()],
+  );
   protected readonly addressTypes = [
     { value: CustomerAddressType.Present, label: 'Present' },
     { value: CustomerAddressType.Permanent, label: 'Permanent' },
@@ -260,6 +270,9 @@ export class CustomersPageComponent implements OnDestroy {
       const canRead = this.canReadCustomers();
       const customerId = this.customerId();
       const generation = ++this.organizationGeneration;
+      this.branchOptions.load();
+      this.customerDraft = this.createEmptyCustomerDraft();
+      this.customerEditDraft = this.createEmptyCustomerEditDraft();
       this.reviewGeneration++;
       this.addressGeneration++;
       this.relatedPartyGeneration++;
@@ -367,6 +380,7 @@ export class CustomersPageComponent implements OnDestroy {
     }
 
     const payload: CreateCustomerPayload = {
+      branchId: this.customerDraft.branchId,
       customerType: this.customerDraft.customerType,
       organizationName: this.optionalValue(this.customerDraft.organizationName),
       firstName: this.optionalValue(this.customerDraft.firstName),
@@ -663,6 +677,7 @@ export class CustomersPageComponent implements OnDestroy {
           if (generation !== this.organizationGeneration ||
               this.selectedCustomerId() !== customerId) return;
           this.customerEditDraft = {
+            branchId: identity.branchId ?? this.branchOptions.assignedBranchId(),
             customerType: identity.customerType,
             organizationName: identity.organizationName ?? '',
             firstName: identity.firstName ?? '',
@@ -696,6 +711,7 @@ export class CustomersPageComponent implements OnDestroy {
     }
 
     const payload: UpdateCustomerPayload = {
+      branchId: this.customerEditDraft.branchId,
       customerType: this.customerEditDraft.customerType,
       organizationName: this.customerEditDraft.customerType === CustomerType.Organization
         ? this.optionalValue(this.customerEditDraft.organizationName)
@@ -1360,6 +1376,7 @@ export class CustomersPageComponent implements OnDestroy {
 
   private createEmptyCustomerEditDraft(): CustomerEditDraft {
     return {
+      branchId: this.branchOptions.assignedBranchId(),
       customerType: CustomerType.Individual,
       organizationName: '',
       firstName: '',
@@ -1375,6 +1392,7 @@ export class CustomersPageComponent implements OnDestroy {
 
   private createEmptyCustomerDraft(): CustomerDraft {
     return {
+      branchId: this.branchOptions.assignedBranchId(),
       customerType: CustomerType.Individual,
       organizationName: '',
       firstName: '',

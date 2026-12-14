@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Credora.Api.Contracts;
 using Credora.Api.Authorization;
+using Credora.Api.Branches;
 using Credora.Api.Documents;
 using Credora.Application.Abstractions;
 using Credora.Domain.Customers;
@@ -36,7 +37,8 @@ public sealed class CustomersController(
             customer.Email,
             customer.Phone,
             customer.Status,
-            customer.CreatedAt);
+            customer.CreatedAt,
+            customer.BranchId);
 
     [HttpGet]
     [HttpGet("summary")]
@@ -126,7 +128,8 @@ public sealed class CustomersController(
                 x.PassportNumber,
                 x.Email,
                 x.Phone,
-                x.Address))
+                x.Address,
+                x.BranchId))
             .FirstOrDefaultAsync(cancellationToken);
         return customer is null ? NotFound() : Ok(customer);
     }
@@ -181,17 +184,33 @@ public sealed class CustomersController(
         CancellationToken cancellationToken)
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!OrganizationBranchAssignment.CanSelect(request.BranchId, actor.AssignedBranchId, User))
+            return Forbid();
+        var branchId = OrganizationBranchAssignment.ForCreate(request.BranchId, actor.AssignedBranchId);
+        if (!await OrganizationBranchValidator.IsValidAsync(db, branchId, cancellationToken))
+        {
+            return BadRequest("The selected branch was not found in the active organization.");
+        }
 
         var nationalId = NormalizeOptional(request.NationalId);
-        if (nationalId is not null &&
-            await db.Customers.AnyAsync(x => x.NationalId == nationalId, cancellationToken))
+        var duplicateConflict = await FindDuplicateConflictAsync(
+            request.CustomerType,
+            request.OrganizationName,
+            request.FirstName,
+            request.LastName,
+            request.DateOfBirth,
+            nationalId,
+            null,
+            cancellationToken);
+        if (duplicateConflict is not null)
         {
-            return Conflict("A customer with this national ID already exists in the active organization.");
+            return Conflict(duplicateConflict);
         }
 
         var customer = new Customer
         {
             OrganizationId = organization.OrganizationId.Value,
+            BranchId = branchId,
             CustomerType = request.CustomerType,
             OrganizationName = request.OrganizationName?.Trim(),
             FirstName = request.FirstName?.Trim(),
@@ -229,7 +248,8 @@ public sealed class CustomersController(
             customer.Email,
             customer.Phone,
             customer.Status,
-            customer.CreatedAt));
+            customer.CreatedAt,
+            customer.BranchId));
     }
 
     [HttpPut("{id:guid}")]
@@ -240,20 +260,40 @@ public sealed class CustomersController(
         CancellationToken cancellationToken)
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
-
         var customer = await db.Customers.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (customer is null) return NotFound();
+        if (!OrganizationBranchAssignment.CanSelect(
+                request.BranchId,
+                actor.AssignedBranchId,
+                User,
+                customer.BranchId))
+            return Forbid();
+        var branchId = OrganizationBranchAssignment.ForUpdate(
+            request.BranchId,
+            customer.BranchId,
+            actor.AssignedBranchId);
+        if (!await OrganizationBranchValidator.IsValidAsync(db, branchId, cancellationToken))
+        {
+            return BadRequest("The selected branch was not found in the active organization.");
+        }
 
         var nationalId = NormalizeOptional(request.NationalId);
-        if (nationalId is not null &&
-            await db.Customers.AnyAsync(
-                x => x.Id != id && x.NationalId == nationalId,
-                cancellationToken))
+        var duplicateConflict = await FindDuplicateConflictAsync(
+            request.CustomerType,
+            request.OrganizationName,
+            request.FirstName,
+            request.LastName,
+            request.DateOfBirth,
+            nationalId,
+            id,
+            cancellationToken);
+        if (duplicateConflict is not null)
         {
-            return Conflict("A customer with this national ID already exists in the active organization.");
+            return Conflict(duplicateConflict);
         }
 
         customer.CustomerType = request.CustomerType;
+        customer.BranchId = branchId;
         customer.OrganizationName = request.CustomerType == CustomerType.Organization
             ? request.OrganizationName?.Trim()
             : null;
@@ -294,7 +334,8 @@ public sealed class CustomersController(
             customer.Email,
             customer.Phone,
             customer.Status,
-            customer.CreatedAt));
+            customer.CreatedAt,
+            customer.BranchId));
     }
 
     [HttpGet("{customerId:guid}/addresses")]
@@ -872,6 +913,66 @@ public sealed class CustomersController(
         var trimmed = value?.Trim();
         return string.IsNullOrEmpty(trimmed) ? null : trimmed;
     }
+
+    private async Task<string?> FindDuplicateConflictAsync(
+        CustomerType customerType,
+        string? organizationName,
+        string? firstName,
+        string? lastName,
+        DateOnly? dateOfBirth,
+        string? nationalId,
+        Guid? excludedCustomerId,
+        CancellationToken cancellationToken)
+    {
+        if (nationalId is not null &&
+            await db.Customers.AnyAsync(
+                x => x.NationalId == nationalId &&
+                     (!excludedCustomerId.HasValue || x.Id != excludedCustomerId.Value),
+                cancellationToken))
+        {
+            return "A customer with this national ID already exists in the active organization.";
+        }
+
+        var candidates = await db.Customers.AsNoTracking()
+            .Where(x =>
+                x.CustomerType == customerType &&
+                (!excludedCustomerId.HasValue || x.Id != excludedCustomerId.Value))
+            .ToListAsync(cancellationToken);
+
+        if (customerType == CustomerType.Organization)
+        {
+            var normalizedOrganizationName = NormalizeComparableText(organizationName);
+            if (normalizedOrganizationName.Length > 0 &&
+                candidates.Any(x =>
+                    NormalizeComparableText(x.OrganizationName) == normalizedOrganizationName))
+            {
+                return "A customer organization with this name already exists in the active organization.";
+            }
+            return null;
+        }
+
+        var normalizedFirstName = NormalizeComparableText(firstName);
+        var normalizedLastName = NormalizeComparableText(lastName);
+        if (normalizedFirstName.Length > 0 &&
+            normalizedLastName.Length > 0 &&
+            candidates.Any(x =>
+                NormalizeComparableText(x.FirstName) == normalizedFirstName &&
+                NormalizeComparableText(x.LastName) == normalizedLastName &&
+                x.DateOfBirth == dateOfBirth))
+        {
+            return "A customer with this name and date of birth already exists in the active organization.";
+        }
+
+        return null;
+    }
+
+    private static string NormalizeComparableText(string? value) =>
+        string.Join(
+            ' ',
+            (value ?? string.Empty)
+                .Trim()
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            .ToUpperInvariant();
 
     private void AddCustomerActivity(Guid customerId, CustomerActivityType activityType)
     {

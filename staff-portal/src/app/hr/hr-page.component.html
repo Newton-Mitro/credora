@@ -38,6 +38,22 @@
         <app-text-field id="payroll-period-start" name="periodStart" label="Period start" type="date" [(ngModel)]="payrollDraft.periodStart" required controlClass="rounded-xl border border-border px-3 py-2" />
         <app-text-field id="payroll-period-end" name="periodEnd" label="Period end" type="date" [(ngModel)]="payrollDraft.periodEnd" required controlClass="rounded-xl border border-border px-3 py-2" />
         <app-text-field id="payroll-notes" name="notes" label="Notes" [(ngModel)]="payrollDraft.notes" controlClass="rounded-xl border border-border px-3 py-2" />
+        @if (branchOptions.canOverrideAssignedBranch()) {
+        <app-select-field
+          id="payroll-branch"
+          name="branchId"
+          label="Branch (optional)"
+          [options]="[{ value: '', label: branchOptions.assignedBranchId() ? 'Use assigned branch' : 'No branch selected' }, ...branchOptions.options()]"
+          [placeholder]="branchOptions.loading() ? 'Loading branches…' : 'Choose a branch'"
+          [(ngModel)]="payrollDraft.branchId"
+          [disabled]="branchOptions.loading()"
+        />
+        @if (branchOptions.error()) {
+          <p class="text-sm text-secondary" role="alert">{{ branchOptions.error() }}</p>
+        }
+        } @else {
+          <p class="text-sm text-muted">Assigned branch: {{ branchOptions.assignedBranchLabel() }}</p>
+        }
         <button type="submit" class="min-h-[2.625rem] self-end rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" [disabled]="isSaving()">Create draft</button>
       </form>
     }

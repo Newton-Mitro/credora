@@ -23,4 +23,5 @@ public sealed record LoanApplicationResponse(
     LoanApplicationDisbursementRecordResponse? DisbursementRecord,
     LoanApplicationRepaymentScheduleResponse? RepaymentSchedule,
     IReadOnlyList<LoanApplicationRestructuringRequestResponse> RestructuringRequests,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    Guid? BranchId = null);

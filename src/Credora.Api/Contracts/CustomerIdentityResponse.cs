@@ -13,4 +13,5 @@ public sealed record CustomerIdentityResponse(
     string? PassportNumber,
     string? Email,
     string? Phone,
-    string? Address);
+    string? Address,
+    Guid? BranchId = null);

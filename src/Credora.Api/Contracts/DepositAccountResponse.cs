@@ -23,4 +23,5 @@ public sealed record DepositAccountResponse(
     DepositAccountStatus Status,
     DateTimeOffset CreatedAt,
     Guid? CreatedById,
-    DepositAccountOpeningDecisionResponse? OpeningDecision);
+    DepositAccountOpeningDecisionResponse? OpeningDecision,
+    Guid? BranchId = null);

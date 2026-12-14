@@ -19,4 +19,7 @@ public sealed record OrganizationAccessSummary(
     string Code,
     string Name,
     string RoleCode,
-    IReadOnlyList<string> Permissions);
+    Guid? BranchId,
+    IReadOnlyList<string> Permissions,
+    string? BranchCode = null,
+    string? BranchName = null);

@@ -19,6 +19,11 @@ public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(x => x.NationalId).HasMaxLength(100);
         builder.Property(x => x.PassportNumber).HasMaxLength(100);
         builder.HasIndex(x => new { x.OrganizationId, x.NationalId }).IsUnique();
+        builder.HasIndex(x => new { x.OrganizationId, x.BranchId });
         builder.HasOne<OrganizationEntity>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Branch>().WithMany()
+            .HasForeignKey(x => new { x.BranchId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

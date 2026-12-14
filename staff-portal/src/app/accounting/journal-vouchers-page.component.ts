@@ -102,6 +102,7 @@ export class JournalVouchersPageComponent {
     this.api.post(voucher.id, {
       postingDate: this.postingDate,
       idempotencyKey,
+      branchId: voucher.branchId,
     }).pipe(finalize(() => this.postingId.set(null))).subscribe({
       next: () => {
         this.postingRequestKeys.delete(voucher.id);

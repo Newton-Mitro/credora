@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using Credora.Api.Authorization;
+using Credora.Api.Branches;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
 using Credora.Domain.Organizations;
@@ -28,7 +29,8 @@ public sealed class TellerSessionsController(
     public async Task<ActionResult<PagedResponse<TellerSessionResponse>>> GetPaged(
         [FromQuery] PaginationQuery pagination,
         [FromQuery] Guid? branchId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] bool includeAllBranches = false)
     {
         if (!organization.OrganizationId.HasValue)
         {
@@ -37,6 +39,11 @@ public sealed class TellerSessionsController(
         if (!pagination.IsValid)
         {
             return BadRequest(PaginationQuery.InvalidMessage);
+        }
+        if (!OrganizationBranchAssignment.TryResolveFilter(
+                branchId, includeAllBranches, actor.AssignedBranchId, User, out var effectiveBranchId))
+        {
+            return Forbid();
         }
 
         var query =
@@ -48,9 +55,9 @@ public sealed class TellerSessionsController(
                 on new { businessDay.BranchId, businessDay.OrganizationId }
                 equals new { BranchId = branch.Id, branch.OrganizationId }
             select new { Session = session, BusinessDay = businessDay, Branch = branch };
-        if (branchId.HasValue)
+        if (effectiveBranchId.HasValue)
         {
-            query = query.Where(x => x.BusinessDay.BranchId == branchId.Value);
+            query = query.Where(x => x.BusinessDay.BranchId == effectiveBranchId.Value);
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
@@ -131,7 +138,8 @@ public sealed class TellerSessionsController(
     public async Task<ActionResult<PagedResponse<TellerCashTransferResponse>>> GetCashTransfersPaged(
         [FromQuery] PaginationQuery pagination,
         [FromQuery] Guid? branchId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] bool includeAllBranches = false)
     {
         if (!organization.OrganizationId.HasValue)
         {
@@ -140,6 +148,11 @@ public sealed class TellerSessionsController(
         if (!pagination.IsValid)
         {
             return BadRequest(PaginationQuery.InvalidMessage);
+        }
+        if (!OrganizationBranchAssignment.TryResolveFilter(
+                branchId, includeAllBranches, actor.AssignedBranchId, User, out var effectiveBranchId))
+        {
+            return Forbid();
         }
 
         var query =
@@ -164,9 +177,9 @@ public sealed class TellerSessionsController(
                 BusinessDay = businessDay,
                 Branch = branch
             };
-        if (branchId.HasValue)
+        if (effectiveBranchId.HasValue)
         {
-            query = query.Where(x => x.BusinessDay.BranchId == branchId.Value);
+            query = query.Where(x => x.BusinessDay.BranchId == effectiveBranchId.Value);
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
@@ -477,6 +490,13 @@ public sealed class TellerSessionsController(
                 !businessDay.Branch.IsActive)
             {
                 return NotFound("The active branch business day was not found in this organization.");
+            }
+            if (!OrganizationBranchAssignment.CanSelect(
+                    businessDay.BranchId,
+                    actor.AssignedBranchId,
+                    User))
+            {
+                return Forbid();
             }
             if (businessDay.IsClosed)
             {

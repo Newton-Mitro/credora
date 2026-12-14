@@ -44,9 +44,17 @@ export class DepositCashTransactionsApiService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = '/api/v1/branches/teller-cash-transactions';
 
-  listPage(page: number, pageSize: number, branchId = ''): Observable<PagedResult<DepositCashTransaction>> {
+  listPage(
+    page: number,
+    pageSize: number,
+    branchId = '',
+    includeAllBranches = false,
+  ): Observable<PagedResult<DepositCashTransaction>> {
+    const params: Record<string, string | number> = { page, pageSize };
+    if (branchId) params['branchId'] = branchId;
+    if (includeAllBranches) params['includeAllBranches'] = 'true';
     return this.http.get<PagedResult<DepositCashTransaction>>(`${this.baseUrl}/paged`, {
-      params: { page, pageSize, branchId },
+      params,
     });
   }
 

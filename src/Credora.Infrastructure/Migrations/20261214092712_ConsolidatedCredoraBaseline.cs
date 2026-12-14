@@ -333,71 +333,6 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "customers",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    CustomerType = table.Column<int>(type: "integer", nullable: false),
-                    OrganizationName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    FirstName = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
-                    LastName = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
-                    DateOfBirth = table.Column<DateOnly>(type: "date", nullable: true),
-                    NationalId = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
-                    PassportNumber = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
-                    Phone = table.Column<string>(type: "text", nullable: true),
-                    Email = table.Column<string>(type: "text", nullable: true),
-                    Address = table.Column<string>(type: "text", nullable: true),
-                    Status = table.Column<int>(type: "integer", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_customers", x => x.Id);
-                    table.UniqueConstraint("AK_customers_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
-                    table.ForeignKey(
-                        name: "FK_customers_organizations_OrganizationId",
-                        column: x => x.OrganizationId,
-                        principalTable: "organizations",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "employees",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    EmployeeNumber = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    DisplayName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    UserId = table.Column<Guid>(type: "uuid", nullable: true),
-                    Email = table.Column<string>(type: "character varying(320)", maxLength: 320, nullable: true),
-                    Phone = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
-                    JoinedOn = table.Column<DateOnly>(type: "date", nullable: true),
-                    SeparatedOn = table.Column<DateOnly>(type: "date", nullable: true),
-                    Status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_employees", x => x.Id);
-                    table.UniqueConstraint("AK_employees_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
-                    table.ForeignKey(
-                        name: "FK_employees_organizations_OrganizationId",
-                        column: x => x.OrganizationId,
-                        principalTable: "organizations",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "inventory_items",
                 columns: table => new
                 {
@@ -515,41 +450,6 @@ namespace Credora.Infrastructure.Migrations
                     table.UniqueConstraint("AK_organization_roles_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
                     table.ForeignKey(
                         name: "FK_organization_roles_organizations_OrganizationId",
-                        column: x => x.OrganizationId,
-                        principalTable: "organizations",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "payroll_runs",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    Reference = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
-                    PeriodStart = table.Column<DateOnly>(type: "date", nullable: false),
-                    PeriodEnd = table.Column<DateOnly>(type: "date", nullable: false),
-                    Status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    GrossPay = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    Deductions = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    NetPay = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    SubmittedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    SubmittedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    ResolvedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    ResolvedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    ResolutionNotes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    IdempotencyKey = table.Column<Guid>(type: "uuid", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_payroll_runs", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_payroll_runs_organizations_OrganizationId",
                         column: x => x.OrganizationId,
                         principalTable: "organizations",
                         principalColumn: "Id",
@@ -730,6 +630,450 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "loan_product_policy_versions",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    LoanProductId = table.Column<Guid>(type: "uuid", nullable: false),
+                    EffectiveFrom = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    EffectiveTo = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    AnnualRatePercent = table.Column<decimal>(type: "numeric(7,4)", precision: 7, scale: 4, nullable: true),
+                    InterestCalculationMethod = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
+                    MinimumTermMonths = table.Column<int>(type: "integer", nullable: true),
+                    MaximumTermMonths = table.Column<int>(type: "integer", nullable: true),
+                    RepaymentFrequency = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
+                    GracePeriodDays = table.Column<int>(type: "integer", nullable: true),
+                    ProcessingFeePercent = table.Column<decimal>(type: "numeric(7,4)", precision: 7, scale: 4, nullable: true),
+                    LateFeePercent = table.Column<decimal>(type: "numeric(7,4)", precision: 7, scale: 4, nullable: true),
+                    RequiresGuarantor = table.Column<bool>(type: "boolean", nullable: true),
+                    RequiresCollateral = table.Column<bool>(type: "boolean", nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_loan_product_policy_versions", x => x.Id);
+                    table.UniqueConstraint("AK_loan_product_policy_versions_Id_OrganizationId_LoanProductId", x => new { x.Id, x.OrganizationId, x.LoanProductId });
+                    table.ForeignKey(
+                        name: "FK_loan_product_policy_versions_loan_products_LoanProductId_Or~",
+                        columns: x => new { x.LoanProductId, x.OrganizationId },
+                        principalTable: "loan_products",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "notification_messages",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    TemplateId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Channel = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    Recipient = table.Column<string>(type: "character varying(320)", maxLength: 320, nullable: false),
+                    Subject = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Body = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: false),
+                    Status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    AttemptCount = table.Column<int>(type: "integer", nullable: false),
+                    NextAttemptAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeliveredAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ProviderReference = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    LastError = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    IdempotencyKey = table.Column<Guid>(type: "uuid", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_notification_messages", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_notification_messages_notification_templates_TemplateId_Org~",
+                        columns: x => new { x.TemplateId, x.OrganizationId },
+                        principalTable: "notification_templates",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_notification_messages_organizations_OrganizationId",
+                        column: x => x.OrganizationId,
+                        principalTable: "organizations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "organization_role_permissions",
+                columns: table => new
+                {
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false),
+                    RoleId = table.Column<Guid>(type: "uuid", nullable: false),
+                    PermissionCode = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_organization_role_permissions", x => new { x.OrganizationId, x.RoleId, x.PermissionCode });
+                    table.ForeignKey(
+                        name: "FK_organization_role_permissions_organization_roles_RoleId_Org~",
+                        columns: x => new { x.RoleId, x.OrganizationId },
+                        principalTable: "organization_roles",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "share_product_policy_versions",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    ShareProductId = table.Column<Guid>(type: "uuid", nullable: false),
+                    EffectiveFrom = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    EffectiveTo = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ShareClass = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    UnitValue = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    MinimumSubscriptionUnits = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
+                    MaximumSubscriptionUnits = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
+                    TransferAllowed = table.Column<bool>(type: "boolean", nullable: true),
+                    RedemptionAllowed = table.Column<bool>(type: "boolean", nullable: true),
+                    MinimumHoldingPeriodDays = table.Column<int>(type: "integer", nullable: true),
+                    DividendMethod = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
+                    DividendRatePercent = table.Column<decimal>(type: "numeric(7,4)", precision: 7, scale: 4, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_share_product_policy_versions", x => x.Id);
+                    table.UniqueConstraint("AK_share_product_policy_versions_Id_OrganizationId_ShareProduc~", x => new { x.Id, x.OrganizationId, x.ShareProductId });
+                    table.ForeignKey(
+                        name: "FK_share_product_policy_versions_share_products_ShareProductId~",
+                        columns: x => new { x.ShareProductId, x.OrganizationId },
+                        principalTable: "share_products",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "branch_business_days",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    BranchId = table.Column<Guid>(type: "uuid", nullable: false),
+                    BusinessDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    OpenedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    OpenedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    ClosedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ClosedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    IsClosed = table.Column<bool>(type: "boolean", nullable: false),
+                    ExpectedCashTotal = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
+                    CountedCashTotal = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
+                    CashVarianceTotal = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
+                    CashVarianceCount = table.Column<int>(type: "integer", nullable: true),
+                    CashVarianceAcknowledgementReason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_branch_business_days", x => x.Id);
+                    table.UniqueConstraint("AK_branch_business_days_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
+                    table.ForeignKey(
+                        name: "FK_branch_business_days_branches_BranchId_OrganizationId",
+                        columns: x => new { x.BranchId, x.OrganizationId },
+                        principalTable: "branches",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_branch_business_days_organizations_OrganizationId",
+                        column: x => x.OrganizationId,
+                        principalTable: "organizations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "customers",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    BranchId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CustomerType = table.Column<int>(type: "integer", nullable: false),
+                    OrganizationName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    FirstName = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
+                    LastName = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
+                    DateOfBirth = table.Column<DateOnly>(type: "date", nullable: true),
+                    NationalId = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
+                    PassportNumber = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
+                    Phone = table.Column<string>(type: "text", nullable: true),
+                    Email = table.Column<string>(type: "text", nullable: true),
+                    Address = table.Column<string>(type: "text", nullable: true),
+                    Status = table.Column<int>(type: "integer", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_customers", x => x.Id);
+                    table.UniqueConstraint("AK_customers_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
+                    table.ForeignKey(
+                        name: "FK_customers_branches_BranchId_OrganizationId",
+                        columns: x => new { x.BranchId, x.OrganizationId },
+                        principalTable: "branches",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_customers_organizations_OrganizationId",
+                        column: x => x.OrganizationId,
+                        principalTable: "organizations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "employees",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    BranchId = table.Column<Guid>(type: "uuid", nullable: true),
+                    EmployeeNumber = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    DisplayName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    UserId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Email = table.Column<string>(type: "character varying(320)", maxLength: 320, nullable: true),
+                    Phone = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
+                    JoinedOn = table.Column<DateOnly>(type: "date", nullable: true),
+                    SeparatedOn = table.Column<DateOnly>(type: "date", nullable: true),
+                    Status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_employees", x => x.Id);
+                    table.UniqueConstraint("AK_employees_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
+                    table.ForeignKey(
+                        name: "FK_employees_branches_BranchId_OrganizationId",
+                        columns: x => new { x.BranchId, x.OrganizationId },
+                        principalTable: "branches",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_employees_organizations_OrganizationId",
+                        column: x => x.OrganizationId,
+                        principalTable: "organizations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "organization_invitations",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Email = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
+                    NormalizedEmail = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
+                    DisplayName = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    RoleId = table.Column<Guid>(type: "uuid", nullable: false),
+                    BranchId = table.Column<Guid>(type: "uuid", nullable: true),
+                    TokenHash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    ExpiresAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    AcceptedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    RevokedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_organization_invitations", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_organization_invitations_branches_BranchId_OrganizationId",
+                        columns: x => new { x.BranchId, x.OrganizationId },
+                        principalTable: "branches",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_organization_invitations_organization_roles_RoleId_Organiza~",
+                        columns: x => new { x.RoleId, x.OrganizationId },
+                        principalTable: "organization_roles",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "organization_user_assignments",
+                columns: table => new
+                {
+                    UserId = table.Column<Guid>(type: "uuid", nullable: false),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false),
+                    RoleId = table.Column<Guid>(type: "uuid", nullable: false),
+                    BranchId = table.Column<Guid>(type: "uuid", nullable: true),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_organization_user_assignments", x => new { x.UserId, x.OrganizationId });
+                    table.ForeignKey(
+                        name: "FK_organization_user_assignments_AspNetUsers_UserId",
+                        column: x => x.UserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_organization_user_assignments_branches_BranchId_Organizatio~",
+                        columns: x => new { x.BranchId, x.OrganizationId },
+                        principalTable: "branches",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_organization_user_assignments_organization_roles_RoleId_Org~",
+                        columns: x => new { x.RoleId, x.OrganizationId },
+                        principalTable: "organization_roles",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "payroll_runs",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    BranchId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Reference = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    PeriodStart = table.Column<DateOnly>(type: "date", nullable: false),
+                    PeriodEnd = table.Column<DateOnly>(type: "date", nullable: false),
+                    Status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    GrossPay = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    Deductions = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    NetPay = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    SubmittedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    SubmittedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ResolvedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    ResolvedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ResolutionNotes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    IdempotencyKey = table.Column<Guid>(type: "uuid", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_payroll_runs", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_payroll_runs_branches_BranchId_OrganizationId",
+                        columns: x => new { x.BranchId, x.OrganizationId },
+                        principalTable: "branches",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_payroll_runs_organizations_OrganizationId",
+                        column: x => x.OrganizationId,
+                        principalTable: "organizations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "deposit_product_policy_versions",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    DepositProductId = table.Column<Guid>(type: "uuid", nullable: false),
+                    EffectiveFrom = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    EffectiveTo = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    Type = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    AnnualInterestRatePercent = table.Column<decimal>(type: "numeric(7,4)", precision: 7, scale: 4, nullable: true),
+                    InterestCalculationMethod = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
+                    InterestCreditFrequency = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
+                    MinimumBalance = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
+                    MaximumBalance = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
+                    MinimumTermMonths = table.Column<int>(type: "integer", nullable: true),
+                    MaximumTermMonths = table.Column<int>(type: "integer", nullable: true),
+                    MaturityInstruction = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: true),
+                    AllowEarlyWithdrawal = table.Column<bool>(type: "boolean", nullable: true),
+                    EarlyWithdrawalPenaltyPercent = table.Column<decimal>(type: "numeric(7,4)", precision: 7, scale: 4, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_deposit_product_policy_versions", x => x.Id);
+                    table.UniqueConstraint("AK_deposit_product_policy_versions_Id_OrganizationId_DepositPr~", x => new { x.Id, x.OrganizationId, x.DepositProductId });
+                    table.ForeignKey(
+                        name: "FK_deposit_product_policy_versions_deposit_products_DepositPro~",
+                        columns: x => new { x.DepositProductId, x.OrganizationId },
+                        principalTable: "deposit_products",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "teller_sessions",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    BranchBusinessDayId = table.Column<Guid>(type: "uuid", nullable: false),
+                    TellerUserId = table.Column<Guid>(type: "uuid", nullable: false),
+                    OpenedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    OpeningCash = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    ClosingCash = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
+                    CashVariance = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
+                    VarianceReason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
+                    ClosedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ClosedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    IsClosed = table.Column<bool>(type: "boolean", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_teller_sessions", x => x.Id);
+                    table.UniqueConstraint("AK_teller_sessions_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
+                    table.ForeignKey(
+                        name: "FK_teller_sessions_branch_business_days_BranchBusinessDayId_Or~",
+                        columns: x => new { x.BranchBusinessDayId, x.OrganizationId },
+                        principalTable: "branch_business_days",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_teller_sessions_organizations_OrganizationId",
+                        column: x => x.OrganizationId,
+                        principalTable: "organizations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "customer_activities",
                 columns: table => new
                 {
@@ -875,6 +1219,59 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "loan_applications",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    BranchId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
+                    LoanProductId = table.Column<Guid>(type: "uuid", nullable: false),
+                    LoanProductPolicyVersionId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ApplicationNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    RequestedAmount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
+                    Purpose = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    Status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    SubmittedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    SubmittedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Revision = table.Column<int>(type: "integer", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_loan_applications", x => x.Id);
+                    table.UniqueConstraint("AK_loan_applications_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
+                    table.ForeignKey(
+                        name: "FK_loan_applications_branches_BranchId_OrganizationId",
+                        columns: x => new { x.BranchId, x.OrganizationId },
+                        principalTable: "branches",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_loan_applications_customers_CustomerId_OrganizationId",
+                        columns: x => new { x.CustomerId, x.OrganizationId },
+                        principalTable: "customers",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_loan_applications_loan_product_policy_versions_LoanProductP~",
+                        columns: x => new { x.LoanProductPolicyVersionId, x.OrganizationId, x.LoanProductId },
+                        principalTable: "loan_product_policy_versions",
+                        principalColumns: new[] { "Id", "OrganizationId", "LoanProductId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_loan_applications_loan_products_LoanProductId_OrganizationId",
+                        columns: x => new { x.LoanProductId, x.OrganizationId },
+                        principalTable: "loan_products",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "members",
                 columns: table => new
                 {
@@ -1012,452 +1409,11 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "loan_product_policy_versions",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    LoanProductId = table.Column<Guid>(type: "uuid", nullable: false),
-                    EffectiveFrom = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    EffectiveTo = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    AnnualRatePercent = table.Column<decimal>(type: "numeric(7,4)", precision: 7, scale: 4, nullable: true),
-                    InterestCalculationMethod = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
-                    MinimumTermMonths = table.Column<int>(type: "integer", nullable: true),
-                    MaximumTermMonths = table.Column<int>(type: "integer", nullable: true),
-                    RepaymentFrequency = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
-                    GracePeriodDays = table.Column<int>(type: "integer", nullable: true),
-                    ProcessingFeePercent = table.Column<decimal>(type: "numeric(7,4)", precision: 7, scale: 4, nullable: true),
-                    LateFeePercent = table.Column<decimal>(type: "numeric(7,4)", precision: 7, scale: 4, nullable: true),
-                    RequiresGuarantor = table.Column<bool>(type: "boolean", nullable: true),
-                    RequiresCollateral = table.Column<bool>(type: "boolean", nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_loan_product_policy_versions", x => x.Id);
-                    table.UniqueConstraint("AK_loan_product_policy_versions_Id_OrganizationId_LoanProductId", x => new { x.Id, x.OrganizationId, x.LoanProductId });
-                    table.ForeignKey(
-                        name: "FK_loan_product_policy_versions_loan_products_LoanProductId_Or~",
-                        columns: x => new { x.LoanProductId, x.OrganizationId },
-                        principalTable: "loan_products",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "notification_messages",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    TemplateId = table.Column<Guid>(type: "uuid", nullable: true),
-                    Channel = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    Recipient = table.Column<string>(type: "character varying(320)", maxLength: 320, nullable: false),
-                    Subject = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Body = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: false),
-                    Status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    AttemptCount = table.Column<int>(type: "integer", nullable: false),
-                    NextAttemptAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeliveredAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    ProviderReference = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    LastError = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    IdempotencyKey = table.Column<Guid>(type: "uuid", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_notification_messages", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_notification_messages_notification_templates_TemplateId_Org~",
-                        columns: x => new { x.TemplateId, x.OrganizationId },
-                        principalTable: "notification_templates",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_notification_messages_organizations_OrganizationId",
-                        column: x => x.OrganizationId,
-                        principalTable: "organizations",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "organization_invitations",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    Email = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
-                    NormalizedEmail = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
-                    DisplayName = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    RoleId = table.Column<Guid>(type: "uuid", nullable: false),
-                    TokenHash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    ExpiresAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    AcceptedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    RevokedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_organization_invitations", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_organization_invitations_organization_roles_RoleId_Organiza~",
-                        columns: x => new { x.RoleId, x.OrganizationId },
-                        principalTable: "organization_roles",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "organization_role_permissions",
-                columns: table => new
-                {
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false),
-                    RoleId = table.Column<Guid>(type: "uuid", nullable: false),
-                    PermissionCode = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_organization_role_permissions", x => new { x.OrganizationId, x.RoleId, x.PermissionCode });
-                    table.ForeignKey(
-                        name: "FK_organization_role_permissions_organization_roles_RoleId_Org~",
-                        columns: x => new { x.RoleId, x.OrganizationId },
-                        principalTable: "organization_roles",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "organization_user_assignments",
-                columns: table => new
-                {
-                    UserId = table.Column<Guid>(type: "uuid", nullable: false),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false),
-                    RoleId = table.Column<Guid>(type: "uuid", nullable: false),
-                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_organization_user_assignments", x => new { x.UserId, x.OrganizationId });
-                    table.ForeignKey(
-                        name: "FK_organization_user_assignments_AspNetUsers_UserId",
-                        column: x => x.UserId,
-                        principalTable: "AspNetUsers",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_organization_user_assignments_organization_roles_RoleId_Org~",
-                        columns: x => new { x.RoleId, x.OrganizationId },
-                        principalTable: "organization_roles",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "share_product_policy_versions",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    ShareProductId = table.Column<Guid>(type: "uuid", nullable: false),
-                    EffectiveFrom = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    EffectiveTo = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    ShareClass = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
-                    UnitValue = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    MinimumSubscriptionUnits = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
-                    MaximumSubscriptionUnits = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
-                    TransferAllowed = table.Column<bool>(type: "boolean", nullable: true),
-                    RedemptionAllowed = table.Column<bool>(type: "boolean", nullable: true),
-                    MinimumHoldingPeriodDays = table.Column<int>(type: "integer", nullable: true),
-                    DividendMethod = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
-                    DividendRatePercent = table.Column<decimal>(type: "numeric(7,4)", precision: 7, scale: 4, nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_share_product_policy_versions", x => x.Id);
-                    table.UniqueConstraint("AK_share_product_policy_versions_Id_OrganizationId_ShareProduc~", x => new { x.Id, x.OrganizationId, x.ShareProductId });
-                    table.ForeignKey(
-                        name: "FK_share_product_policy_versions_share_products_ShareProductId~",
-                        columns: x => new { x.ShareProductId, x.OrganizationId },
-                        principalTable: "share_products",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "branch_business_days",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    BranchId = table.Column<Guid>(type: "uuid", nullable: false),
-                    BusinessDate = table.Column<DateOnly>(type: "date", nullable: false),
-                    OpenedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    OpenedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    ClosedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    ClosedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    IsClosed = table.Column<bool>(type: "boolean", nullable: false),
-                    ExpectedCashTotal = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
-                    CountedCashTotal = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
-                    CashVarianceTotal = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
-                    CashVarianceCount = table.Column<int>(type: "integer", nullable: true),
-                    CashVarianceAcknowledgementReason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_branch_business_days", x => x.Id);
-                    table.UniqueConstraint("AK_branch_business_days_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
-                    table.ForeignKey(
-                        name: "FK_branch_business_days_branches_BranchId_OrganizationId",
-                        columns: x => new { x.BranchId, x.OrganizationId },
-                        principalTable: "branches",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_branch_business_days_organizations_OrganizationId",
-                        column: x => x.OrganizationId,
-                        principalTable: "organizations",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "deposit_product_policy_versions",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    DepositProductId = table.Column<Guid>(type: "uuid", nullable: false),
-                    EffectiveFrom = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    EffectiveTo = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    Type = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    AnnualInterestRatePercent = table.Column<decimal>(type: "numeric(7,4)", precision: 7, scale: 4, nullable: true),
-                    InterestCalculationMethod = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
-                    InterestCreditFrequency = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
-                    MinimumBalance = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
-                    MaximumBalance = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
-                    MinimumTermMonths = table.Column<int>(type: "integer", nullable: true),
-                    MaximumTermMonths = table.Column<int>(type: "integer", nullable: true),
-                    MaturityInstruction = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: true),
-                    AllowEarlyWithdrawal = table.Column<bool>(type: "boolean", nullable: true),
-                    EarlyWithdrawalPenaltyPercent = table.Column<decimal>(type: "numeric(7,4)", precision: 7, scale: 4, nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_deposit_product_policy_versions", x => x.Id);
-                    table.UniqueConstraint("AK_deposit_product_policy_versions_Id_OrganizationId_DepositPr~", x => new { x.Id, x.OrganizationId, x.DepositProductId });
-                    table.ForeignKey(
-                        name: "FK_deposit_product_policy_versions_deposit_products_DepositPro~",
-                        columns: x => new { x.DepositProductId, x.OrganizationId },
-                        principalTable: "deposit_products",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "member_portal_accounts",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    UserId = table.Column<Guid>(type: "uuid", nullable: false),
-                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
-                    MemberId = table.Column<Guid>(type: "uuid", nullable: false),
-                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_member_portal_accounts", x => x.Id);
-                    table.UniqueConstraint("AK_member_portal_accounts_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
-                    table.ForeignKey(
-                        name: "FK_member_portal_accounts_customers_CustomerId_OrganizationId",
-                        columns: x => new { x.CustomerId, x.OrganizationId },
-                        principalTable: "customers",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_member_portal_accounts_members_MemberId_OrganizationId",
-                        columns: x => new { x.MemberId, x.OrganizationId },
-                        principalTable: "members",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_member_portal_accounts_organizations_OrganizationId",
-                        column: x => x.OrganizationId,
-                        principalTable: "organizations",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "loan_applications",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
-                    LoanProductId = table.Column<Guid>(type: "uuid", nullable: false),
-                    LoanProductPolicyVersionId = table.Column<Guid>(type: "uuid", nullable: true),
-                    ApplicationNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
-                    RequestedAmount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
-                    Purpose = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    Status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    SubmittedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    SubmittedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
-                    Revision = table.Column<int>(type: "integer", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_loan_applications", x => x.Id);
-                    table.UniqueConstraint("AK_loan_applications_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
-                    table.ForeignKey(
-                        name: "FK_loan_applications_customers_CustomerId_OrganizationId",
-                        columns: x => new { x.CustomerId, x.OrganizationId },
-                        principalTable: "customers",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_loan_applications_loan_product_policy_versions_LoanProductP~",
-                        columns: x => new { x.LoanProductPolicyVersionId, x.OrganizationId, x.LoanProductId },
-                        principalTable: "loan_product_policy_versions",
-                        principalColumns: new[] { "Id", "OrganizationId", "LoanProductId" },
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_loan_applications_loan_products_LoanProductId_OrganizationId",
-                        columns: x => new { x.LoanProductId, x.OrganizationId },
-                        principalTable: "loan_products",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "share_subscriptions",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    MembershipApplicationId = table.Column<Guid>(type: "uuid", nullable: false),
-                    ShareProductId = table.Column<Guid>(type: "uuid", nullable: false),
-                    ShareProductPolicyVersionId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Units = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    UnitValue = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    TotalValue = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
-                    Status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    RequestedByUserId = table.Column<Guid>(type: "uuid", nullable: false),
-                    DecidedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
-                    DecidedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DecisionNotes = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    Revision = table.Column<int>(type: "integer", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_share_subscriptions", x => x.Id);
-                    table.UniqueConstraint("AK_share_subscriptions_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
-                    table.ForeignKey(
-                        name: "FK_share_subscriptions_membership_applications_MembershipAppli~",
-                        columns: x => new { x.MembershipApplicationId, x.OrganizationId },
-                        principalTable: "membership_applications",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_share_subscriptions_share_product_policy_versions_ShareProd~",
-                        columns: x => new { x.ShareProductPolicyVersionId, x.OrganizationId, x.ShareProductId },
-                        principalTable: "share_product_policy_versions",
-                        principalColumns: new[] { "Id", "OrganizationId", "ShareProductId" },
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_share_subscriptions_share_products_ShareProductId_Organizat~",
-                        columns: x => new { x.ShareProductId, x.OrganizationId },
-                        principalTable: "share_products",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "teller_sessions",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    BranchBusinessDayId = table.Column<Guid>(type: "uuid", nullable: false),
-                    TellerUserId = table.Column<Guid>(type: "uuid", nullable: false),
-                    OpenedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    OpeningCash = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    ClosingCash = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
-                    CashVariance = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
-                    VarianceReason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
-                    ClosedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    ClosedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    IsClosed = table.Column<bool>(type: "boolean", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_teller_sessions", x => x.Id);
-                    table.UniqueConstraint("AK_teller_sessions_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
-                    table.ForeignKey(
-                        name: "FK_teller_sessions_branch_business_days_BranchBusinessDayId_Or~",
-                        columns: x => new { x.BranchBusinessDayId, x.OrganizationId },
-                        principalTable: "branch_business_days",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_teller_sessions_organizations_OrganizationId",
-                        column: x => x.OrganizationId,
-                        principalTable: "organizations",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "deposit_accounts",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    BranchId = table.Column<Guid>(type: "uuid", nullable: true),
                     CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
                     DepositProductId = table.Column<Guid>(type: "uuid", nullable: false),
                     DepositProductPolicyVersionId = table.Column<Guid>(type: "uuid", nullable: false),
@@ -1478,6 +1434,12 @@ namespace Credora.Infrastructure.Migrations
                     table.UniqueConstraint("AK_deposit_accounts_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
                     table.UniqueConstraint("AK_deposit_accounts_Id_OrganizationId_DepositProductId", x => new { x.Id, x.OrganizationId, x.DepositProductId });
                     table.ForeignKey(
+                        name: "FK_deposit_accounts_branches_BranchId_OrganizationId",
+                        columns: x => new { x.BranchId, x.OrganizationId },
+                        principalTable: "branches",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
                         name: "FK_deposit_accounts_customers_CustomerId_OrganizationId",
                         columns: x => new { x.CustomerId, x.OrganizationId },
                         principalTable: "customers",
@@ -1493,6 +1455,52 @@ namespace Credora.Infrastructure.Migrations
                         name: "FK_deposit_accounts_deposit_products_DepositProductId_Organiza~",
                         columns: x => new { x.DepositProductId, x.OrganizationId },
                         principalTable: "deposit_products",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "teller_cash_transfers",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    FromTellerSessionId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ToTellerSessionId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Amount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    Reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    Status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    RequestedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    RequestedById = table.Column<Guid>(type: "uuid", nullable: false),
+                    ResolvedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ResolvedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_teller_cash_transfers", x => x.Id);
+                    table.UniqueConstraint("AK_teller_cash_transfers_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
+                    table.CheckConstraint("CK_teller_cash_transfers_amount_and_sessions", "\"Amount\" > 0 AND \"FromTellerSessionId\" <> \"ToTellerSessionId\"");
+                    table.CheckConstraint("CK_teller_cash_transfers_resolution", "(\"Status\" = 'Pending' AND \"ResolvedAt\" IS NULL AND \"ResolvedById\" IS NULL) OR (\"Status\" IN ('Accepted', 'Cancelled') AND \"ResolvedAt\" IS NOT NULL AND \"ResolvedById\" IS NOT NULL)");
+                    table.ForeignKey(
+                        name: "FK_teller_cash_transfers_organizations_OrganizationId",
+                        column: x => x.OrganizationId,
+                        principalTable: "organizations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_teller_cash_transfers_teller_sessions_FromTellerSessionId_O~",
+                        columns: x => new { x.FromTellerSessionId, x.OrganizationId },
+                        principalTable: "teller_sessions",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_teller_cash_transfers_teller_sessions_ToTellerSessionId_Org~",
+                        columns: x => new { x.ToTellerSessionId, x.OrganizationId },
+                        principalTable: "teller_sessions",
                         principalColumns: new[] { "Id", "OrganizationId" },
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -1730,15 +1738,14 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "share_subscription_decision_records",
+                name: "member_portal_accounts",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    ShareSubscriptionId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Decision = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    DecidedByUserId = table.Column<Guid>(type: "uuid", nullable: false),
-                    DecidedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    Notes = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: false),
+                    UserId = table.Column<Guid>(type: "uuid", nullable: false),
+                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
+                    MemberId = table.Column<Guid>(type: "uuid", nullable: false),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
@@ -1747,57 +1754,72 @@ namespace Credora.Infrastructure.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_share_subscription_decision_records", x => x.Id);
+                    table.PrimaryKey("PK_member_portal_accounts", x => x.Id);
+                    table.UniqueConstraint("AK_member_portal_accounts_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
                     table.ForeignKey(
-                        name: "FK_share_subscription_decision_records_share_subscriptions_Sha~",
-                        columns: x => new { x.ShareSubscriptionId, x.OrganizationId },
-                        principalTable: "share_subscriptions",
+                        name: "FK_member_portal_accounts_customers_CustomerId_OrganizationId",
+                        columns: x => new { x.CustomerId, x.OrganizationId },
+                        principalTable: "customers",
                         principalColumns: new[] { "Id", "OrganizationId" },
                         onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "teller_cash_transfers",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    FromTellerSessionId = table.Column<Guid>(type: "uuid", nullable: false),
-                    ToTellerSessionId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Amount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    Reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
-                    Status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    RequestedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    RequestedById = table.Column<Guid>(type: "uuid", nullable: false),
-                    ResolvedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    ResolvedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_teller_cash_transfers", x => x.Id);
-                    table.UniqueConstraint("AK_teller_cash_transfers_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
-                    table.CheckConstraint("CK_teller_cash_transfers_amount_and_sessions", "\"Amount\" > 0 AND \"FromTellerSessionId\" <> \"ToTellerSessionId\"");
-                    table.CheckConstraint("CK_teller_cash_transfers_resolution", "(\"Status\" = 'Pending' AND \"ResolvedAt\" IS NULL AND \"ResolvedById\" IS NULL) OR (\"Status\" IN ('Accepted', 'Cancelled') AND \"ResolvedAt\" IS NOT NULL AND \"ResolvedById\" IS NOT NULL)");
                     table.ForeignKey(
-                        name: "FK_teller_cash_transfers_organizations_OrganizationId",
+                        name: "FK_member_portal_accounts_members_MemberId_OrganizationId",
+                        columns: x => new { x.MemberId, x.OrganizationId },
+                        principalTable: "members",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_member_portal_accounts_organizations_OrganizationId",
                         column: x => x.OrganizationId,
                         principalTable: "organizations",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "share_subscriptions",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    MembershipApplicationId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ShareProductId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ShareProductPolicyVersionId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Units = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    UnitValue = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    TotalValue = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
+                    Status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    RequestedByUserId = table.Column<Guid>(type: "uuid", nullable: false),
+                    DecidedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
+                    DecidedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DecisionNotes = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    Revision = table.Column<int>(type: "integer", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_share_subscriptions", x => x.Id);
+                    table.UniqueConstraint("AK_share_subscriptions_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
                     table.ForeignKey(
-                        name: "FK_teller_cash_transfers_teller_sessions_FromTellerSessionId_O~",
-                        columns: x => new { x.FromTellerSessionId, x.OrganizationId },
-                        principalTable: "teller_sessions",
+                        name: "FK_share_subscriptions_membership_applications_MembershipAppli~",
+                        columns: x => new { x.MembershipApplicationId, x.OrganizationId },
+                        principalTable: "membership_applications",
                         principalColumns: new[] { "Id", "OrganizationId" },
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_teller_cash_transfers_teller_sessions_ToTellerSessionId_Org~",
-                        columns: x => new { x.ToTellerSessionId, x.OrganizationId },
-                        principalTable: "teller_sessions",
+                        name: "FK_share_subscriptions_share_product_policy_versions_ShareProd~",
+                        columns: x => new { x.ShareProductPolicyVersionId, x.OrganizationId, x.ShareProductId },
+                        principalTable: "share_product_policy_versions",
+                        principalColumns: new[] { "Id", "OrganizationId", "ShareProductId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_share_subscriptions_share_products_ShareProductId_Organizat~",
+                        columns: x => new { x.ShareProductId, x.OrganizationId },
+                        principalTable: "share_products",
                         principalColumns: new[] { "Id", "OrganizationId" },
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -1945,6 +1967,33 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "share_subscription_decision_records",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    ShareSubscriptionId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Decision = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    DecidedByUserId = table.Column<Guid>(type: "uuid", nullable: false),
+                    DecidedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    Notes = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_share_subscription_decision_records", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_share_subscription_decision_records_share_subscriptions_Sha~",
+                        columns: x => new { x.ShareSubscriptionId, x.OrganizationId },
+                        principalTable: "share_subscriptions",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "loan_application_repayment_entries",
                 columns: table => new
                 {
@@ -2078,6 +2127,7 @@ namespace Credora.Infrastructure.Migrations
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    BranchId = table.Column<Guid>(type: "uuid", nullable: true),
                     JournalPostingId = table.Column<Guid>(type: "uuid", nullable: false),
                     JournalVoucherLineId = table.Column<Guid>(type: "uuid", nullable: false),
                     ChartOfAccountId = table.Column<Guid>(type: "uuid", nullable: false),
@@ -2093,6 +2143,12 @@ namespace Credora.Infrastructure.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_journal_ledger_entries", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_journal_ledger_entries_branches_BranchId_OrganizationId",
+                        columns: x => new { x.BranchId, x.OrganizationId },
+                        principalTable: "branches",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_journal_ledger_entries_chart_of_accounts_ChartOfAccountId_O~",
                         columns: x => new { x.ChartOfAccountId, x.OrganizationId },
@@ -2112,6 +2168,7 @@ namespace Credora.Infrastructure.Migrations
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    BranchId = table.Column<Guid>(type: "uuid", nullable: true),
                     JournalVoucherId = table.Column<Guid>(type: "uuid", nullable: false),
                     PostingDate = table.Column<DateOnly>(type: "date", nullable: false),
                     PostedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
@@ -2128,6 +2185,12 @@ namespace Credora.Infrastructure.Migrations
                     table.PrimaryKey("PK_journal_postings", x => x.Id);
                     table.UniqueConstraint("AK_journal_postings_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
                     table.ForeignKey(
+                        name: "FK_journal_postings_branches_BranchId_OrganizationId",
+                        columns: x => new { x.BranchId, x.OrganizationId },
+                        principalTable: "branches",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
                         name: "FK_journal_postings_organizations_OrganizationId",
                         column: x => x.OrganizationId,
                         principalTable: "organizations",
@@ -2140,6 +2203,7 @@ namespace Credora.Infrastructure.Migrations
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    BranchId = table.Column<Guid>(type: "uuid", nullable: true),
                     TransactionDate = table.Column<DateOnly>(type: "date", nullable: false),
                     Description = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
                     Reference = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
@@ -2157,6 +2221,12 @@ namespace Credora.Infrastructure.Migrations
                 {
                     table.PrimaryKey("PK_journal_vouchers", x => x.Id);
                     table.UniqueConstraint("AK_journal_vouchers_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
+                    table.ForeignKey(
+                        name: "FK_journal_vouchers_branches_BranchId_OrganizationId",
+                        columns: x => new { x.BranchId, x.OrganizationId },
+                        principalTable: "branches",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_journal_vouchers_journal_postings_ReversalOfPostingId_Organ~",
                         columns: x => new { x.ReversalOfPostingId, x.OrganizationId },
@@ -2377,6 +2447,16 @@ namespace Credora.Infrastructure.Migrations
                 columns: new[] { "OrganizationId", "CustomerId", "PartyType" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_customers_BranchId_OrganizationId",
+                table: "customers",
+                columns: new[] { "BranchId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_customers_OrganizationId_BranchId",
+                table: "customers",
+                columns: new[] { "OrganizationId", "BranchId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_customers_OrganizationId_NationalId",
                 table: "customers",
                 columns: new[] { "OrganizationId", "NationalId" },
@@ -2392,6 +2472,11 @@ namespace Credora.Infrastructure.Migrations
                 table: "deposit_account_opening_decisions",
                 columns: new[] { "DepositAccountId", "OrganizationId" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_deposit_accounts_BranchId_OrganizationId",
+                table: "deposit_accounts",
+                columns: new[] { "BranchId", "OrganizationId" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_deposit_accounts_CustomerId_OrganizationId",
@@ -2413,6 +2498,11 @@ namespace Credora.Infrastructure.Migrations
                 table: "deposit_accounts",
                 columns: new[] { "OrganizationId", "AccountReference" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_deposit_accounts_OrganizationId_BranchId",
+                table: "deposit_accounts",
+                columns: new[] { "OrganizationId", "BranchId" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_deposit_accounts_OrganizationId_CustomerId_CreatedAt",
@@ -2503,6 +2593,16 @@ namespace Credora.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_employees_BranchId_OrganizationId",
+                table: "employees",
+                columns: new[] { "BranchId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_employees_OrganizationId_BranchId",
+                table: "employees",
+                columns: new[] { "OrganizationId", "BranchId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_employees_OrganizationId_EmployeeNumber",
                 table: "employees",
                 columns: new[] { "OrganizationId", "EmployeeNumber" },
@@ -2513,6 +2613,11 @@ namespace Credora.Infrastructure.Migrations
                 table: "inventory_items",
                 columns: new[] { "OrganizationId", "Code" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_journal_ledger_entries_BranchId_OrganizationId",
+                table: "journal_ledger_entries",
+                columns: new[] { "BranchId", "OrganizationId" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_journal_ledger_entries_ChartOfAccountId_OrganizationId",
@@ -2530,6 +2635,11 @@ namespace Credora.Infrastructure.Migrations
                 columns: new[] { "JournalVoucherLineId", "OrganizationId" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_journal_ledger_entries_OrganizationId_BranchId",
+                table: "journal_ledger_entries",
+                columns: new[] { "OrganizationId", "BranchId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_journal_ledger_entries_OrganizationId_ChartOfAccountId",
                 table: "journal_ledger_entries",
                 columns: new[] { "OrganizationId", "ChartOfAccountId" });
@@ -2541,10 +2651,20 @@ namespace Credora.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_journal_postings_BranchId_OrganizationId",
+                table: "journal_postings",
+                columns: new[] { "BranchId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_journal_postings_JournalVoucherId_OrganizationId",
                 table: "journal_postings",
                 columns: new[] { "JournalVoucherId", "OrganizationId" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_journal_postings_OrganizationId_BranchId",
+                table: "journal_postings",
+                columns: new[] { "OrganizationId", "BranchId" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_journal_postings_OrganizationId_IdempotencyKey",
@@ -2577,6 +2697,16 @@ namespace Credora.Infrastructure.Migrations
                 name: "IX_journal_voucher_lines_OrganizationId",
                 table: "journal_voucher_lines",
                 column: "OrganizationId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_journal_vouchers_BranchId_OrganizationId",
+                table: "journal_vouchers",
+                columns: new[] { "BranchId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_journal_vouchers_OrganizationId_BranchId",
+                table: "journal_vouchers",
+                columns: new[] { "OrganizationId", "BranchId" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_journal_vouchers_OrganizationId_ReversalOfPostingId",
@@ -2719,6 +2849,11 @@ namespace Credora.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_loan_applications_BranchId_OrganizationId",
+                table: "loan_applications",
+                columns: new[] { "BranchId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_loan_applications_CustomerId_OrganizationId",
                 table: "loan_applications",
                 columns: new[] { "CustomerId", "OrganizationId" });
@@ -2738,6 +2873,11 @@ namespace Credora.Infrastructure.Migrations
                 table: "loan_applications",
                 columns: new[] { "OrganizationId", "ApplicationNumber" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_loan_applications_OrganizationId_BranchId",
+                table: "loan_applications",
+                columns: new[] { "OrganizationId", "BranchId" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_loan_eligibility_assessments_LoanApplicationId_Organization~",
@@ -2852,6 +2992,11 @@ namespace Credora.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_organization_invitations_BranchId_OrganizationId",
+                table: "organization_invitations",
+                columns: new[] { "BranchId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_organization_invitations_OrganizationId_NormalizedEmail_Exp~",
                 table: "organization_invitations",
                 columns: new[] { "OrganizationId", "NormalizedEmail", "ExpiresAt" });
@@ -2877,6 +3022,11 @@ namespace Credora.Infrastructure.Migrations
                 table: "organization_roles",
                 columns: new[] { "OrganizationId", "Code" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_organization_user_assignments_BranchId_OrganizationId",
+                table: "organization_user_assignments",
+                columns: new[] { "BranchId", "OrganizationId" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_organization_user_assignments_OrganizationId_RoleId",
@@ -2927,6 +3077,16 @@ namespace Credora.Infrastructure.Migrations
                 name: "IX_payment_transactions_OrganizationId_Status",
                 table: "payment_transactions",
                 columns: new[] { "OrganizationId", "Status" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_payroll_runs_BranchId_OrganizationId",
+                table: "payroll_runs",
+                columns: new[] { "BranchId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_payroll_runs_OrganizationId_BranchId",
+                table: "payroll_runs",
+                columns: new[] { "OrganizationId", "BranchId" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_payroll_runs_OrganizationId_IdempotencyKey",
@@ -3098,11 +3258,27 @@ namespace Credora.Infrastructure.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropForeignKey(
+                name: "FK_branches_organizations_OrganizationId",
+                table: "branches");
+
+            migrationBuilder.DropForeignKey(
+                name: "FK_chart_of_accounts_organizations_OrganizationId",
+                table: "chart_of_accounts");
+
+            migrationBuilder.DropForeignKey(
                 name: "FK_journal_postings_organizations_OrganizationId",
                 table: "journal_postings");
 
             migrationBuilder.DropForeignKey(
                 name: "FK_journal_vouchers_organizations_OrganizationId",
+                table: "journal_vouchers");
+
+            migrationBuilder.DropForeignKey(
+                name: "FK_journal_postings_branches_BranchId_OrganizationId",
+                table: "journal_postings");
+
+            migrationBuilder.DropForeignKey(
+                name: "FK_journal_vouchers_branches_BranchId_OrganizationId",
                 table: "journal_vouchers");
 
             migrationBuilder.DropForeignKey(
@@ -3287,13 +3463,7 @@ namespace Credora.Infrastructure.Migrations
                 name: "share_products");
 
             migrationBuilder.DropTable(
-                name: "branches");
-
-            migrationBuilder.DropTable(
                 name: "loan_applications");
-
-            migrationBuilder.DropTable(
-                name: "chart_of_accounts");
 
             migrationBuilder.DropTable(
                 name: "customers");
@@ -3306,6 +3476,12 @@ namespace Credora.Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "organizations");
+
+            migrationBuilder.DropTable(
+                name: "branches");
+
+            migrationBuilder.DropTable(
+                name: "chart_of_accounts");
 
             migrationBuilder.DropTable(
                 name: "journal_postings");

@@ -153,6 +153,9 @@ namespace Credora.Infrastructure.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("ChartOfAccountId")
                         .HasColumnType("uuid");
 
@@ -188,11 +191,15 @@ namespace Credora.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId", "OrganizationId");
+
                     b.HasIndex("ChartOfAccountId", "OrganizationId");
 
                     b.HasIndex("JournalPostingId", "OrganizationId");
 
                     b.HasIndex("JournalVoucherLineId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "BranchId");
 
                     b.HasIndex("OrganizationId", "ChartOfAccountId");
 
@@ -206,6 +213,9 @@ namespace Credora.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -240,8 +250,12 @@ namespace Credora.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId", "OrganizationId");
+
                     b.HasIndex("JournalVoucherId", "OrganizationId")
                         .IsUnique();
+
+                    b.HasIndex("OrganizationId", "BranchId");
 
                     b.HasIndex("OrganizationId", "IdempotencyKey")
                         .IsUnique();
@@ -258,6 +272,9 @@ namespace Credora.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -305,6 +322,10 @@ namespace Credora.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "BranchId");
 
                     b.HasIndex("OrganizationId", "ReversalOfPostingId")
                         .IsUnique()
@@ -453,6 +474,9 @@ namespace Credora.Infrastructure.Migrations
                     b.Property<string>("Address")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -504,6 +528,10 @@ namespace Credora.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "BranchId");
 
                     b.HasIndex("OrganizationId", "NationalId")
                         .IsUnique();
@@ -793,6 +821,9 @@ namespace Credora.Infrastructure.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -839,12 +870,16 @@ namespace Credora.Infrastructure.Migrations
 
                     b.HasAlternateKey("Id", "OrganizationId", "DepositProductId");
 
+                    b.HasIndex("BranchId", "OrganizationId");
+
                     b.HasIndex("CustomerId", "OrganizationId");
 
                     b.HasIndex("DepositProductId", "OrganizationId");
 
                     b.HasIndex("OrganizationId", "AccountReference")
                         .IsUnique();
+
+                    b.HasIndex("OrganizationId", "BranchId");
 
                     b.HasIndex("DepositProductPolicyVersionId", "OrganizationId", "DepositProductId");
 
@@ -1255,6 +1290,9 @@ namespace Credora.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1304,6 +1342,10 @@ namespace Credora.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "BranchId");
+
                     b.HasIndex("OrganizationId", "EmployeeNumber")
                         .IsUnique();
 
@@ -1314,6 +1356,9 @@ namespace Credora.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -1379,6 +1424,10 @@ namespace Credora.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "BranchId");
 
                     b.HasIndex("OrganizationId", "IdempotencyKey")
                         .IsUnique();
@@ -1635,6 +1684,9 @@ namespace Credora.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1689,12 +1741,16 @@ namespace Credora.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId", "OrganizationId");
+
                     b.HasIndex("CustomerId", "OrganizationId");
 
                     b.HasIndex("LoanProductId", "OrganizationId");
 
                     b.HasIndex("OrganizationId", "ApplicationNumber")
                         .IsUnique();
+
+                    b.HasIndex("OrganizationId", "BranchId");
 
                     b.HasIndex("LoanProductPolicyVersionId", "OrganizationId", "LoanProductId");
 
@@ -3650,6 +3706,9 @@ namespace Credora.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("AcceptedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3698,6 +3757,8 @@ namespace Credora.Infrastructure.Migrations
 
                     b.HasIndex("TokenHash")
                         .IsUnique();
+
+                    b.HasIndex("BranchId", "OrganizationId");
 
                     b.HasIndex("RoleId", "OrganizationId");
 
@@ -3772,6 +3833,9 @@ namespace Credora.Infrastructure.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3794,6 +3858,8 @@ namespace Credora.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("UserId", "OrganizationId");
+
+                    b.HasIndex("BranchId", "OrganizationId");
 
                     b.HasIndex("OrganizationId", "RoleId");
 
@@ -4024,6 +4090,12 @@ namespace Credora.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Credora.Domain.Organizations.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Credora.Domain.Accounting.ChartOfAccount", null)
                         .WithMany()
                         .HasForeignKey("ChartOfAccountId", "OrganizationId")
@@ -4054,6 +4126,12 @@ namespace Credora.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Credora.Domain.Organizations.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Credora.Domain.Accounting.JournalVoucher", null)
                         .WithOne("Posting")
                         .HasForeignKey("Credora.Domain.Accounting.JournalPosting", "JournalVoucherId", "OrganizationId")
@@ -4069,6 +4147,12 @@ namespace Credora.Infrastructure.Migrations
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Credora.Domain.Organizations.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Credora.Domain.Accounting.JournalPosting", "ReversalOfPosting")
                         .WithMany("ReversalVouchers")
@@ -4111,6 +4195,12 @@ namespace Credora.Infrastructure.Migrations
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Credora.Domain.Organizations.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Credora.Domain.Customers.CustomerActivity", b =>
@@ -4171,6 +4261,12 @@ namespace Credora.Infrastructure.Migrations
 
             modelBuilder.Entity("Credora.Domain.Deposits.DepositAccount", b =>
                 {
+                    b.HasOne("Credora.Domain.Organizations.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Credora.Domain.Customers.Customer", "Customer")
                         .WithMany()
                         .HasForeignKey("CustomerId", "OrganizationId")
@@ -4316,6 +4412,12 @@ namespace Credora.Infrastructure.Migrations
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Credora.Domain.Organizations.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Credora.Domain.HR.PayrollRun", b =>
@@ -4325,6 +4427,12 @@ namespace Credora.Infrastructure.Migrations
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Credora.Domain.Organizations.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Credora.Domain.HR.SalaryStructure", b =>
@@ -4374,6 +4482,12 @@ namespace Credora.Infrastructure.Migrations
 
             modelBuilder.Entity("Credora.Domain.Loans.LoanApplication", b =>
                 {
+                    b.HasOne("Credora.Domain.Organizations.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Credora.Domain.Customers.Customer", null)
                         .WithMany()
                         .HasForeignKey("CustomerId", "OrganizationId")
@@ -4796,6 +4910,12 @@ namespace Credora.Infrastructure.Migrations
 
             modelBuilder.Entity("Credora.Infrastructure.Identity.OrganizationInvitation", b =>
                 {
+                    b.HasOne("Credora.Domain.Organizations.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Credora.Infrastructure.Identity.OrganizationRole", null)
                         .WithMany()
                         .HasForeignKey("RoleId", "OrganizationId")
@@ -4830,6 +4950,12 @@ namespace Credora.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Credora.Domain.Organizations.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Credora.Infrastructure.Identity.OrganizationRole", "Role")
                         .WithMany()

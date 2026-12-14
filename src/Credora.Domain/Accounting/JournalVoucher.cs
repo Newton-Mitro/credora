@@ -4,6 +4,7 @@ namespace Credora.Domain.Accounting;
 
 public sealed class JournalVoucher : OrganizationScopedEntity
 {
+    public Guid? BranchId { get; set; }
     public DateOnly TransactionDate { get; set; }
     public string Description { get; set; } = string.Empty;
     public string? Reference { get; set; }
@@ -28,6 +29,7 @@ public sealed class JournalVoucherLine : OrganizationScopedEntity
 
 public sealed class JournalPosting : OrganizationScopedEntity
 {
+    public Guid? BranchId { get; set; }
     public Guid JournalVoucherId { get; set; }
     public DateOnly PostingDate { get; set; }
     public DateTimeOffset PostedAt { get; set; }
@@ -39,6 +41,7 @@ public sealed class JournalPosting : OrganizationScopedEntity
 
 public sealed class JournalLedgerEntry : OrganizationScopedEntity
 {
+    public Guid? BranchId { get; set; }
     public Guid JournalPostingId { get; set; }
     public Guid JournalVoucherLineId { get; set; }
     public Guid ChartOfAccountId { get; set; }

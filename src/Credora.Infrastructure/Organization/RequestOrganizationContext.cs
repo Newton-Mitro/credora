@@ -7,6 +7,7 @@ public sealed class RequestOrganizationContext : IOrganizationContext, ICurrentA
     public Guid? OrganizationId { get; private set; }
     public bool HasOrganization => OrganizationId.HasValue;
     public Guid? UserId { get; private set; }
+    public Guid? AssignedBranchId { get; private set; }
 
     public void SetOrganization(Guid organizationId)
     {
@@ -16,5 +17,10 @@ public sealed class RequestOrganizationContext : IOrganizationContext, ICurrentA
     public void SetActor(Guid userId)
     {
         UserId = userId;
+    }
+
+    public void SetAssignedBranch(Guid? branchId)
+    {
+        AssignedBranchId = branchId;
     }
 }

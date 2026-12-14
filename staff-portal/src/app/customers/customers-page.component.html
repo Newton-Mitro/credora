@@ -1053,6 +1053,23 @@
           [(ngModel)]="customerEditDraft.customerType"
           required
         />
+        @if (branchOptions.canOverrideAssignedBranch()) {
+        <app-select-field
+          class="min-w-0 sm:col-span-4"
+          id="edit-customer-branch"
+          name="editBranchId"
+          label="Branch (optional)"
+          [options]="branchSelectOptions()"
+          [placeholder]="branchOptions.loading() ? 'Loading branches…' : 'Choose a branch'"
+          [(ngModel)]="customerEditDraft.branchId"
+          [disabled]="branchOptions.loading()"
+        />
+        @if (branchOptions.error()) {
+          <p class="text-sm text-secondary" role="alert">{{ branchOptions.error() }}</p>
+        }
+        } @else {
+          <p class="text-sm text-muted">Assigned branch: {{ branchOptions.assignedBranchLabel() }}</p>
+        }
         @if (customerEditDraft.customerType === CustomerType.Individual) {
           <app-text-field
             class="min-w-0 sm:col-span-4"

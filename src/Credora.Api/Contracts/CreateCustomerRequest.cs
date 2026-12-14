@@ -13,7 +13,8 @@ public sealed record CreateCustomerRequest(
     string? PassportNumber,
     string? Phone,
     string? Email,
-    string? Address) : IValidatableObject
+    string? Address,
+    Guid? BranchId = null) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
@@ -29,6 +30,14 @@ public sealed record CreateCustomerRequest(
         else if (CustomerType == CustomerType.Organization && string.IsNullOrWhiteSpace(OrganizationName))
         {
             yield return new ValidationResult("Organization name is required for organizations.", [nameof(OrganizationName)]);
+        }
+        else if (CustomerType == CustomerType.Individual &&
+                 string.IsNullOrWhiteSpace(NationalId) &&
+                 !DateOfBirth.HasValue)
+        {
+            yield return new ValidationResult(
+                "Date of birth is required when a national ID is not provided.",
+                [nameof(DateOfBirth)]);
         }
 
         if (DateOfBirth > DateOnly.FromDateTime(DateTime.UtcNow))

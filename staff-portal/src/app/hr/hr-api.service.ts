@@ -10,12 +10,14 @@ export interface Employee {
   email: string | null;
   phone: string | null;
   joinedOn: string | null;
+  branchId: string | null;
   separatedOn: string | null;
   status: string;
 }
 
 export interface PayrollRun {
   id: string;
+  branchId: string | null;
   reference: string;
   periodStart: string;
   periodEnd: string;
@@ -44,6 +46,7 @@ export class HrApiService {
     email: string | null;
     phone: string | null;
     joinedOn: string | null;
+    branchId: string | null;
   }): Observable<Employee> {
     return this.http.post<Employee>(`${this.baseUrl}/employees`, payload);
   }
@@ -57,6 +60,7 @@ export class HrApiService {
     periodEnd: string;
     idempotencyKey: string;
     notes: string | null;
+    branchId: string | null;
   }): Observable<PayrollRun> {
     return this.http.post<PayrollRun>(`${this.baseUrl}/payroll-runs`, payload);
   }

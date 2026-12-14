@@ -212,6 +212,7 @@ public sealed class OrganizationsController(
             ownerRole.Id,
             ownerRole.Code,
             ownerRole.Name,
+            null,
             true,
             user.IsActive,
             user.EmailConfirmed));
@@ -243,6 +244,12 @@ public sealed class OrganizationsController(
         db.OrganizationRoles.Add(OrganizationPermissionCatalog.CreateOwnerRole(organization.Id));
         db.OrganizationRoles.AddRange(DefaultOrganizationRoleCatalog.CreateForOrganization(organization.Id));
         db.ChartOfAccounts.AddRange(DefaultChartOfAccountsCatalog.CreateForOrganization(organization.Id));
+        db.Branches.Add(new Branch
+        {
+            OrganizationId = organization.Id,
+            Code = "MAIN",
+            Name = "Main Branch"
+        });
         await db.SaveChangesAsync(cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = organization.Id }, organization);
     }

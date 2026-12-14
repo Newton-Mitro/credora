@@ -1,7 +1,7 @@
 namespace Credora.Api.Contracts;
 
 public sealed record OpenBranchBusinessDayRequest(
-    Guid BranchId,
+    Guid? BranchId,
     DateOnly BusinessDate);
 
 public sealed record CloseBranchBusinessDayRequest(

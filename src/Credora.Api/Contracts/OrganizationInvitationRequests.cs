@@ -5,7 +5,8 @@ namespace Credora.Api.Contracts;
 public sealed record CreateOrganizationInvitationRequest(
     [param: Required, EmailAddress, StringLength(256)] string Email,
     [param: Required, StringLength(100, MinimumLength = 2)] string DisplayName,
-    Guid RoleId);
+    Guid RoleId,
+    Guid? BranchId = null);
 
 public sealed record CreateOrganizationOwnerInvitationRequest(
     [param: Required, EmailAddress, StringLength(256)] string Email,

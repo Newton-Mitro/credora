@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using Credora.Api.Authorization;
+using Credora.Api.Branches;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
 using Credora.Domain.Accounting;
@@ -30,15 +31,21 @@ public sealed class DepositCashTransactionsController(
     public async Task<ActionResult<PagedResponse<DepositCashTransactionResponse>>> GetPaged(
         [FromQuery] PaginationQuery pagination,
         [FromQuery] Guid? branchId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] bool includeAllBranches = false)
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
         if (!pagination.IsValid) return BadRequest(PaginationQuery.InvalidMessage);
+        if (!OrganizationBranchAssignment.TryResolveFilter(
+                branchId, includeAllBranches, actor.AssignedBranchId, User, out var effectiveBranchId))
+        {
+            return Forbid();
+        }
 
         var query = TransactionQuery();
-        if (branchId.HasValue)
+        if (effectiveBranchId.HasValue)
         {
-            query = query.Where(x => x.TellerSession!.BranchBusinessDay!.BranchId == branchId.Value);
+            query = query.Where(x => x.TellerSession!.BranchBusinessDay!.BranchId == effectiveBranchId.Value);
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
@@ -354,6 +361,7 @@ public sealed class DepositCashTransactionsController(
             {
                 Id = voucherId,
                 OrganizationId = cashTransaction.OrganizationId,
+                BranchId = businessDay.BranchId,
                 TransactionDate = businessDay.BusinessDate,
                 Description = description,
                 Reference = cashTransaction.Reference,
@@ -366,6 +374,7 @@ public sealed class DepositCashTransactionsController(
             {
                 Id = postingId,
                 OrganizationId = cashTransaction.OrganizationId,
+                BranchId = businessDay.BranchId,
                 JournalVoucherId = voucherId,
                 PostingDate = businessDay.BusinessDate,
                 PostedAt = DateTimeOffset.UtcNow,
@@ -374,6 +383,7 @@ public sealed class DepositCashTransactionsController(
                 Entries = lines.Select(line => new JournalLedgerEntry
                 {
                     OrganizationId = cashTransaction.OrganizationId,
+                    BranchId = businessDay.BranchId,
                     JournalPostingId = postingId,
                     JournalVoucherLineId = line.Id,
                     ChartOfAccountId = line.ChartOfAccountId,

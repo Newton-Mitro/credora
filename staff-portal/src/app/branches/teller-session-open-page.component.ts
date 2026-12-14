@@ -20,6 +20,8 @@ export class TellerSessionOpenPageComponent {
   private readonly api = inject(TellerSessionsApiService);
   private readonly router = inject(Router);
   protected readonly canOpen = this.auth.hasActiveOrganizationPermission('branches.teller-sessions.open');
+  protected readonly assignedBranchId = this.auth.activeOrganizationBranchId();
+  protected readonly canOverrideBranch = this.auth.hasActiveOrganizationPermission('branches.manage');
   protected readonly openBusinessDays = signal<BranchBusinessDay[]>([]);
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
@@ -38,9 +40,24 @@ export class TellerSessionOpenPageComponent {
       this.loading.set(false);
       return;
     }
+    if (!this.canOverrideBranch && !this.assignedBranchId) {
+      this.loading.set(false);
+      this.errorMessage.set('Assign a branch to this staff member before opening a teller session.');
+      return;
+    }
 
-    this.businessDaysApi.listPage(1, 100, '').pipe(finalize(() => this.loading.set(false))).subscribe({
-      next: (result) => this.openBusinessDays.set(result.items.filter((day) => !day.isClosed)),
+    this.businessDaysApi.listPage(
+      1,
+      100,
+      !this.canOverrideBranch ? this.assignedBranchId ?? '' : '',
+    ).pipe(finalize(() => this.loading.set(false))).subscribe({
+      next: (result) => {
+        const openDays = result.items.filter((day) => !day.isClosed);
+        this.openBusinessDays.set(openDays);
+        if (this.assignedBranchId && !this.canOverrideBranch) {
+          this.selectedBusinessDayId = openDays.find((day) => day.branchId === this.assignedBranchId)?.id ?? '';
+        }
+      },
       error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
     });
   }

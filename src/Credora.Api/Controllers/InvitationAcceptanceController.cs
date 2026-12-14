@@ -90,6 +90,7 @@ public sealed class InvitationAcceptanceController(
             UserId = user.Id,
             OrganizationId = invitation.OrganizationId,
             RoleId = invitation.RoleId,
+            BranchId = invitation.BranchId,
             IsActive = true
         });
         await db.SaveChangesAsync(cancellationToken);

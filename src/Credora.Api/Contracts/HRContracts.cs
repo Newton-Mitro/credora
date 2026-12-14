@@ -8,7 +8,8 @@ public sealed record CreateEmployeeRequest(
     Guid? UserId,
     string? Email,
     string? Phone,
-    DateOnly? JoinedOn);
+    DateOnly? JoinedOn,
+    Guid? BranchId = null);
 
 public sealed record CreateAttendanceRequest(
     Guid EmployeeId,
@@ -27,6 +28,7 @@ public sealed record CreatePayrollRunRequest(
     DateOnly PeriodStart,
     DateOnly PeriodEnd,
     Guid IdempotencyKey,
-    string? Notes);
+    string? Notes,
+    Guid? BranchId = null);
 
 public sealed record ResolvePayrollRunRequest(string Notes);

@@ -1,4 +1,5 @@
 using Credora.Api.Authorization;
+using Credora.Api.Branches;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
 using Credora.Domain.Customers;
@@ -83,6 +84,13 @@ public sealed class DepositAccountsController(
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
         if (!actor.UserId.HasValue) return Unauthorized();
+        if (!OrganizationBranchAssignment.CanSelect(request.BranchId, actor.AssignedBranchId, User))
+            return Forbid();
+        var branchId = OrganizationBranchAssignment.ForCreate(request.BranchId, actor.AssignedBranchId);
+        if (!await OrganizationBranchValidator.IsValidAsync(db, branchId, cancellationToken))
+        {
+            return BadRequest("The selected branch was not found in the active organization.");
+        }
         if (request.CustomerId == Guid.Empty || request.DepositProductId == Guid.Empty)
         {
             return BadRequest("Select a customer and deposit product.");
@@ -123,6 +131,7 @@ public sealed class DepositAccountsController(
         {
             Id = accountId,
             OrganizationId = organization.OrganizationId.Value,
+            BranchId = branchId,
             CustomerId = customer.Id,
             DepositProductId = product.Id,
             DepositProductPolicyVersionId = policyVersion.Id,
@@ -239,7 +248,8 @@ public sealed class DepositAccountsController(
             account.Status,
             account.CreatedAt,
             account.CreatedById,
-            decision);
+            decision,
+            account.BranchId);
     }
 
     private static bool IsUniqueViolation(DbUpdateException exception, string constraintName) =>

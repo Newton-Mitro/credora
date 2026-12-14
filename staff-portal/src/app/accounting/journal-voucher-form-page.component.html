@@ -30,6 +30,22 @@
         <app-text-field id="voucher-transaction-date" name="transactionDate" label="Transaction date" type="date" [(ngModel)]="draft.transactionDate" required controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
         <app-text-field id="voucher-description" name="description" label="Description" [(ngModel)]="draft.description" required maxlength="300" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
         <app-text-field id="voucher-reference" name="reference" label="Reference (optional)" [(ngModel)]="draft.reference" maxlength="100" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+        @if (branchOptions.canOverrideAssignedBranch()) {
+        <app-select-field
+          id="voucher-branch"
+          name="branchId"
+          label="Branch (optional)"
+          [options]="[{ value: '', label: branchOptions.assignedBranchId() ? 'Use assigned branch' : 'No branch selected' }, ...branchOptions.options()]"
+          [placeholder]="branchOptions.loading() ? 'Loading branches…' : 'Choose a branch'"
+          [(ngModel)]="draft.branchId"
+          [disabled]="branchOptions.loading()"
+        />
+        @if (branchOptions.error()) {
+          <p class="text-sm text-secondary" role="alert">{{ branchOptions.error() }}</p>
+        }
+        } @else {
+          <p class="text-sm text-muted">Assigned branch: {{ branchOptions.assignedBranchLabel() }}</p>
+        }
       </div>
 
       <div class="table-responsive relative w-full min-w-0 max-w-full rounded-xl border border-border">

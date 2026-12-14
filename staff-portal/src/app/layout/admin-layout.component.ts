@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { AppIconComponent, AppIconName } from '../shared/app-icon.component';
@@ -13,7 +13,7 @@ import { SidebarNavigationComponent } from './sidebar-navigation.component';
 
 @Component({
   selector: 'app-admin-layout',
-  imports: [FormsModule, AppIconComponent, SelectFieldComponent, SidebarNavigationComponent],
+  imports: [FormsModule, AppIconComponent, RouterLink, SelectFieldComponent, SidebarNavigationComponent],
   templateUrl: './admin-layout.component.html',
 })
 export class AdminLayoutComponent {
@@ -26,6 +26,7 @@ export class AdminLayoutComponent {
   protected readonly pageIcon = signal<AppIconName>('house');
   protected readonly mobileMenuOpen = signal(false);
   protected readonly mobileMenuClosing = signal(false);
+  protected readonly profileMenuOpen = signal(false);
   private sidebarCloseTimeout: number | undefined;
   protected readonly userInitials = computed(() => {
     const name = this.auth.currentUser()?.displayName.trim() ?? '';
@@ -40,6 +41,15 @@ export class AdminLayoutComponent {
     const activeId = this.auth.activeOrganizationId();
     return this.auth.currentUser()?.organizations.find((organization) => organization.id === activeId)?.name
       ?? 'Platform workspace';
+  });
+  protected readonly activeBranchLabel = computed(() => {
+    const activeId = this.auth.activeOrganizationId();
+    const organization = this.auth.currentUser()?.organizations.find((item) => item.id === activeId);
+    if (!organization?.branchId) return 'No branch assigned';
+    const branchName = organization.branchName?.trim();
+    const branchCode = organization.branchCode?.trim();
+    if (branchName && branchCode) return `${branchName} (${branchCode})`;
+    return branchName ?? branchCode ?? 'Assigned branch';
   });
   protected readonly organizationOptions = computed(() =>
     (this.auth.currentUser()?.organizations ?? []).map((organization) => ({
@@ -100,6 +110,20 @@ export class AdminLayoutComponent {
     if (organizationId) this.auth.selectOrganization(organizationId);
   }
 
+  protected toggleProfileMenu(event: MouseEvent): void {
+    event.stopPropagation();
+    this.profileMenuOpen.update((open) => !open);
+  }
+
+  protected closeProfileMenu(): void {
+    this.profileMenuOpen.set(false);
+  }
+
+  protected signOutFromMenu(): void {
+    this.closeProfileMenu();
+    this.signOut();
+  }
+
   protected signOut(): void {
     this.auth.logout().subscribe({
       next: () => void this.router.navigateByUrl('/login'),
@@ -119,7 +143,13 @@ export class AdminLayoutComponent {
 
   @HostListener('document:keydown.escape')
   protected closeOnEscape(): void {
+    this.closeProfileMenu();
     if (this.mobileMenuOpen()) this.closeMobileMenu();
+  }
+
+  @HostListener('document:click')
+  protected closeProfileMenuOnOutsideClick(): void {
+    this.closeProfileMenu();
   }
 
   @HostListener('window:resize')

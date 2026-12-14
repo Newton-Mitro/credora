@@ -4,6 +4,7 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { BranchOptionsService } from '../shared/branch-options.service';
 import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { ChartAccountType, ChartOfAccount, ChartOfAccountsApiService } from './chart-of-accounts-api.service';
@@ -32,6 +33,7 @@ export class JournalVoucherFormPageComponent {
   private readonly chartApi = inject(ChartOfAccountsApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  protected readonly branchOptions = inject(BranchOptionsService);
   protected readonly voucherId = this.route.snapshot.paramMap.get('id');
   protected readonly isEditing = computed(() => this.voucherId !== null);
   protected readonly canManage = signal(
@@ -69,6 +71,7 @@ export class JournalVoucherFormPageComponent {
     }
 
     this.loadAccounts();
+    this.branchOptions.load();
     if (this.voucherId) {
       this.loading.set(true);
       this.api.get(this.voucherId).pipe(finalize(() => this.loading.set(false))).subscribe({
@@ -116,6 +119,7 @@ export class JournalVoucherFormPageComponent {
     }
 
     const payload = {
+      branchId: this.draft.branchId,
       transactionDate: this.draft.transactionDate,
       description: this.draft.description.trim(),
       reference: this.draft.reference.trim() || null,
@@ -150,6 +154,7 @@ export class JournalVoucherFormPageComponent {
     }
 
     this.draft = {
+      branchId: voucher.branchId ?? this.branchOptions.assignedBranchId(),
       transactionDate: voucher.transactionDate,
       description: voucher.description,
       reference: voucher.reference ?? '',
@@ -171,6 +176,7 @@ export class JournalVoucherFormPageComponent {
 
   private createEmptyDraft() {
     return {
+      branchId: this.branchOptions.assignedBranchId(),
       transactionDate: this.localDate(),
       description: '',
       reference: '',
