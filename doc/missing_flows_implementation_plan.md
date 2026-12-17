@@ -138,6 +138,14 @@ audited.
 - Integrate payment completion with the originating business workflow only
   after each workflow defines its posting/settlement rules.
 
+**Implementation note (manual UI delivered):** The staff portal now exposes the
+existing payment list, create, confirm/reject, and reconcile endpoints. These
+actions create and resolve manual records only; they do not call a provider,
+verify callbacks or statements, or post to the ledger. Provider integration
+remains gated on the scope and financial design decisions in workstream 0.
+**Current direction:** keep payments manual-only; provider sandbox access is
+unavailable and ledger posting is deferred.
+
 **Acceptance:** staff can operate the documented payment lifecycle in the UI;
 provider callbacks cannot confirm a mismatched or replayed payment; duplicate
 requests/callbacks do not create duplicate financial effects; every transition
@@ -160,6 +168,11 @@ is permission-checked and audited.
 **Acceptance:** repeat processing does not double-credit; boundary dates,
 policy changes, rounding, early withdrawal, and closed periods have tests;
 posted interest always balances and can be traced to its policy version.
+
+**Current direction:** the user deferred this workstream. If resumed, the
+selected convention is ACT/365 Fixed with minimum period balance; account term
+and maturity date, rounding and credit dates, penalty application, and ledger
+and approval rules remain undecided.
 
 ### 5. Complete share-capital settlement
 
@@ -201,21 +214,29 @@ settlement.
 
 ### 7. Implement inventory stock lifecycle
 
-- Design organization-scoped purchase orders, receiving, stock movements,
-  balances, and valuation records; the current schema has only item, location,
-  and supplier master data.
-- Confirm the supported valuation method and accounting treatment before
-  migration.
-- Implement purchase/receipt, issue, transfer, adjustment, and return workflows
-  with quantity validation, approvals, and an immutable movement ledger.
-- Calculate on-hand quantities and valuation from movements; do not maintain
-  an independently editable balance.
+- Implemented organization-scoped quantity-only purchase orders with
+  independent approval, multi-item lines, partial receipts linked to approved
+  lines, and over-receipt prevention. Pending receipts reserve ordered quantity
+  until approved or rejected. Direct receipts without a purchase order remain
+  available.
+- Confirm supported valuation and accounting treatment before adding cost
+  records or posting rules.
+- Calculate on-hand valuation from immutable movement history rather than
+  maintaining an independently editable value balance.
 - Post inventory and expense/clearing entries to the general ledger where
   required, with period-lock and reversal handling.
 
-**Acceptance:** stock cannot become negative unless an explicit approved policy
-allows it; concurrent movements preserve quantity and valuation; each
-accounting-relevant movement has a balanced, traceable posting.
+**Acceptance for remaining financial scope:** concurrent movements preserve
+quantity and valuation; each accounting-relevant movement has a balanced,
+traceable posting. The delivered quantity ledger prevents negative stock and
+requires independent approval for orders and movements.
+
+**Current direction:** the user chose to keep purchase orders and receipts
+quantity-only. Organizations have a configured base currency, but inventory
+purchase orders and receipts do not capture transactional cost, and costing
+treatment for receipts, adjustments, and returns is not approved. Valuation
+and general-ledger posting remain deferred pending a cost basis and accounting
+decisions.
 
 ### 8. Integration, rollout, and documentation
 

@@ -1,0 +1,197 @@
+@if (!hasActiveOrganization()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
+    <h1 class="m-0 text-xl font-semibold">Choose an organization</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Select an assigned organization to access payment records.</p>
+  </section>
+} @else if (!canAccess()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+    <h1 class="m-0 text-xl font-semibold">Payment access unavailable</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Your role does not include payment permissions in this organization.</p>
+  </section>
+} @else {
+  <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Finance operations</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Payments</h1>
+      <p class="mb-0 mt-2 max-w-3xl text-sm leading-6 text-muted">
+        Review manually recorded payment records. This workflow does not contact a provider, verify callbacks, or post to the ledger.
+      </p>
+    </div>
+    @if (canRecord()) {
+      <button
+        type="button"
+        class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:opacity-90"
+        (click)="showCreateForm.set(!showCreateForm())"
+      >
+        <app-icon name="plus" />
+        {{ showCreateForm() ? 'Close form' : 'Record payment' }}
+      </button>
+    }
+  </section>
+
+  @if (canRecord() && !canRead()) {
+    <div class="mb-5 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted" role="status">
+      You can record a payment, but payment-read permission is needed to view the queue and verify the result.
+    </div>
+  }
+  @if (!canRead() && !canRecord() && (canConfirm() || canReconcile())) {
+    <div class="mb-5 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted" role="status">
+      Payment-read permission is also required to select records for review, confirmation, or reconciliation.
+    </div>
+  }
+
+  @if (showCreateForm() && canRecord()) {
+    <section class="mb-6 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div class="mb-4">
+        <h2 class="m-0 text-base font-semibold">Record a payment</h2>
+        <p class="mb-0 mt-1 text-xs text-muted">Creates a pending manual record only. Do not enter card numbers, credentials, or other payment secrets.</p>
+      </div>
+      @if (createError()) {
+        <div class="mb-4 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ createError() }}</div>
+      }
+      <form #paymentForm="ngForm" (ngSubmit)="submitCreate(paymentForm)" class="grid gap-4 md:grid-cols-2">
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Method</span>
+          <select name="method" [(ngModel)]="createMethod" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+            @for (method of methods; track method.value) {
+              <option [ngValue]="method.value">{{ method.label }}</option>
+            }
+          </select>
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Amount *</span>
+          <input name="amount" [(ngModel)]="createAmount" required pattern="^[0-9]+(?:\.[0-9]{1,4})?$" maxlength="19" inputmode="decimal" placeholder="0.00" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Currency code *</span>
+          <input name="currencyCode" [(ngModel)]="createCurrencyCode" required pattern="^[A-Za-z]{3}$" maxlength="3" placeholder="USD" class="rounded-xl border border-border bg-background px-3 py-2.5 uppercase text-foreground">
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Customer ID <span class="text-muted">(optional)</span></span>
+          <input name="customerId" [(ngModel)]="createCustomerId" placeholder="UUID" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Deposit account ID <span class="text-muted">(optional)</span></span>
+          <input name="depositAccountId" [(ngModel)]="createDepositAccountId" placeholder="UUID" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Provider name <span class="text-muted">(optional)</span></span>
+          <input name="providerName" [(ngModel)]="createProviderName" maxlength="100" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Provider reference <span class="text-muted">(optional)</span></span>
+          <input name="providerReference" [(ngModel)]="createProviderReference" maxlength="200" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+        </label>
+        <label class="grid gap-1.5 text-sm md:col-span-2">
+          <span class="font-medium">Notes <span class="text-muted">(optional)</span></span>
+          <textarea name="notes" [(ngModel)]="createNotes" maxlength="1000" rows="3" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground"></textarea>
+        </label>
+        <div class="flex flex-wrap justify-end gap-2 md:col-span-2">
+          <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium" (click)="showCreateForm.set(false)">Cancel</button>
+          <button type="submit" [disabled]="paymentForm.invalid || isCreating()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50">
+            {{ isCreating() ? 'Saving…' : 'Create pending record' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (pageError()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ pageError() }}</div>
+  }
+  @if (successMessage()) {
+    <div class="mb-5 rounded-xl border border-primary/30 bg-accent px-4 py-3 text-sm" role="status">{{ successMessage() }}</div>
+  }
+
+  @if (canRead()) {
+    <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+      <div class="flex items-center justify-between border-b border-border px-5 py-4">
+        <div>
+          <h2 class="m-0 text-base font-semibold">Payment records</h2>
+          <p class="mb-0 mt-1 text-xs text-muted">{{ totalCount() }} record{{ totalCount() === 1 ? '' : 's' }}</p>
+        </div>
+      </div>
+      @if (isLoading()) {
+        <p class="px-5 py-8 text-center text-sm text-muted" role="status">Loading payment records…</p>
+      } @else if (payments().length === 0) {
+        <div class="px-5 py-10 text-center">
+          <p class="mb-1 text-sm font-medium">No payment records yet</p>
+          <p class="m-0 text-sm text-muted">Records created here remain manual until provider and ledger integrations are approved.</p>
+        </div>
+      } @else {
+        <div class="table-responsive relative w-full min-w-0 max-w-full">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-background text-xs uppercase tracking-wide text-muted">
+              <tr>
+                <th class="px-5 py-3 font-medium">Reference</th>
+                <th class="px-5 py-3 font-medium">Method</th>
+                <th class="px-5 py-3 text-right font-medium">Amount</th>
+                <th class="px-5 py-3 font-medium">Status</th>
+                <th class="px-5 py-3 font-medium">Requested</th>
+                <th class="px-5 py-3 text-right font-medium">Details</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (payment of payments(); track payment.id) {
+                <tr>
+                  <td class="px-5 py-4 font-medium">{{ payment.reference }}</td>
+                  <td class="px-5 py-4">{{ paymentMethodLabel(payment.method) }}</td>
+                  <td class="px-5 py-4 text-right tabular-nums">{{ payment.amount }} {{ payment.currencyCode }}</td>
+                  <td class="px-5 py-4">{{ paymentStatusLabel(payment.status) }}</td>
+                  <td class="px-5 py-4">{{ payment.requestedAt | date:'medium' }}</td>
+                  <td class="px-5 py-4 text-right">
+                    <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium" [attr.aria-expanded]="expandedPaymentId() === payment.id" (click)="toggleDetails(payment.id)">
+                      {{ expandedPaymentId() === payment.id ? 'Hide' : 'Review' }}
+                    </button>
+                  </td>
+                </tr>
+                @if (expandedPaymentId() === payment.id) {
+                  <tr>
+                    <td colspan="6" class="bg-background/50 px-5 py-4">
+                      <div class="grid gap-x-6 gap-y-3 text-sm md:grid-cols-2">
+                        <p class="m-0"><span class="text-muted">Payment ID:</span> {{ payment.id }}</p>
+                        <p class="m-0"><span class="text-muted">Requested by:</span> {{ payment.requestedById }}</p>
+                        <p class="m-0"><span class="text-muted">Customer ID:</span> {{ payment.customerId || '—' }}</p>
+                        <p class="m-0"><span class="text-muted">Deposit account ID:</span> {{ payment.depositAccountId || '—' }}</p>
+                        <p class="m-0"><span class="text-muted">Provider:</span> {{ payment.providerName || '—' }}</p>
+                        <p class="m-0"><span class="text-muted">Provider reference:</span> {{ payment.providerReference || '—' }}</p>
+                        <p class="m-0"><span class="text-muted">Resolved:</span> {{ payment.resolvedAt ? (payment.resolvedAt | date:'medium') : '—' }}</p>
+                        <p class="m-0"><span class="text-muted">Resolved by:</span> {{ payment.resolvedById || '—' }}</p>
+                        <p class="m-0"><span class="text-muted">Reconciled:</span> {{ payment.isReconciled ? (payment.reconciledAt | date:'medium') : 'No' }}</p>
+                        <p class="m-0"><span class="text-muted">Reconciliation reference:</span> {{ payment.reconciliationReference || '—' }}</p>
+                        @if (payment.notes) {
+                          <p class="m-0 md:col-span-2"><span class="text-muted">Notes:</span> {{ payment.notes }}</p>
+                        }
+                        @if (payment.rejectionReason) {
+                          <p class="m-0 md:col-span-2"><span class="text-muted">Rejection reason:</span> {{ payment.rejectionReason }}</p>
+                        }
+                      </div>
+                      @if (payment.status === PaymentStatus.Pending && canResolve(payment) && canConfirm()) {
+                        <div class="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+                          @if (canConfirm()) {
+                            <button type="button" [disabled]="activeAction() !== null" class="rounded-lg border border-primary bg-primary px-3 py-2 text-xs font-semibold text-sidebar-foreground disabled:opacity-50" (click)="confirmPayment(payment)">Confirm manual record</button>
+                            <button type="button" [disabled]="activeAction() !== null" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-50" (click)="rejectPayment(payment)">Reject record</button>
+                          }
+                          <span class="self-center text-xs text-muted">Confirmation is not provider verification or ledger posting.</span>
+                        </div>
+                      } @else if (payment.status === PaymentStatus.Pending && isCurrentUserRequester(payment)) {
+                        <p class="mb-0 mt-4 border-t border-border pt-4 text-xs text-muted">A different authorized staff member must resolve this record.</p>
+                      }
+                      @if (payment.status === PaymentStatus.Confirmed && !payment.isReconciled && canReconcile()) {
+                        <div class="mt-4 border-t border-border pt-4">
+                          <button type="button" [disabled]="activeAction() !== null" class="rounded-lg border border-primary bg-primary px-3 py-2 text-xs font-semibold text-sidebar-foreground disabled:opacity-50" (click)="reconcilePayment(payment)">Record reconciliation reference</button>
+                          <p class="mb-0 mt-2 text-xs text-muted">This stores a manual reference only; it does not compare a provider statement.</p>
+                        </div>
+                      }
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pagination [page]="page()" [pageSize]="pageSize" [totalCount]="totalCount()" (pageChange)="pageChanged($event)" />
+      }
+    </section>
+  }
+}

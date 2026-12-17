@@ -16,6 +16,7 @@ export type SidebarRouteItem =
   | 'deposit-accounts'
   | 'loan-products'
   | 'loan-applications'
+  | 'payments'
   | 'chart-of-accounts'
   | 'journal-vouchers'
   | 'general-ledger'
@@ -27,6 +28,8 @@ export type SidebarRouteItem =
   | 'inventory-suppliers'
   | 'inventory-locations'
   | 'inventory-items'
+  | 'inventory-stock'
+  | 'inventory-purchase-orders'
   | 'hr'
   | 'hr-employees'
   | 'hr-attendance'
@@ -72,11 +75,14 @@ const resourceRoutes: Partial<Record<SidebarRouteItem, string>> = {
   'deposit-accounts': '/deposit-accounts',
   'loan-products': '/loan-products',
   'loan-applications': '/loan-applications',
+  payments: '/payments',
   'journal-vouchers': '/accounting/journal-vouchers',
   'accounting-periods': '/accounting/periods',
   'inventory-suppliers': '/inventory/suppliers',
   'inventory-locations': '/inventory/locations',
   'inventory-items': '/inventory/items',
+  'inventory-stock': '/inventory/stock',
+  'inventory-purchase-orders': '/inventory/purchase-orders',
   'hr-employees': '/hr/employees',
   'notification-templates': '/notifications/templates',
   'notification-delivery': '/notifications/delivery',

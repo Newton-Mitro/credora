@@ -90,10 +90,13 @@
     </div>
   }
 
-  @if (access.hasChartOfAccountsAccess() || access.hasJournalVoucherAccess() || access.hasAccountingPeriodAccess()) {
+  @if (access.hasPaymentsAccess() || access.hasChartOfAccountsAccess() || access.hasJournalVoucherAccess() || access.hasAccountingPeriodAccess()) {
     <div>
       <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Finance</p>
       <div class="space-y-0.5">
+        @if (access.hasPaymentsAccess()) {
+          <app-sidebar-nav-link route="/payments/index" icon="moneyTransfer" [active]="active('payments')" title="Payments">Payments</app-sidebar-nav-link>
+        }
         @if (access.hasChartOfAccountsAccess()) {
           <app-sidebar-nav-link route="/accounting/chart-of-accounts" icon="bookOpen" [active]="active('chart-of-accounts')" title="Chart of accounts">Chart of accounts</app-sidebar-nav-link>
         }
@@ -118,6 +121,8 @@
         <app-sidebar-nav-link route="/inventory/suppliers" icon="building" [active]="active('inventory-suppliers')" title="Suppliers">Suppliers</app-sidebar-nav-link>
         <app-sidebar-nav-link route="/inventory/locations" icon="location" [active]="active('inventory-locations')" title="Inventory locations">Locations</app-sidebar-nav-link>
         <app-sidebar-nav-link route="/inventory/items" icon="boxes" [active]="active('inventory-items')" title="Inventory items">Items</app-sidebar-nav-link>
+        <app-sidebar-nav-link route="/inventory/purchase-orders" icon="fileCheck" [active]="active('inventory-purchase-orders')" title="Purchase orders">Purchase orders</app-sidebar-nav-link>
+        <app-sidebar-nav-link route="/inventory/stock" icon="boxes" [active]="active('inventory-stock')" title="Stock movements">Stock</app-sidebar-nav-link>
       </div>
     </div>
   }

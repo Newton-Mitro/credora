@@ -1,0 +1,228 @@
+@if (!hasActiveOrganization()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
+    <h1 class="m-0 text-xl font-semibold">Choose an organization</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Select an assigned organization to access stock movements.</p>
+  </section>
+} @else if (!canRead()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+    <h1 class="m-0 text-xl font-semibold">Inventory access unavailable</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Your role does not include inventory permissions in this organization.</p>
+  </section>
+} @else {
+  <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Procurement &amp; inventory</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Stock movements</h1>
+      <p class="mb-0 mt-2 max-w-3xl text-sm leading-6 text-muted">
+        Track quantities through directly recorded receipts, issues, transfers, adjustments, and returns. Every movement requires a different staff member to approve it.
+      </p>
+    </div>
+    @if (canManage()) {
+      <button type="button" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:opacity-90" (click)="showForm.set(!showForm())">
+        <app-icon name="plus" />
+        {{ showForm() ? 'Close form' : 'Request movement' }}
+      </button>
+    }
+  </section>
+
+  <div class="mb-5 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted" role="note">
+    This first stock workflow tracks quantities only. It does not calculate inventory value or post to the general ledger. Direct supplier receipts are supported; purchase orders remain unavailable.
+  </div>
+
+  @if (errorMessage()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+  }
+  @if (loadError()) {
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">
+      <span>{{ loadError() }}</span>
+      <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold" [disabled]="isLoading()" (click)="retryLoad()">Retry</button>
+    </div>
+  }
+  @if (successMessage()) {
+    <div class="mb-5 rounded-xl border border-primary/30 bg-accent px-4 py-3 text-sm" role="status">{{ successMessage() }}</div>
+  }
+
+  @if (showForm() && canManage()) {
+    <section class="mb-6 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div class="mb-4">
+        <h2 class="m-0 text-base font-semibold">Request a stock movement</h2>
+        <p class="mb-0 mt-1 text-xs text-muted">The request will not change on-hand quantities until independently approved.</p>
+      </div>
+      @if (createError()) {
+        <div class="mb-4 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ createError() }}</div>
+      }
+      <form #movementForm="ngForm" (ngSubmit)="submitCreate(movementForm)" class="grid gap-4 md:grid-cols-2">
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Movement type</span>
+          <select name="movementType" [(ngModel)]="movementType" (ngModelChange)="movementTypeChanged($event)" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+            @for (movement of movementTypes; track movement.value) {
+              <option [ngValue]="movement.value">{{ movement.label }}</option>
+            }
+          </select>
+        </label>
+        @if (movementType === InventoryStockMovementType.SupplierReceipt) {
+          <label class="grid gap-1.5 text-sm md:col-span-2">
+            <span class="font-medium">Purchase order <span class="text-muted">(optional)</span></span>
+            <select name="purchaseOrderLineId" [(ngModel)]="purchaseOrderLineId" (ngModelChange)="purchaseOrderLineChanged($event)" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+              <option value="">Direct receipt without purchase order</option>
+              @for (line of openPurchaseOrderLines(); track line.purchaseOrderLineId) {
+                <option [value]="line.purchaseOrderLineId">
+                  {{ line.purchaseOrderReference }} · {{ line.itemCode }} · {{ line.remainingQuantity }} {{ line.unitCode }} remaining
+                </option>
+              }
+            </select>
+          </label>
+        }
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Item *</span>
+          <select name="inventoryItemId" [(ngModel)]="inventoryItemId" [disabled]="!!purchaseOrderLineId" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+            <option value="">Select an item</option>
+            @for (item of items(); track item.id) {
+              <option [value]="item.id">{{ item.code }} · {{ item.name }} ({{ item.unitCode }})</option>
+            }
+          </select>
+        </label>
+        @if (isSourceRequired(movementType)) {
+          <label class="grid gap-1.5 text-sm">
+            <span class="font-medium">Source location *</span>
+            <select name="sourceLocationId" [(ngModel)]="sourceLocationId" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+              <option value="">Select source</option>
+              @for (location of locations(); track location.id) {
+                <option [value]="location.id">{{ location.code }} · {{ location.name }}</option>
+              }
+            </select>
+          </label>
+        }
+        @if (isDestinationRequired(movementType)) {
+          <label class="grid gap-1.5 text-sm">
+            <span class="font-medium">Destination location *</span>
+            <select name="destinationLocationId" [(ngModel)]="destinationLocationId" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+              <option value="">Select destination</option>
+              @for (location of locations(); track location.id) {
+                <option [value]="location.id">{{ location.code }} · {{ location.name }}</option>
+              }
+            </select>
+          </label>
+        }
+        @if (isSupplierRequired(movementType)) {
+          <label class="grid gap-1.5 text-sm">
+            <span class="font-medium">Supplier *</span>
+            <select name="supplierId" [(ngModel)]="supplierId" [disabled]="!!purchaseOrderLineId" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+              <option value="">Select supplier</option>
+              @for (supplier of suppliers(); track supplier.id) {
+                <option [value]="supplier.id">{{ supplier.code }} · {{ supplier.name }}</option>
+              }
+            </select>
+          </label>
+        }
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Quantity *</span>
+          <input name="quantity" [(ngModel)]="quantity" required pattern="^[0-9]+(?:\.[0-9]{1,4})?$" maxlength="19" inputmode="decimal" placeholder="0.00" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">External reference <span class="text-muted">(optional)</span></span>
+          <input name="externalReference" [(ngModel)]="externalReference" maxlength="200" placeholder="Supplier document or return reference" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+        </label>
+        <label class="grid gap-1.5 text-sm md:col-span-2">
+          <span class="font-medium">Notes {{ requiresReason(movementType) ? '*' : '(optional)' }}</span>
+          <textarea name="notes" [(ngModel)]="notes" [required]="requiresReason(movementType)" maxlength="500" rows="3" placeholder="Explain the movement or adjustment" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground"></textarea>
+        </label>
+        <div class="flex flex-wrap justify-end gap-2 md:col-span-2">
+          <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium" (click)="showForm.set(false)">Cancel</button>
+          <button type="submit" [disabled]="movementForm.invalid || isSaving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50">
+            {{ isSaving() ? 'Saving…' : 'Submit for approval' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (isLoading()) {
+    <p class="rounded-xl border border-border bg-surface px-5 py-8 text-center text-sm text-muted" role="status">Loading stock records…</p>
+  } @else if (loadError()) {
+    <p class="rounded-xl border border-border bg-surface px-5 py-8 text-center text-sm text-muted" role="status">Stock data is unavailable until the request succeeds.</p>
+  } @else {
+    <section class="mb-6 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+      <div class="border-b border-border px-5 py-4">
+        <h2 class="m-0 text-base font-semibold">On-hand quantities</h2>
+        <p class="mb-0 mt-1 text-xs text-muted">{{ balanceCount() }} item/location balance{{ balanceCount() === 1 ? '' : 's' }}</p>
+      </div>
+      @if (balances().length === 0) {
+        <p class="m-0 px-5 py-8 text-center text-sm text-muted">No posted stock movements yet.</p>
+      } @else {
+        <div class="table-responsive relative w-full min-w-0 max-w-full">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-background text-xs uppercase tracking-wide text-muted">
+              <tr><th class="px-5 py-3 font-medium">Item</th><th class="px-5 py-3 font-medium">Location</th><th class="px-5 py-3 text-right font-medium">On hand</th></tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (balance of balances(); track balance.inventoryItemId + balance.stockLocationId) {
+                <tr>
+                  <td class="px-5 py-4"><span class="font-medium">{{ balance.itemCode }}</span><span class="ml-2 text-muted">{{ balance.itemName }}</span></td>
+                  <td class="px-5 py-4">{{ balance.locationCode }} · {{ balance.locationName }}</td>
+                  <td class="px-5 py-4 text-right tabular-nums">{{ balance.quantity }} {{ balance.unitCode }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pagination [page]="balancePage()" [pageSize]="pageSize" [totalCount]="balanceCount()" (pageChange)="balancePageChanged($event)" />
+      }
+    </section>
+
+    <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+      <div class="border-b border-border px-5 py-4">
+        <h2 class="m-0 text-base font-semibold">Movement history</h2>
+        <p class="mb-0 mt-1 text-xs text-muted">{{ movementCount() }} movement{{ movementCount() === 1 ? '' : 's' }}</p>
+      </div>
+      @if (movements().length === 0) {
+        <p class="m-0 px-5 py-8 text-center text-sm text-muted">No movement requests yet.</p>
+      } @else {
+        <div class="table-responsive relative w-full min-w-0 max-w-full">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-background text-xs uppercase tracking-wide text-muted">
+              <tr><th class="px-5 py-3 font-medium">Reference</th><th class="px-5 py-3 font-medium">Movement</th><th class="px-5 py-3 font-medium">Item</th><th class="px-5 py-3 text-right font-medium">Quantity</th><th class="px-5 py-3 font-medium">Status</th><th class="px-5 py-3 font-medium">Requested</th><th class="px-5 py-3 text-right font-medium">Review</th></tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (movement of movements(); track movement.id) {
+                <tr>
+                  <td class="px-5 py-4 font-medium">{{ movement.reference }}</td>
+                  <td class="px-5 py-4">{{ movementTypeLabel(movement.type) }}</td>
+                  <td class="px-5 py-4">{{ movement.itemCode }} · {{ movement.itemName }}</td>
+                  <td class="px-5 py-4 text-right tabular-nums">{{ movement.quantity }} {{ movement.unitCode }}</td>
+                  <td class="px-5 py-4">{{ movementStatusLabel(movement.status) }}</td>
+                  <td class="px-5 py-4">{{ movement.requestedAt | date:'medium' }}</td>
+                  <td class="px-5 py-4 text-right">
+                    @if (movement.status === InventoryStockMovementStatus.PendingApproval && canManage() && !isRequester(movement)) {
+                      <div class="flex justify-end gap-2">
+                        <button type="button" [disabled]="activeAction() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold disabled:opacity-50" (click)="approveMovement(movement)">Approve</button>
+                        <button type="button" [disabled]="activeAction() !== null" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium disabled:opacity-50" (click)="rejectMovement(movement)">Reject</button>
+                      </div>
+                    } @else if (movement.status === InventoryStockMovementStatus.PendingApproval && isRequester(movement)) {
+                      <span class="text-xs text-muted">Awaiting another approver</span>
+                    } @else {
+                      <span class="text-xs text-muted">Resolved</span>
+                    }
+                  </td>
+                </tr>
+                <tr>
+                  <td colspan="7" class="bg-background/50 px-5 py-3 text-xs text-muted">
+                    <span>{{ movement.sourceLocationName ? 'From ' + movement.sourceLocationName : '' }}</span>
+                    @if (movement.destinationLocationName) { <span>{{ movement.sourceLocationName ? ' → ' : 'To ' }}{{ movement.destinationLocationName }}</span> }
+                    @if (movement.supplierName) { <span class="ml-3">Supplier: {{ movement.supplierName }}</span> }
+                    @if (movement.purchaseOrderReference) { <span class="ml-3">Purchase order: {{ movement.purchaseOrderReference }}</span> }
+                    @if (movement.externalReference) { <span class="ml-3">External reference: {{ movement.externalReference }}</span> }
+                    @if (movement.notes) { <span class="ml-3">{{ movement.notes }}</span> }
+                    @if (movement.resolvedAt) { <span class="ml-3">Resolved {{ movement.resolvedAt | date:'medium' }} by {{ movement.resolvedById }}</span> }
+                    @if (movement.rejectionReason) { <span class="ml-3">Reason: {{ movement.rejectionReason }}</span> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pagination [page]="movementPage()" [pageSize]="pageSize" [totalCount]="movementCount()" (pageChange)="movementPageChanged($event)" />
+      }
+    </section>
+  }
+}

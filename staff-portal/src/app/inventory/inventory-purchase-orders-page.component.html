@@ -1,0 +1,166 @@
+@if (!hasActiveOrganization()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
+    <h1 class="m-0 text-xl font-semibold">Choose an organization</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Select an assigned organization to access purchase orders.</p>
+  </section>
+} @else if (!canRead()) {
+  <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status">
+    <h1 class="m-0 text-xl font-semibold">Inventory access unavailable</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Your role does not include inventory permissions in this organization.</p>
+  </section>
+} @else {
+  <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Procurement &amp; inventory</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Purchase orders</h1>
+      <p class="mb-0 mt-2 max-w-3xl text-sm leading-6 text-muted">
+        Create quantity-only orders for supplier items. A different staff member must approve each order before receiving.
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a routerLink="/inventory/stock" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium">Stock movements</a>
+      @if (canManage()) {
+        <button type="button" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground" (click)="showForm.set(!showForm())">
+          {{ showForm() ? 'Close form' : 'Create purchase order' }}
+        </button>
+      }
+    </div>
+  </section>
+
+  <div class="mb-5 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted" role="note">
+    Orders record quantities only; they do not capture prices, currency, inventory value, or accounting entries. Partial receipts are supported, and pending receipts reserve quantity until approved or rejected.
+  </div>
+
+  @if (errorMessage()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+  }
+  @if (successMessage()) {
+    <div class="mb-5 rounded-xl border border-primary/30 bg-accent px-4 py-3 text-sm" role="status">{{ successMessage() }}</div>
+  }
+  @if (loadError()) {
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">
+      <span>{{ loadError() }}</span>
+      <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold" [disabled]="isLoading()" (click)="retryLoad()">Retry</button>
+    </div>
+  }
+
+  @if (showForm() && canManage()) {
+    <section class="mb-6 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div class="mb-4">
+        <h2 class="m-0 text-base font-semibold">Request a purchase order</h2>
+        <p class="mb-0 mt-1 text-xs text-muted">Submitted orders are immutable and require independent approval.</p>
+      </div>
+      @if (formError()) {
+        <div class="mb-4 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ formError() }}</div>
+      }
+      <form #orderForm="ngForm" (ngSubmit)="submitCreate(orderForm)" class="grid gap-4 md:grid-cols-2">
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Supplier *</span>
+          <select name="supplierId" [(ngModel)]="supplierId" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+            <option value="">Select a supplier</option>
+            @for (supplier of suppliers(); track supplier.id) {
+              <option [value]="supplier.id">{{ supplier.code }} · {{ supplier.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="grid gap-1.5 text-sm">
+          <span class="font-medium">Notes <span class="text-muted">(optional)</span></span>
+          <input name="notes" [(ngModel)]="notes" maxlength="500" placeholder="Delivery or order context" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+        </label>
+
+        <div class="grid gap-3 md:col-span-2">
+          <div class="flex items-center justify-between gap-3">
+            <h3 class="m-0 text-sm font-semibold">Order lines</h3>
+            <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold" [disabled]="lines().length >= 50" (click)="addLine()">Add item</button>
+          </div>
+          @for (line of lines(); track $index; let index = $index) {
+            <div class="grid items-end gap-3 rounded-xl border border-border p-3 md:grid-cols-[minmax(0,1fr)_12rem_auto]">
+              <label class="grid gap-1.5 text-sm">
+                <span class="font-medium">Inventory item *</span>
+                <select [name]="'inventoryItemId-' + index" [(ngModel)]="line.inventoryItemId" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+                  <option value="">Select an item</option>
+                  @for (item of availableItems(index); track item.id) {
+                    <option [value]="item.id">{{ item.code }} · {{ item.name }} ({{ item.unitCode }})</option>
+                  }
+                </select>
+              </label>
+              <label class="grid gap-1.5 text-sm">
+                <span class="font-medium">Quantity *</span>
+                <input [name]="'quantity-' + index" [(ngModel)]="line.quantity" required pattern="^[0-9]+(?:\.[0-9]{1,4})?$" maxlength="19" inputmode="decimal" placeholder="0.00" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
+              </label>
+              <button type="button" class="rounded-lg border border-border px-3 py-2.5 text-xs font-medium disabled:opacity-50" [disabled]="lines().length <= 1" (click)="removeLine(index)">Remove</button>
+            </div>
+          }
+        </div>
+
+        <div class="flex justify-end gap-2 md:col-span-2">
+          <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium" (click)="showForm.set(false)">Cancel</button>
+          <button type="submit" [disabled]="orderForm.invalid || isSaving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50">
+            {{ isSaving() ? 'Saving…' : 'Submit for approval' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (isLoading()) {
+    <p class="rounded-xl border border-border bg-surface px-5 py-8 text-center text-sm text-muted" role="status">Loading purchase orders…</p>
+  } @else if (loadError()) {
+    <p class="rounded-xl border border-border bg-surface px-5 py-8 text-center text-sm text-muted" role="status">Purchase orders are unavailable until the request succeeds.</p>
+  } @else {
+    <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+      <div class="border-b border-border px-5 py-4">
+        <h2 class="m-0 text-base font-semibold">Order history</h2>
+        <p class="mb-0 mt-1 text-xs text-muted">{{ totalCount() }} purchase order{{ totalCount() === 1 ? '' : 's' }}</p>
+      </div>
+      @if (orders().length === 0) {
+        <p class="m-0 px-5 py-8 text-center text-sm text-muted">No purchase orders recorded yet.</p>
+      } @else {
+        <div class="table-responsive relative w-full min-w-0 max-w-full">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-background text-xs uppercase tracking-wide text-muted">
+              <tr><th class="px-5 py-3 font-medium">Reference</th><th class="px-5 py-3 font-medium">Supplier</th><th class="px-5 py-3 font-medium">Lines / receiving</th><th class="px-5 py-3 font-medium">Requested</th><th class="px-5 py-3 font-medium">Status</th><th class="px-5 py-3 text-right font-medium">Review</th></tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (order of orders(); track order.id) {
+                <tr>
+                  <td class="px-5 py-4 align-top font-medium">{{ order.reference }}</td>
+                  <td class="px-5 py-4 align-top">{{ order.supplierCode }} · {{ order.supplierName }}</td>
+                  <td class="px-5 py-4">
+                    <ul class="m-0 grid list-none gap-2 p-0">
+                      @for (line of order.lines; track line.id) {
+                        <li>
+                          <span class="font-medium">{{ line.itemCode }} · {{ line.itemName }}</span>
+                          <span class="block text-xs text-muted">
+                            Ordered {{ line.orderedQuantity }} {{ line.unitCode }} · Received {{ line.receivedQuantity }} · Pending {{ line.pendingReceiptQuantity }} · Remaining {{ line.remainingQuantity }}
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                    @if (order.notes) { <p class="mb-0 mt-2 text-xs text-muted">{{ order.notes }}</p> }
+                    @if (order.rejectionReason) { <p class="mb-0 mt-2 text-xs text-muted">Reason: {{ order.rejectionReason }}</p> }
+                  </td>
+                  <td class="px-5 py-4 align-top">{{ order.requestedAt | date:'medium' }}</td>
+                  <td class="px-5 py-4 align-top">{{ statusLabel(order) }}</td>
+                  <td class="px-5 py-4 text-right align-top">
+                    @if (order.status === InventoryPurchaseOrderStatus.PendingApproval && canManage() && !isRequester(order)) {
+                      <div class="flex justify-end gap-2">
+                        <button type="button" [disabled]="activeAction() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold disabled:opacity-50" (click)="approveOrder(order)">Approve</button>
+                        <button type="button" [disabled]="activeAction() !== null" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium disabled:opacity-50" (click)="rejectOrder(order)">Reject</button>
+                      </div>
+                    } @else if (order.status === InventoryPurchaseOrderStatus.PendingApproval && isRequester(order)) {
+                      <span class="text-xs text-muted">Awaiting another approver</span>
+                    } @else {
+                      <span class="text-xs text-muted">Resolved</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pagination [page]="page()" [pageSize]="pageSize" [totalCount]="totalCount()" (pageChange)="pageChanged($event)" />
+      }
+    </section>
+  }
+}

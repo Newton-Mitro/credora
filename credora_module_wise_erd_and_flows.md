@@ -514,6 +514,8 @@ flowchart TD
 
 **Purpose:** Configure deposit product and policy → open customer deposit account → record opening decision → teller records deposit/withdrawal transaction → approval/resolution → successful posting creates journal posting and updates deposit liability.
 
+**Interest and maturity status:** Product policy fields include a rate, simple/compound method, credit frequency, term bounds, and an early-withdrawal penalty percentage. Interest accrual/credit and maturity processing are not implemented. Deposit accounts do not yet store a selected term or maturity date, and accrual convention, rounding, penalty application, and interest-expense posting rules remain undecided.
+
 **ERD**
 
 ```mermaid
@@ -946,7 +948,7 @@ flowchart TD
 
 ### 08. Payments & External Transaction Tracking
 
-**Purpose:** Create payment request with idempotency key → send to provider or payment channel → receive callback/response → verify reference and amount → resolve transaction → reconcile payment → downstream business module records its own financial posting.
+**Purpose:** Create an idempotent manual payment record → a different authorized staff member confirms or rejects it → optionally record a manual reconciliation reference. Provider requests, callback verification, statement comparison, and payment-related ledger posting are not implemented.
 
 **ERD**
 
@@ -983,17 +985,17 @@ erDiagram
 
 ```mermaid
 flowchart TD
- A[Create payment request] --> B[Persist idempotency key]
- B --> C[Send to payment provider]
- C --> D[Receive provider response / callback]
- D --> E[Verify callback and transaction reference]
- E --> F{Payment successful?}
- F -- No --> G[Mark failed or rejected]
- F -- Yes --> H[Mark resolved]
- H --> I[Reconcile provider reference and amount]
- I --> J[Notify linked business workflow]
- J --> K[Create accounting posting in relevant module]
+ A[Create manual payment record] --> B[Persist idempotency key]
+ B --> C[Pending review]
+ C --> D{Different authorized staff member}
+ D -- Confirm --> E[Manually confirm record]
+ D -- Reject --> F[Record rejection reason]
+ E --> G{Reconciliation reference available?}
+ G -- Yes --> H[Record manual reconciliation reference]
 ```
+
+Provider requests and callbacks, verified payment state, statement comparison,
+downstream business settlement, and ledger posting remain unsupported.
 
 ### 09. Employees, Attendance & Payroll
 
@@ -1077,7 +1079,7 @@ flowchart TD
 
 ### 10. Inventory, Stock Locations & Suppliers
 
-**Purpose:** Maintain item master, stock locations and supplier master. The current dump does not include purchase orders, goods receipts, stock movement/ledger, stock balances, or inventory valuation transaction tables; therefore a complete stock lifecycle cannot be represented from this schema.
+**Purpose:** Maintain item, location, and supplier masters; create approved quantity-only purchase orders; and track supplier receipts, issues, transfers, adjustments, and returns through an independently approved movement ledger. Partial order receipts reserve remaining order quantity while pending and only posted movements affect on-hand balances. Purchase orders and movements contain no prices; valuation and general-ledger postings remain deferred. The new movement and purchase-order tables are in generated migrations that have not yet been applied to the local database.
 
 **ERD**
 
@@ -1113,6 +1115,59 @@ erDiagram
     boolean IsActive
     uuid OrganizationId FK
   }
+  inventory_purchase_orders {
+    uuid Id PK
+    uuid SupplierId FK
+    uuid IdempotencyKey
+    varchar(50) Reference
+    varchar(500) Notes
+    varchar(30) Status
+    uuid RequestedById
+    timestamptz RequestedAt
+    timestamptz ResolvedAt
+    uuid ResolvedById
+    varchar(500) RejectionReason
+    integer Revision
+    uuid OrganizationId FK
+  }
+  inventory_purchase_order_lines {
+    uuid Id PK
+    uuid PurchaseOrderId FK
+    uuid InventoryItemId FK
+    numeric(18,4) Quantity
+    uuid OrganizationId FK
+  }
+  inventory_stock_movements {
+    uuid Id PK
+    uuid InventoryItemId FK
+    uuid SourceLocationId FK
+    uuid DestinationLocationId FK
+    uuid SupplierId FK
+    uuid PurchaseOrderLineId FK
+    varchar(30) Type
+    numeric(18,4) Quantity
+    uuid IdempotencyKey
+    varchar(50) Reference
+    varchar(200) ExternalReference
+    varchar(500) Notes
+    varchar(30) Status
+    uuid RequestedById
+    timestamptz RequestedAt
+    timestamptz ResolvedAt
+    uuid ResolvedById
+    varchar(500) RejectionReason
+    timestamptz PostedAt
+    integer Revision
+    uuid OrganizationId FK
+  }
+  suppliers ||--o{ inventory_purchase_orders : "SupplierId_OrganizationId"
+  inventory_purchase_orders ||--|{ inventory_purchase_order_lines : "PurchaseOrderId_OrganizationId"
+  inventory_items ||--o{ inventory_purchase_order_lines : "InventoryItemId_OrganizationId"
+  inventory_purchase_order_lines ||--o{ inventory_stock_movements : "PurchaseOrderLineId_OrganizationId (optional)"
+  inventory_items ||--o{ inventory_stock_movements : "InventoryItemId_OrganizationId"
+  stock_locations ||--o{ inventory_stock_movements : "SourceLocationId_OrganizationId"
+  stock_locations ||--o{ inventory_stock_movements : "DestinationLocationId_OrganizationId"
+  suppliers ||--o{ inventory_stock_movements : "SupplierId_OrganizationId"
 ```
 
 **Business flow**
@@ -1125,8 +1180,34 @@ flowchart TD
  B --> G[Master data ready]
  D --> G
  F --> G
- G --> H[Stock transaction workflow not represented in current schema]
+ G --> H{Choose quantity workflow}
+ H --> I[Request purchase order]
+ I --> J[Pending independent order approval]
+ J --> K{Approve or reject order}
+ K -- Reject --> L[Record reason; no receipt allowed]
+ K -- Approve --> M[Select approved order line]
+ M --> N[Request partial supplier receipt]
+ N --> O[Pending movement approval; reserve quantity]
+ O --> P{Approve or reject receipt}
+ P -- Reject --> Q[Release reserved order quantity]
+ P -- Approve --> R{Within ordered remainder?}
+ R -- No --> S[Reject posting]
+ R -- Yes --> T[Post quantity movement]
+ H --> U[Request direct movement]
+ U --> V[Pending independent movement approval]
+ V --> W{Approve or reject movement}
+ W -- Reject --> X[Record reason; no quantity change]
+ W -- Approve --> Y{Would source stock become negative?}
+ Y -- Yes --> Z[Reject posting; refresh balance]
+ Y -- No --> AA[Post quantity movement]
+ T --> AB[Recalculate on-hand quantity]
+ AA --> AB
 ```
+
+Direct supplier receipts remain available without a purchase order. Inventory
+value is not calculated or posted. Organizations have a configured base
+currency, but purchase orders and receipts do not capture transactional costs,
+and cost treatment for receipts, adjustments, and returns is not approved.
 
 ### 11. Notifications, Audit & Platform Operations
 
@@ -1241,7 +1322,7 @@ flowchart LR
 - **Deposits:** deposit products and versioned policies are separated from customer deposit accounts. Cash transactions carry teller, cash-account, liability-account, idempotency, approval status, and optional journal posting references.
 - **Loans:** the schema models loan applications, assessments, approvals, sanctions, disbursement records, schedules, installments, repayments, confirmations, collateral, guarantors, and restructuring. It does not contain a distinct `loan_accounts` table in this dump.
 - **Accounting:** journal vouchers and lines are the preparation layer; journal postings and ledger entries are the posting/ledger layer. The dump contains an `accounting_periods` table and organization-scoped chart of accounts.
-- **Inventory scope is incomplete:** only `inventory_items`, `stock_locations`, and `suppliers` appear. No stock movement, stock balance, purchase order, goods receipt, sales order, or inventory valuation transaction tables are present in this dump.
+- **Inventory scope is partial:** the uploaded SQL dump contains inventory masters only. The application now has generated migrations for `inventory_stock_movements`, `inventory_purchase_orders`, and `inventory_purchase_order_lines`; they are not yet applied locally. The app derives on-hand quantity from posted movements. Valuation layers, currency-aware cost calculations, and general-ledger postings remain unimplemented.
 - **Payment scope:** `payment_transactions` stores external/payment-channel transaction state and reconciliation metadata. Its presence alone does not establish provider callback verification or GL posting behavior.
 - **Share capital scope:** products, versioned policies, subscriptions, and decision records are present; a separate share certificate/holding ledger, transfers, redemption transactions, and dividend distribution ledger are not visible in this dump.
 - **Employee/payroll scope:** employees, attendance, salary structures, and payroll runs exist, but payroll detail lines and payroll-to-payment allocations are not present in this schema dump.
@@ -1257,7 +1338,7 @@ flowchart LR
 7. Loan Origination & Repayment
 8. Payments & External Transaction Tracking
 9. Employees, Attendance & Payroll
-10. Inventory, Stock Locations & Suppliers (extend schema before full stock operations)
+10. Inventory, Stock Locations & Suppliers (quantity PO and stock flows delivered in code; valuation/GL deferred)
 11. Notifications, Audit & Platform Operations
 
 ## 6. Critical integrity checks before production
@@ -1281,7 +1362,7 @@ flowchart LR
 - **07. General Ledger & Accounting Control:** `accounting_periods`, `chart_of_accounts`, `journal_vouchers`, `journal_voucher_lines`, `journal_postings`, `journal_ledger_entries`
 - **08. Payments & External Transaction Tracking:** `payment_transactions`
 - **09. Employees, Attendance & Payroll:** `employees`, `attendance_records`, `salary_structures`, `payroll_runs`
-- **10. Inventory, Stock Locations & Suppliers:** `inventory_items`, `stock_locations`, `suppliers`
+- **10. Inventory, Stock Locations & Suppliers:** dump contains `inventory_items`, `stock_locations`, `suppliers`; pending application migrations add `inventory_stock_movements`, `inventory_purchase_orders`, `inventory_purchase_order_lines`
 - **11. Notifications, Audit & Platform Operations:** `notification_templates`, `notification_messages`, `audit_events`, `__EFMigrationsHistory`
 
 ---

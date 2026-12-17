@@ -52,6 +52,15 @@ export class SidebarAccessService {
     );
   }
 
+  hasPaymentsAccess(): boolean {
+    return this.hasAnyPermission(
+      'payments.read',
+      'payments.record',
+      'payments.confirm',
+      'payments.reconcile',
+    );
+  }
+
   hasBranchBusinessDayAccess(): boolean {
     return this.hasPermission('branches.read') &&
       this.hasAnyPermission(

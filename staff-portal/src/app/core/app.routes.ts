@@ -297,6 +297,17 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'payments',
+        children: [
+          { path: '', redirectTo: 'index', pathMatch: 'full' },
+          {
+            path: 'index',
+            loadComponent: () => import('../payments/payments-page.component')
+              .then((component) => component.PaymentsPageComponent),
+          },
+        ],
+      },
+      {
         path: 'accounting/chart-of-accounts',
         loadComponent: () => import('../accounting/chart-of-accounts-page.component')
           .then((component) => component.ChartOfAccountsPageComponent),
@@ -362,6 +373,16 @@ export const routes: Routes = [
         path: 'inventory',
         children: [
           { path: '', redirectTo: 'items', pathMatch: 'full' },
+          {
+            path: 'stock',
+            loadComponent: () => import('../inventory/inventory-stock-page.component')
+              .then((component) => component.InventoryStockPageComponent),
+          },
+          {
+            path: 'purchase-orders',
+            loadComponent: () => import('../inventory/inventory-purchase-orders-page.component')
+              .then((component) => component.InventoryPurchaseOrdersPageComponent),
+          },
           {
             path: 'suppliers',
             children: [
