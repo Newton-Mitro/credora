@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Credora.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1169988fa7f42e3fa43b4028d16551b0ea31953e")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+7c2c49e2e6d156721223372d1a3ec8c21d3e5eb0")]
 [assembly: System.Reflection.AssemblyProductAttribute("Credora.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Credora.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
