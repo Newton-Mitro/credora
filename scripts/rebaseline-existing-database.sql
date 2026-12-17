@@ -55,31 +55,75 @@ DECLARE
         '20261212112830_AddOrganizationStaffSeatLimit'
     ];
     applied_legacy_count integer;
-    baseline_exists boolean;
+    prior_migration_ids text[] := ARRAY[
+        '20261217052232_AddPayrollRunSalarySnapshot',
+        '20261217053604_AddNotificationDeliveryAttempts',
+        '20261217055752_AddInventoryStockMovement',
+        '20261217060842_AddInventoryPurchaseOrders'
+    ];
+    prior_migration_count integer;
+    history_count integer;
+    prior_baseline_exists boolean;
+    current_baseline_exists boolean;
 BEGIN
     SELECT count(*) INTO applied_legacy_count
     FROM "__EFMigrationsHistory"
     WHERE "MigrationId" = ANY (legacy_ids);
 
+    SELECT count(*) INTO prior_migration_count
+    FROM "__EFMigrationsHistory"
+    WHERE "MigrationId" = ANY (prior_migration_ids);
+
+    SELECT count(*) INTO history_count
+    FROM "__EFMigrationsHistory";
+
     SELECT EXISTS (
         SELECT 1
         FROM "__EFMigrationsHistory"
-        WHERE "MigrationId" = '20261212114953_ConsolidatedCredoraBaseline'
-    ) INTO baseline_exists;
+        WHERE "MigrationId" = '20261214092712_ConsolidatedCredoraBaseline'
+    ) INTO prior_baseline_exists;
 
-    IF baseline_exists AND applied_legacy_count = 0 THEN
-        RAISE NOTICE 'The consolidated migration baseline is already recorded.';
-    ELSIF NOT baseline_exists AND applied_legacy_count = 48 THEN
+    SELECT EXISTS (
+        SELECT 1
+        FROM "__EFMigrationsHistory"
+        WHERE "MigrationId" = '20261217070558_ConsolidatedCredoraBaseline'
+    ) INTO current_baseline_exists;
+
+    IF current_baseline_exists AND history_count = 1 THEN
+        RAISE NOTICE 'The current consolidated migration baseline is already recorded.';
+    ELSIF history_count = 48
+        AND applied_legacy_count = 48
+        AND prior_migration_count = 0
+        AND NOT prior_baseline_exists
+        AND NOT current_baseline_exists THEN
         DELETE FROM "__EFMigrationsHistory"
         WHERE "MigrationId" = ANY (legacy_ids);
 
         INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-        VALUES ('20261212114953_ConsolidatedCredoraBaseline', '10.0.1');
+        VALUES ('20261214092712_ConsolidatedCredoraBaseline', '10.0.1');
+
+        RAISE NOTICE 'Legacy migration history recorded as the pre-squash baseline. Apply its four follow-on migrations, then run this script again.';
+    ELSIF history_count = 5
+        AND applied_legacy_count = 0
+        AND prior_migration_count = 4
+        AND prior_baseline_exists
+        AND NOT current_baseline_exists THEN
+        DELETE FROM "__EFMigrationsHistory"
+        WHERE "MigrationId" = '20261214092712_ConsolidatedCredoraBaseline'
+            OR "MigrationId" = ANY (prior_migration_ids);
+
+        INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+        VALUES ('20261217070558_ConsolidatedCredoraBaseline', '10.0.1');
+
+        RAISE NOTICE 'The pre-squash migration history was consolidated.';
     ELSE
         RAISE EXCEPTION
-            'Expected either all 48 legacy migrations or the consolidated baseline; found % legacy rows and baseline=%',
+            'Expected either all 48 legacy migrations, the pre-squash baseline plus all four follow-on migrations, or the current baseline; found % legacy rows, % follow-on rows, % total rows, prior baseline=%, current baseline=%',
             applied_legacy_count,
-            baseline_exists;
+            prior_migration_count,
+            history_count,
+            prior_baseline_exists,
+            current_baseline_exists;
     END IF;
 END
 $baseline$;

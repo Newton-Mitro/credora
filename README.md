@@ -81,14 +81,16 @@ dotnet ef database update \
 
 The migration set is consolidated into one current-schema baseline. Fresh
 databases can use the normal update command above. Before switching an existing
-database, first apply all 48 legacy migrations using the previous application
-version and take a backup, then run
-`scripts/rebaseline-existing-database.sql` while connected to that database.
-The script verifies the complete legacy migration history and replaces only
-rows in `__EFMigrationsHistory`; it does not change schema or application data.
-It refuses to rebaseline a partially migrated database. The configured local
-database was refreshed from this baseline. The baseline also seeds the default
-staff roles and chart of accounts for organizations present when it is applied.
+database with the original 48-migration history, apply those migrations using
+the legacy application version and take a backup. Run
+`scripts/rebaseline-existing-database.sql` once to record the pre-squash
+baseline, then use the pre-squash application version to apply its four
+follow-on migrations. Run the script again to replace that five-migration
+history with the current baseline. In both steps, the script changes only
+`__EFMigrationsHistory`; it does not alter schema or application data, and it
+refuses partial histories. The configured local database was refreshed from
+the current schema-only baseline. Default staff roles and the starter chart
+of accounts are created by the organization-creation flow, not by migrations.
 The baseline downgrade drops the complete schema; do not migrate a data-bearing
 database to migration `0`.
 
@@ -117,6 +119,24 @@ The restore script is intentionally destructive and requires an exact database-n
 confirmation. Back up the customer-document filesystem separately; document
 metadata and file contents have independent retention paths.
 
+### PostgreSQL workflow integration test
+
+The opt-in integration test exercises purchase-order approval, partial receipt,
+over-receipt prevention, organization isolation, and notification-attempt
+persistence using a PostgreSQL schema and a fake email provider. It does not
+send email. Set `CREDORA_TEST_CONNECTION` through a local secret store or
+environment variable to a dedicated test database whose name includes `test`.
+The test creates and drops a uniquely named `credora_it_*` schema and requires
+permission to create schemas. To use a disposable local development database
+whose name does not include `test`, explicitly set
+`CREDORA_TEST_ALLOW_SHARED_DATABASE_SCHEMA=1`; do not use a production database.
+Without `CREDORA_TEST_CONNECTION`, the test is skipped.
+
+```bash
+dotnet test tests/Credora.Tests/Credora.Tests.csproj \
+  --filter 'FullyQualifiedName~PostgreSqlWorkflowIntegrationTests'
+```
+
 Generate a reviewable, idempotent migration script before an approved production
 deployment:
 
@@ -142,23 +162,21 @@ administration requires the active organization context and the
 
 New organizations receive editable **Branch Manager**, **Teller / Cashier**,
 **Loan Officer**, **Accountant**, **HR Officer**, and **Read-only Auditor**
-roles. The `SeedDefaultOrganizationRoles` migration creates these roles for
-existing organizations. They are not assigned automatically; owner and
-approval permissions remain excluded from the presets.
+roles during organization creation. Existing organizations are not backfilled
+automatically. These roles are not assigned automatically; owner and approval
+permissions remain excluded from the presets.
 
 New organizations also receive a cooperative starter chart of accounts with
 standard asset, liability, equity, income, and expense groups, including
-member deposits, share capital, and loan accounts. The
-`SeedDefaultChartOfAccounts` migration adds it only to existing organizations
-that have no chart accounts; customized charts are left unchanged.
+member deposits, share capital, and loan accounts during organization creation.
+Existing organizations are not backfilled automatically.
 
 Seat usage is the total of active assignments for active users with verified
 email and pending invitations. The owner's active assignment or pending invite
 consumes one seat. Invitations reserve seats; expired or revoked invitations
 and disabled assignments do not. The platform administrator can adjust the
-limit at any time. The `AddOrganizationStaffSeatLimit` migration adds the
-default limit of 10 to existing organizations; review and apply it through the
-normal migration process before deploying this functionality.
+limit at any time. New organizations default to 10 seats, and the baseline
+schema applies the same default when no value is supplied.
 
 Index endpoints use `/paged?page=1&pageSize=25` and return `items`, `page`,
 `pageSize`, `totalCount`, and `totalPages`. Page sizes are limited to 100;

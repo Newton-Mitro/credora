@@ -1079,7 +1079,7 @@ flowchart TD
 
 ### 10. Inventory, Stock Locations & Suppliers
 
-**Purpose:** Maintain item, location, and supplier masters; create approved quantity-only purchase orders; and track supplier receipts, issues, transfers, adjustments, and returns through an independently approved movement ledger. Partial order receipts reserve remaining order quantity while pending and only posted movements affect on-hand balances. Purchase orders and movements contain no prices; valuation and general-ledger postings remain deferred. The new movement and purchase-order tables are in generated migrations that have not yet been applied to the local database.
+**Purpose:** Maintain item, location, and supplier masters; create approved quantity-only purchase orders; and track supplier receipts, issues, transfers, adjustments, and returns through an independently approved movement ledger. Partial order receipts reserve remaining order quantity while pending and only posted movements affect on-hand balances. Purchase orders and movements contain no prices; valuation and general-ledger postings remain deferred. The consolidated baseline includes these tables and has been applied to the configured local development database.
 
 **ERD**
 
@@ -1322,7 +1322,7 @@ flowchart LR
 - **Deposits:** deposit products and versioned policies are separated from customer deposit accounts. Cash transactions carry teller, cash-account, liability-account, idempotency, approval status, and optional journal posting references.
 - **Loans:** the schema models loan applications, assessments, approvals, sanctions, disbursement records, schedules, installments, repayments, confirmations, collateral, guarantors, and restructuring. It does not contain a distinct `loan_accounts` table in this dump.
 - **Accounting:** journal vouchers and lines are the preparation layer; journal postings and ledger entries are the posting/ledger layer. The dump contains an `accounting_periods` table and organization-scoped chart of accounts.
-- **Inventory scope is partial:** the uploaded SQL dump contains inventory masters only. The application now has generated migrations for `inventory_stock_movements`, `inventory_purchase_orders`, and `inventory_purchase_order_lines`; they are not yet applied locally. The app derives on-hand quantity from posted movements. Valuation layers, currency-aware cost calculations, and general-ledger postings remain unimplemented.
+- **Inventory scope is partial:** the uploaded SQL dump contains inventory masters only. The consolidated EF Core baseline includes `inventory_stock_movements`, `inventory_purchase_orders`, and `inventory_purchase_order_lines` and has been applied to the local development database. The app derives on-hand quantity from posted movements. Valuation layers, currency-aware cost calculations, and general-ledger postings remain unimplemented.
 - **Payment scope:** `payment_transactions` stores external/payment-channel transaction state and reconciliation metadata. Its presence alone does not establish provider callback verification or GL posting behavior.
 - **Share capital scope:** products, versioned policies, subscriptions, and decision records are present; a separate share certificate/holding ledger, transfers, redemption transactions, and dividend distribution ledger are not visible in this dump.
 - **Employee/payroll scope:** employees, attendance, salary structures, and payroll runs exist, but payroll detail lines and payroll-to-payment allocations are not present in this schema dump.
@@ -1362,7 +1362,7 @@ flowchart LR
 - **07. General Ledger & Accounting Control:** `accounting_periods`, `chart_of_accounts`, `journal_vouchers`, `journal_voucher_lines`, `journal_postings`, `journal_ledger_entries`
 - **08. Payments & External Transaction Tracking:** `payment_transactions`
 - **09. Employees, Attendance & Payroll:** `employees`, `attendance_records`, `salary_structures`, `payroll_runs`
-- **10. Inventory, Stock Locations & Suppliers:** dump contains `inventory_items`, `stock_locations`, `suppliers`; pending application migrations add `inventory_stock_movements`, `inventory_purchase_orders`, `inventory_purchase_order_lines`
+- **10. Inventory, Stock Locations & Suppliers:** dump contains `inventory_items`, `stock_locations`, `suppliers`; the consolidated baseline includes `inventory_stock_movements`, `inventory_purchase_orders`, `inventory_purchase_order_lines`
 - **11. Notifications, Audit & Platform Operations:** `notification_templates`, `notification_messages`, `audit_events`, `__EFMigrationsHistory`
 
 ---
