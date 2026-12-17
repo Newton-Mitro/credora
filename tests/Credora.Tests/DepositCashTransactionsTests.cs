@@ -37,6 +37,8 @@ public sealed class DepositCashTransactionsTests
             var response = Assert.IsType<DepositCashTransactionResponse>(
                 Assert.IsType<OkObjectResult>(created.Result).Value);
             transactionId = response.Id;
+            Assert.Equal(fixture.TellerSessionId, response.TellerSessionId);
+            Assert.Equal(fixture.MakerContext.UserId, response.TellerUserId);
             Assert.Equal(DepositCashTransactionStatus.PendingApproval, response.Status);
             Assert.Equal("Counter deposit", response.Notes);
 

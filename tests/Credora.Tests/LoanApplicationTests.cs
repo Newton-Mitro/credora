@@ -327,18 +327,27 @@ public sealed class LoanApplicationTests
         var sanctionerId = Guid.NewGuid();
         var sanctionedAt = DateTimeOffset.UtcNow;
 
-        var sanction = application.RecordSanction(200.125m, sanctionerId, sanctionedAt, "Manual sanction.");
+        var sanction = application.RecordSanction(
+            200.125m,
+            24,
+            application.LoanProductPolicyVersion!,
+            sanctionerId,
+            sanctionedAt,
+            "Manual sanction.");
 
         Assert.Equal(LoanApplicationStatus.Sanctioned, application.Status);
         Assert.Equal(4, application.Revision);
         Assert.Equal(200.125m, sanction.SanctionedAmount);
+        Assert.Equal(24, sanction.TermMonths);
         Assert.Equal(application.CurrencyCode, sanction.CurrencyCode);
         Assert.Equal(sanctionerId, sanction.SanctionedByUserId);
         Assert.Equal(sanctionedAt, sanction.SanctionedAt);
         Assert.Equal("Manual sanction.", sanction.Notes);
         Assert.Equal(application.OrganizationId, sanction.OrganizationId);
         Assert.Throws<InvalidOperationException>(() =>
-            application.RecordSanction(100m, Guid.NewGuid(), sanctionedAt.AddMinutes(1), "Duplicate."));
+            application.RecordSanction(
+                100m, 24, application.LoanProductPolicyVersion!, Guid.NewGuid(),
+                sanctionedAt.AddMinutes(1), "Duplicate."));
     }
 
     [Fact]
@@ -346,7 +355,9 @@ public sealed class LoanApplicationTests
     {
         var eligible = CreateEligibleApplication();
         Assert.Throws<InvalidOperationException>(() =>
-            eligible.RecordSanction(100m, Guid.NewGuid(), DateTimeOffset.UtcNow, "Not approved."));
+            eligible.RecordSanction(
+                100m, 24, eligible.LoanProductPolicyVersion!, Guid.NewGuid(),
+                DateTimeOffset.UtcNow, "Not approved."));
 
         var application = CreateApprovedApplication();
         var disallowedUsers = new[]
@@ -359,10 +370,40 @@ public sealed class LoanApplicationTests
         foreach (var disallowedUserId in disallowedUsers)
         {
             Assert.Throws<InvalidOperationException>(() =>
-                application.RecordSanction(100m, disallowedUserId, DateTimeOffset.UtcNow, "Separate duties."));
+                application.RecordSanction(
+                    100m, 24, application.LoanProductPolicyVersion!, disallowedUserId,
+                    DateTimeOffset.UtcNow, "Separate duties."));
         }
         Assert.Equal(LoanApplicationStatus.Approved, application.Status);
         Assert.Null(application.Sanction);
+    }
+
+    [Fact]
+    public void RecordSanction_RequiresCompleteEffectivePolicyAndInRangeTerm()
+    {
+        var application = CreateApprovedApplication();
+        var policy = application.LoanProductPolicyVersion!;
+        var sanctionerId = Guid.NewGuid();
+
+        Assert.Throws<InvalidOperationException>(() =>
+            application.RecordSanction(100m, 0, policy, sanctionerId, DateTimeOffset.UtcNow, "No term."));
+        Assert.Throws<InvalidOperationException>(() =>
+            application.RecordSanction(100m, 5, policy, sanctionerId, DateTimeOffset.UtcNow, "Too short."));
+        Assert.Throws<InvalidOperationException>(() =>
+            application.RecordSanction(100m, 61, policy, sanctionerId, DateTimeOffset.UtcNow, "Too long."));
+
+        var incompletePolicy = LoanProductPolicyVersion.FromProduct(
+            new LoanProduct
+            {
+                Id = application.LoanProductId,
+                OrganizationId = application.OrganizationId
+            },
+            DateTimeOffset.UtcNow);
+        Assert.Throws<InvalidOperationException>(() => incompletePolicy.ValidateSanctionTerm(24));
+        policy.ValidateSanctionTerm(6);
+        policy.ValidateSanctionTerm(60);
+        Assert.Null(application.Sanction);
+        Assert.Equal(LoanApplicationStatus.Approved, application.Status);
     }
 
     [Theory]
@@ -375,7 +416,9 @@ public sealed class LoanApplicationTests
         var application = CreateApprovedApplication();
 
         Assert.Throws<InvalidOperationException>(() =>
-            application.RecordSanction(amount, Guid.NewGuid(), DateTimeOffset.UtcNow, "Amount check."));
+            application.RecordSanction(
+                amount, 24, application.LoanProductPolicyVersion!, Guid.NewGuid(),
+                DateTimeOffset.UtcNow, "Amount check."));
         Assert.Equal(LoanApplicationStatus.Approved, application.Status);
     }
 
@@ -387,36 +430,176 @@ public sealed class LoanApplicationTests
         var application = CreateApprovedApplication();
 
         Assert.Throws<InvalidOperationException>(() =>
-            application.RecordSanction(100m, Guid.NewGuid(), DateTimeOffset.UtcNow, notes));
+            application.RecordSanction(
+                100m, 24, application.LoanProductPolicyVersion!, Guid.NewGuid(),
+                DateTimeOffset.UtcNow, notes));
     }
 
     [Fact]
-    public void RecordDisbursement_RecordsOneTrackingEntryAndMakesApplicationTerminal()
+    public void RequestDisbursement_CreatesPendingRequestWithoutCompletingApplication()
     {
         var application = CreateSanctionedApplication();
         var recorderId = Guid.NewGuid();
         var recordedAt = DateTimeOffset.UtcNow;
+        var receivableAccountId = Guid.NewGuid();
+        var fundingAccountId = Guid.NewGuid();
+        var tellerSessionId = Guid.NewGuid();
+        var idempotencyKey = Guid.NewGuid();
 
-        var record = application.RecordDisbursement(150.125m, recorderId, recordedAt, "Manual record only.");
+        var request = application.RequestDisbursement(
+            idempotencyKey,
+            150.125m,
+            LoanDisbursementChannel.TellerCash,
+            receivableAccountId,
+            fundingAccountId,
+            tellerSessionId,
+            null,
+            null,
+            recorderId,
+            recordedAt,
+            "Payout request.");
 
-        Assert.Equal(LoanApplicationStatus.DisbursementRecorded, application.Status);
+        Assert.Equal(LoanApplicationStatus.Sanctioned, application.Status);
         Assert.Equal(5, application.Revision);
-        Assert.Equal(150.125m, record.Amount);
-        Assert.Equal(application.Sanction!.CurrencyCode, record.CurrencyCode);
-        Assert.Equal(recorderId, record.RecordedByUserId);
-        Assert.Equal(recordedAt, record.RecordedAt);
-        Assert.Equal("Manual record only.", record.Notes);
-        Assert.Equal(application.OrganizationId, record.OrganizationId);
+        Assert.Equal(150.125m, request.Amount);
+        Assert.Equal(application.Sanction!.CurrencyCode, request.CurrencyCode);
+        Assert.Equal(recorderId, request.RequestedByUserId);
+        Assert.Equal(recordedAt, request.RequestedAt);
+        Assert.Equal(LoanDisbursementRequestStatus.Pending, request.Status);
+        Assert.Equal(receivableAccountId, request.LoanReceivableAccountId);
+        Assert.Equal(fundingAccountId, request.FundingAccountId);
+        Assert.Equal(tellerSessionId, request.TellerSessionId);
+        Assert.Equal(idempotencyKey, request.IdempotencyKey);
+        Assert.Equal(application.OrganizationId, request.OrganizationId);
+        Assert.Null(application.DisbursementRecord);
+        Assert.Same(request, application.RequestDisbursement(
+            idempotencyKey,
+            150.125m,
+            LoanDisbursementChannel.TellerCash,
+            receivableAccountId,
+            fundingAccountId,
+            tellerSessionId,
+            null,
+            null,
+            recorderId,
+            recordedAt.AddMinutes(1),
+            "Payout request."));
         Assert.Throws<InvalidOperationException>(() =>
-            application.RecordDisbursement(10m, Guid.NewGuid(), recordedAt.AddMinutes(1), "Duplicate."));
+            application.RequestDisbursement(
+                Guid.NewGuid(), 10m, LoanDisbursementChannel.TellerCash, receivableAccountId,
+                fundingAccountId, Guid.NewGuid(), null, null, Guid.NewGuid(),
+                recordedAt.AddMinutes(1), "Duplicate."));
     }
 
     [Fact]
-    public void RecordDisbursement_RequiresSanctionAndSeparateRecorder()
+    public void RequestDisbursement_BankTransferStoresTransferReferenceAndDate()
+    {
+        var application = CreateSanctionedApplication();
+        var fundingAccountId = Guid.NewGuid();
+        var transferDate = new DateOnly(2027, 2, 15);
+
+        var request = application.RequestDisbursement(
+            Guid.NewGuid(),
+            100m,
+            LoanDisbursementChannel.BankTransfer,
+            Guid.NewGuid(),
+            fundingAccountId,
+            null,
+            "  BANK-REF-123  ",
+            transferDate,
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow,
+            "Manual bank transfer.");
+
+        Assert.Equal(fundingAccountId, request.FundingAccountId);
+        Assert.Null(request.TellerSessionId);
+        Assert.Equal("BANK-REF-123", request.BankTransferReference);
+        Assert.Equal(transferDate, request.BankTransferDate);
+    }
+
+    [Fact]
+    public void ApproveDisbursementRequest_CreatesLedgerLinkedRecordAndMakesApplicationTerminal()
+    {
+        var application = CreateSanctionedApplication();
+        var request = RequestTellerCashDisbursement(application, 150.125m);
+        var approverId = Guid.NewGuid();
+        var approvedAt = DateTimeOffset.UtcNow;
+        var transactionDate = new DateOnly(2027, 2, 15);
+        var journalPostingId = Guid.NewGuid();
+
+        var record = application.ApproveDisbursementRequest(
+            request.Id, approverId, approvedAt, transactionDate, journalPostingId);
+
+        Assert.Equal(LoanApplicationStatus.DisbursementRecorded, application.Status);
+        Assert.Equal(6, application.Revision);
+        Assert.Equal(LoanDisbursementRequestStatus.Posted, request.Status);
+        Assert.Equal(150.125m, record.Amount);
+        Assert.Equal(application.Sanction!.CurrencyCode, record.CurrencyCode);
+        Assert.Equal(request.RequestedByUserId, record.RecordedByUserId);
+        Assert.Equal(request.RequestedAt, record.RecordedAt);
+        Assert.Equal(approverId, record.ApprovedByUserId);
+        Assert.Equal(approvedAt, record.ApprovedAt);
+        Assert.Equal(transactionDate, record.TransactionDate);
+        Assert.Equal(journalPostingId, record.JournalPostingId);
+        Assert.Equal("Payout request.", record.Notes);
+        Assert.Equal(application.OrganizationId, record.OrganizationId);
+    }
+
+    [Fact]
+    public void LoanAccount_OpensWithPostedPrincipalAndLinkedSubledgerEntry()
+    {
+        var application = CreateSanctionedApplication();
+        var request = RequestTellerCashDisbursement(application, 125.5m);
+        var openedAt = DateTimeOffset.UtcNow;
+        var openedByUserId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var transactionDate = new DateOnly(2027, 3, 10);
+        var journalPostingId = Guid.NewGuid();
+        application.ApproveDisbursementRequest(
+            request.Id,
+            openedByUserId,
+            openedAt,
+            transactionDate,
+            journalPostingId);
+
+        var account = LoanAccount.OpenFromPostedDisbursement(
+            application,
+            branchId,
+            openedByUserId,
+            openedAt);
+
+        Assert.Equal(application.Id, account.LoanApplicationId);
+        Assert.Equal(application.CustomerId, account.CustomerId);
+        Assert.Equal(application.LoanProductId, account.LoanProductId);
+        Assert.Equal(application.LoanProductPolicyVersionId, account.LoanProductPolicyVersionId);
+        Assert.Equal(branchId, account.BranchId);
+        Assert.StartsWith("LA-", account.AccountReference);
+        Assert.Equal(125.5m, account.DisbursedPrincipal);
+        Assert.Equal(125.5m, account.PrincipalOutstanding);
+        Assert.Equal(0m, account.AccruedInterest);
+        Assert.Equal(0m, account.OutstandingCharges);
+        Assert.Equal(125.5m, account.TotalOutstanding);
+        Assert.Equal(LoanAccountStatus.Active, account.Status);
+        Assert.Equal(openedAt, account.OpenedAt);
+        Assert.Equal(openedByUserId, account.OpenedByUserId);
+        var entry = Assert.Single(account.SubledgerEntries);
+        Assert.Equal(request.Id, entry.LoanApplicationDisbursementRequestId);
+        Assert.Equal(request.IdempotencyKey, entry.IdempotencyKey);
+        Assert.Equal(LoanAccountSubledgerEntryType.Disbursement, entry.Type);
+        Assert.Equal(125.5m, entry.Amount);
+        Assert.Equal(125.5m, entry.PrincipalDelta);
+        Assert.Equal(0m, entry.InterestDelta);
+        Assert.Equal(0m, entry.ChargesDelta);
+        Assert.Equal(transactionDate, entry.TransactionDate);
+        Assert.Equal(journalPostingId, entry.JournalPostingId);
+    }
+
+    [Fact]
+    public void RequestDisbursement_RequiresSanctionAndSeparateRequester()
     {
         var approved = CreateApprovedApplication();
         Assert.Throws<InvalidOperationException>(() =>
-            approved.RecordDisbursement(100m, Guid.NewGuid(), DateTimeOffset.UtcNow, "Not sanctioned."));
+            RequestTellerCashDisbursement(approved, 100m));
 
         var application = CreateSanctionedApplication();
         var disallowedUsers = new[]
@@ -430,7 +613,10 @@ public sealed class LoanApplicationTests
         foreach (var disallowedUserId in disallowedUsers)
         {
             Assert.Throws<InvalidOperationException>(() =>
-                application.RecordDisbursement(100m, disallowedUserId, DateTimeOffset.UtcNow, "Separate duties."));
+                application.RequestDisbursement(
+                    Guid.NewGuid(), 100m, LoanDisbursementChannel.TellerCash, Guid.NewGuid(),
+                    Guid.NewGuid(), Guid.NewGuid(), null, null, disallowedUserId,
+                    DateTimeOffset.UtcNow, "Separate duties."));
         }
 
         Assert.Equal(LoanApplicationStatus.Sanctioned, application.Status);
@@ -442,33 +628,58 @@ public sealed class LoanApplicationTests
     [InlineData(-5)]
     [InlineData(200.0001)]
     [InlineData(1.23456)]
-    public void RecordDisbursement_RejectsInvalidOrExcessiveAmounts(decimal amount)
+    public void RequestDisbursement_RejectsInvalidOrExcessiveAmounts(decimal amount)
     {
         var application = CreateSanctionedApplication();
 
         Assert.Throws<InvalidOperationException>(() =>
-            application.RecordDisbursement(amount, Guid.NewGuid(), DateTimeOffset.UtcNow, "Amount check."));
+            RequestTellerCashDisbursement(application, amount));
         Assert.Equal(LoanApplicationStatus.Sanctioned, application.Status);
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("  ")]
-    public void RecordDisbursement_RequiresNotes(string notes)
+    public void RequestDisbursement_RequiresNotes(string notes)
     {
         var application = CreateSanctionedApplication();
 
         Assert.Throws<InvalidOperationException>(() =>
-            application.RecordDisbursement(100m, Guid.NewGuid(), DateTimeOffset.UtcNow, notes));
+            application.RequestDisbursement(
+                Guid.NewGuid(), 100m, LoanDisbursementChannel.TellerCash, Guid.NewGuid(),
+                Guid.NewGuid(), Guid.NewGuid(), null, null, Guid.NewGuid(),
+                DateTimeOffset.UtcNow, notes));
     }
 
     [Fact]
-    public void RecordDisbursement_RejectsNotesOverMaximumLength()
+    public void RejectDisbursementRequest_RequiresSeparateReviewerAndAllowsNewRequest()
+    {
+        var application = CreateSanctionedApplication();
+        var request = RequestTellerCashDisbursement(application, 100m);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            application.RejectDisbursementRequest(
+                request.Id, request.RequestedByUserId, DateTimeOffset.UtcNow, "Same person."));
+        application.RejectDisbursementRequest(
+            request.Id, Guid.NewGuid(), DateTimeOffset.UtcNow, "Transfer details need correction.");
+
+        Assert.Equal(LoanDisbursementRequestStatus.Rejected, request.Status);
+        Assert.Equal("Transfer details need correction.", request.RejectionReason);
+        Assert.Equal(LoanApplicationStatus.Sanctioned, application.Status);
+        Assert.Null(application.DisbursementRecord);
+        Assert.NotSame(request, RequestTellerCashDisbursement(application, 100m));
+    }
+
+    [Fact]
+    public void RequestDisbursement_RejectsNotesOverMaximumLength()
     {
         var application = CreateSanctionedApplication();
 
         Assert.Throws<InvalidOperationException>(() =>
-            application.RecordDisbursement(100m, Guid.NewGuid(), DateTimeOffset.UtcNow, new string('x', 1001)));
+            application.RequestDisbursement(
+                Guid.NewGuid(), 100m, LoanDisbursementChannel.TellerCash, Guid.NewGuid(),
+                Guid.NewGuid(), Guid.NewGuid(), null, null, Guid.NewGuid(),
+                DateTimeOffset.UtcNow, new string('x', 1001)));
     }
 
     [Fact]
@@ -490,7 +701,7 @@ public sealed class LoanApplicationTests
             "Manually entered principal schedule.");
 
         Assert.Equal(LoanApplicationStatus.RepaymentScheduleRecorded, application.Status);
-        Assert.Equal(6, application.Revision);
+        Assert.Equal(7, application.Revision);
         Assert.Equal(150.25m, schedule.TotalPrincipal);
         Assert.Equal(application.DisbursementRecord!.CurrencyCode, schedule.CurrencyCode);
         Assert.Equal(recorderId, schedule.RecordedByUserId);
@@ -630,7 +841,7 @@ public sealed class LoanApplicationTests
             "First tracking entry.");
 
         Assert.Equal(LoanApplicationStatus.RepaymentRecorded, application.Status);
-        Assert.Equal(7, application.Revision);
+        Assert.Equal(8, application.Revision);
         Assert.Equal(application.Id, firstEntry.LoanApplicationId);
         Assert.Equal(installment.Id, firstEntry.InstallmentId);
         Assert.Equal(40.125m, firstEntry.Amount);
@@ -649,7 +860,7 @@ public sealed class LoanApplicationTests
             recordedAt.AddMinutes(1),
             "First tracking entry.");
         Assert.Same(firstEntry, retry);
-        Assert.Equal(7, application.Revision);
+        Assert.Equal(8, application.Revision);
         Assert.Throws<InvalidOperationException>(() => application.RecordRepaymentEntry(
             installment.Id,
             40.125m,
@@ -675,7 +886,7 @@ public sealed class LoanApplicationTests
             recorderId,
             recordedAt.AddMinutes(2),
             "Second tracking entry.");
-        Assert.Equal(8, application.Revision);
+        Assert.Equal(9, application.Revision);
         Assert.Equal(100m, installment.RepaymentEntries.Sum(x => x.Amount));
         Assert.Throws<InvalidOperationException>(() => application.RecordRepaymentEntry(
             installment.Id,
@@ -1021,14 +1232,44 @@ public sealed class LoanApplicationTests
     private static LoanApplication CreateDisbursementRecordedApplication()
     {
         var application = CreateSanctionedApplication();
-        application.RecordDisbursement(150.25m, Guid.NewGuid(), DateTimeOffset.UtcNow, "Tracking record.");
+        var request = RequestTellerCashDisbursement(application, 150.25m);
+        application.ApproveDisbursementRequest(
+            request.Id,
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow,
+            new DateOnly(2027, 1, 15),
+            Guid.NewGuid());
         return application;
+    }
+
+    private static LoanApplicationDisbursementRequest RequestTellerCashDisbursement(
+        LoanApplication application,
+        decimal amount)
+    {
+        return application.RequestDisbursement(
+            Guid.NewGuid(),
+            amount,
+            LoanDisbursementChannel.TellerCash,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            null,
+            null,
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow,
+            "Payout request.");
     }
 
     private static LoanApplication CreateSanctionedApplication()
     {
         var application = CreateApprovedApplication();
-        application.RecordSanction(200m, Guid.NewGuid(), DateTimeOffset.UtcNow, "Sanctioned.");
+        application.RecordSanction(
+            200m,
+            24,
+            application.LoanProductPolicyVersion!,
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow,
+            "Sanctioned.");
         return application;
     }
 
@@ -1060,11 +1301,35 @@ public sealed class LoanApplicationTests
         {
             OrganizationId = Guid.NewGuid(),
             CreatedById = Guid.NewGuid(),
+            LoanProductId = Guid.NewGuid(),
             CustomerId = Guid.NewGuid(),
             RequestedAmount = 250m,
             CurrencyCode = "USD"
         };
+        var policy = CompletePolicyFor(application);
+        application.AttachPolicyVersion(policy.Id);
+        application.LoanProductPolicyVersion = policy;
         application.Submit(Guid.NewGuid(), DateTimeOffset.UtcNow);
         return application;
+    }
+
+    private static LoanProductPolicyVersion CompletePolicyFor(LoanApplication application)
+    {
+        var product = new LoanProduct
+        {
+            Id = application.LoanProductId,
+            OrganizationId = application.OrganizationId,
+            AnnualRatePercent = 12m,
+            InterestCalculationMethod = LoanInterestCalculationMethod.ReducingBalance,
+            MinimumTermMonths = 6,
+            MaximumTermMonths = 60,
+            RepaymentFrequency = LoanRepaymentFrequency.Monthly,
+            GracePeriodDays = 7,
+            ProcessingFeePercent = 0m,
+            LateFeePercent = 0m,
+            RequiresGuarantor = false,
+            RequiresCollateral = false
+        };
+        return LoanProductPolicyVersion.FromProduct(product, DateTimeOffset.UtcNow);
     }
 }

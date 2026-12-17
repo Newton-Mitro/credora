@@ -33,7 +33,7 @@ public sealed class LoanApplicationConfiguration : IEntityTypeConfiguration<Loan
             .HasForeignKey(x => new { x.LoanProductId, x.OrganizationId })
             .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
             .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<LoanProductPolicyVersion>().WithMany()
+        builder.HasOne(x => x.LoanProductPolicyVersion).WithMany()
             .HasForeignKey(x => new { x.LoanProductPolicyVersionId, x.OrganizationId, x.LoanProductId })
             .HasPrincipalKey(x => new { x.Id, x.OrganizationId, x.LoanProductId })
             .OnDelete(DeleteBehavior.Restrict);

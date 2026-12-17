@@ -59,7 +59,10 @@ public sealed class CredoraDbContext(
     public DbSet<LoanApplicationGuarantor> LoanApplicationGuarantors => Set<LoanApplicationGuarantor>();
     public DbSet<LoanApplicationCollateral> LoanApplicationCollateral => Set<LoanApplicationCollateral>();
     public DbSet<LoanApplicationSanction> LoanApplicationSanctions => Set<LoanApplicationSanction>();
+    public DbSet<LoanApplicationDisbursementRequest> LoanApplicationDisbursementRequests => Set<LoanApplicationDisbursementRequest>();
     public DbSet<LoanApplicationDisbursementRecord> LoanApplicationDisbursementRecords => Set<LoanApplicationDisbursementRecord>();
+    public DbSet<LoanAccount> LoanAccounts => Set<LoanAccount>();
+    public DbSet<LoanAccountSubledgerEntry> LoanAccountSubledgerEntries => Set<LoanAccountSubledgerEntry>();
     public DbSet<LoanApplicationRepaymentSchedule> LoanApplicationRepaymentSchedules => Set<LoanApplicationRepaymentSchedule>();
     public DbSet<LoanApplicationRepaymentInstallment> LoanApplicationRepaymentInstallments => Set<LoanApplicationRepaymentInstallment>();
     public DbSet<LoanApplicationRepaymentEntry> LoanApplicationRepaymentEntries => Set<LoanApplicationRepaymentEntry>();
@@ -162,7 +165,13 @@ public sealed class CredoraDbContext(
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<LoanApplicationSanction>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanApplicationDisbursementRequest>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<LoanApplicationDisbursementRecord>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanAccount>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanAccountSubledgerEntry>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<LoanApplicationRepaymentSchedule>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);

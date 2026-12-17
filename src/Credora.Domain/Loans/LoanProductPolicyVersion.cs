@@ -18,6 +18,55 @@ public sealed class LoanProductPolicyVersion : OrganizationScopedEntity
     public bool? RequiresGuarantor { get; private set; }
     public bool? RequiresCollateral { get; private set; }
 
+    public IReadOnlyList<string> MissingSanctionSettings()
+    {
+        var missing = new List<string>();
+        if (!AnnualRatePercent.HasValue) missing.Add("annual rate");
+        if (!InterestCalculationMethod.HasValue) missing.Add("interest calculation method");
+        if (!MinimumTermMonths.HasValue) missing.Add("minimum term");
+        if (!MaximumTermMonths.HasValue) missing.Add("maximum term");
+        if (!RepaymentFrequency.HasValue) missing.Add("repayment frequency");
+        if (!GracePeriodDays.HasValue) missing.Add("grace period");
+        if (!ProcessingFeePercent.HasValue) missing.Add("processing fee");
+        if (!LateFeePercent.HasValue) missing.Add("late fee");
+        if (!RequiresGuarantor.HasValue) missing.Add("guarantor requirement");
+        if (!RequiresCollateral.HasValue) missing.Add("collateral requirement");
+        return missing;
+    }
+
+    public void ValidateSanctionTerm(int termMonths)
+    {
+        if (termMonths <= 0)
+        {
+            throw new InvalidOperationException("The approved term must be a positive number of months.");
+        }
+        var missing = MissingSanctionSettings();
+        if (missing.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Complete the effective loan product policy before sanctioning: {string.Join(", ", missing)}.");
+        }
+        if (!LoanProductPolicyValidation.IsValid(
+                AnnualRatePercent,
+                InterestCalculationMethod,
+                MinimumTermMonths,
+                MaximumTermMonths,
+                RepaymentFrequency,
+                GracePeriodDays,
+                ProcessingFeePercent,
+                LateFeePercent))
+        {
+            throw new InvalidOperationException("The effective loan product policy contains invalid values.");
+        }
+        var minimumTermMonths = MinimumTermMonths.GetValueOrDefault();
+        var maximumTermMonths = MaximumTermMonths.GetValueOrDefault();
+        if (termMonths < minimumTermMonths || termMonths > maximumTermMonths)
+        {
+            throw new InvalidOperationException(
+                $"The approved term must be between {minimumTermMonths} and {maximumTermMonths} months.");
+        }
+    }
+
     private LoanProductPolicyVersion()
     {
     }

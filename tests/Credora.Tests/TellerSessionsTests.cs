@@ -1,8 +1,10 @@
 using Credora.Api.Contracts;
 using Credora.Api.Controllers;
 using Credora.Application.Abstractions;
+using Credora.Domain.Loans;
 using Credora.Domain.Organizations;
 using Credora.Infrastructure.Data;
+using Credora.Infrastructure.Identity;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +18,12 @@ public sealed class TellerSessionsTests
     {
         var fixture = await CreateFixtureAsync();
         await using var db = CreateDbContext(fixture.Options, fixture.Context);
+        db.Users.Add(new CredoraUser
+        {
+            Id = fixture.UserId!.Value,
+            DisplayName = "Test Teller"
+        });
+        await db.SaveChangesAsync();
         var controller = new TellerSessionsController(db, fixture.Context, fixture.Context);
 
         var opened = await controller.Open(
@@ -26,6 +34,7 @@ public sealed class TellerSessionsTests
         Assert.Equal("125.25", session.OpeningCash);
         Assert.Equal("BDT", session.CurrencyCode);
         Assert.Equal(fixture.UserId, session.TellerUserId);
+        Assert.Equal("Test Teller", session.TellerDisplayName);
         Assert.False(session.IsClosed);
 
         var concurrentSession = await controller.Open(
@@ -49,13 +58,82 @@ public sealed class TellerSessionsTests
             CancellationToken.None);
         var page = Assert.IsType<PagedResponse<TellerSessionResponse>>(
             Assert.IsType<OkObjectResult>(history.Result).Value);
-        Assert.Equal("125.25", Assert.Single(page.Items).ClosingCash);
+        var historySession = Assert.Single(page.Items);
+        Assert.Equal("125.25", historySession.ClosingCash);
+        Assert.Equal("Test Teller", historySession.TellerDisplayName);
         var duplicateSession = await controller.Open(
             new OpenTellerSessionRequest(fixture.BusinessDayId, "10"),
             CancellationToken.None);
         Assert.Equal(
             "A teller session has already been recorded for you on this business day.",
             Assert.IsType<ConflictObjectResult>(duplicateSession.Result).Value);
+    }
+
+    [Fact]
+    public async Task PostedLoanPayoutReducesExpectedCashAndPendingPayoutPreventsSessionClose()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+        var controller = new TellerSessionsController(db, fixture.Context, fixture.Context);
+        var opened = await controller.Open(
+            new OpenTellerSessionRequest(fixture.BusinessDayId, "100"),
+            CancellationToken.None);
+        var session = Assert.IsType<TellerSessionResponse>(
+            Assert.IsType<OkObjectResult>(opened.Result).Value);
+        var organizationId = fixture.Context.OrganizationId!.Value;
+
+        db.LoanApplicationDisbursementRequests.AddRange(
+            new LoanApplicationDisbursementRequest
+            {
+                OrganizationId = organizationId,
+                LoanApplicationId = Guid.NewGuid(),
+                IdempotencyKey = Guid.NewGuid(),
+                Amount = 25m,
+                CurrencyCode = "BDT",
+                Channel = LoanDisbursementChannel.TellerCash,
+                LoanReceivableAccountId = Guid.NewGuid(),
+                FundingAccountId = Guid.NewGuid(),
+                TellerSessionId = session.Id,
+                Notes = "Posted payout",
+                RequestedByUserId = Guid.NewGuid(),
+                RequestedAt = DateTimeOffset.UtcNow,
+                Status = LoanDisbursementRequestStatus.Posted,
+                ResolvedAt = DateTimeOffset.UtcNow,
+                ResolvedByUserId = Guid.NewGuid(),
+                JournalPostingId = Guid.NewGuid()
+            },
+            new LoanApplicationDisbursementRequest
+            {
+                OrganizationId = organizationId,
+                LoanApplicationId = Guid.NewGuid(),
+                IdempotencyKey = Guid.NewGuid(),
+                Amount = 10m,
+                CurrencyCode = "BDT",
+                Channel = LoanDisbursementChannel.TellerCash,
+                LoanReceivableAccountId = Guid.NewGuid(),
+                FundingAccountId = Guid.NewGuid(),
+                TellerSessionId = session.Id,
+                Notes = "Pending payout",
+                RequestedByUserId = Guid.NewGuid(),
+                RequestedAt = DateTimeOffset.UtcNow,
+                Status = LoanDisbursementRequestStatus.Pending
+            });
+        await db.SaveChangesAsync();
+
+        var page = Assert.IsType<PagedResponse<TellerSessionResponse>>(
+            Assert.IsType<OkObjectResult>((await controller.GetPaged(
+                new PaginationQuery(),
+                null,
+                CancellationToken.None)).Result).Value);
+        Assert.Equal("75", Assert.Single(page.Items).ExpectedClosingCash);
+
+        var close = await controller.Close(
+            session.Id,
+            new CloseTellerSessionRequest("75", null),
+            CancellationToken.None);
+        Assert.Equal(
+            "Resolve pending loan disbursement requests before closing this teller session.",
+            Assert.IsType<ConflictObjectResult>(close.Result).Value);
     }
 
     [Fact]

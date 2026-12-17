@@ -17,6 +17,7 @@ export enum DepositCashTransactionStatus {
 export interface DepositCashTransaction {
   id: string;
   tellerSessionId: string;
+  tellerUserId: string;
   branchId: string;
   branchCode: string;
   branchName: string;

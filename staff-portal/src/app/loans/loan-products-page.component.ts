@@ -9,6 +9,12 @@ import { AppIconComponent } from '../shared/app-icon.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
 import { PolicyHistoryEntry } from '../shared/policy-history.component';
+import { SelectFieldComponent } from '../shared/forms/select-field.component';
+import {
+  ChartAccountType,
+  ChartOfAccount,
+  ChartOfAccountsApiService,
+} from '../accounting/chart-of-accounts-api.service';
 import {
   CreateLoanProductPayload,
   LoanProduct,
@@ -28,6 +34,7 @@ import {
 export class LoanProductsPageComponent {
   private readonly auth = inject(AuthService);
   private readonly api = inject(LoanProductsApiService);
+  private readonly accountsApi = inject(ChartOfAccountsApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private organizationGeneration = 0;
@@ -74,6 +81,19 @@ export class LoanProductsPageComponent {
   protected readonly actionError = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
   protected readonly policyHistoryEntries = signal<PolicyHistoryEntry[]>([]);
+  protected readonly receivableAccounts = signal<ChartOfAccount[]>([]);
+  protected readonly receivableAccountOptions = computed(() => [
+    { value: '', label: 'Not configured' },
+    ...this.receivableAccounts().map((account) => ({
+      value: account.id,
+      label: `${account.code} — ${account.name}`,
+    })),
+  ]);
+  protected readonly canConfigureLedger = computed(() =>
+    this.canManage() &&
+      (this.auth.hasActiveOrganizationPermission('accounting.chart-of-accounts.read') ||
+        this.auth.hasActiveOrganizationPermission('accounting.chart-of-accounts.manage')),
+  );
   protected draft: CreateLoanProductPayload = this.emptyDraft();
   protected readonly editId = toSignal(
     this.route.paramMap.pipe(map((params) => params.get('id'))),
@@ -99,8 +119,10 @@ export class LoanProductsPageComponent {
       this.isLoading.set(false);
       this.isSaving.set(false);
       this.processingProductId.set(null);
+      this.receivableAccounts.set([]);
 
       if (organizationId && canRead) this.loadProducts(generation, editId, 1);
+      if (organizationId && this.canConfigureLedger()) this.loadReceivableAccounts(generation);
     });
   }
 
@@ -141,6 +163,7 @@ export class LoanProductsPageComponent {
     const payload: LoanProductPayload = {
       name: this.draft.name.trim(),
       type: this.draft.type,
+      loanReceivableAccountId: this.draft.loanReceivableAccountId || null,
       annualRatePercent: this.draft.annualRatePercent,
       interestCalculationMethod: this.draft.interestCalculationMethod,
       minimumTermMonths: this.draft.minimumTermMonths,
@@ -241,6 +264,7 @@ export class LoanProductsPageComponent {
             code: product.code,
             name: product.name,
             type: product.type,
+            loanReceivableAccountId: product.loanReceivableAccountId ?? '',
             annualRatePercent: product.annualRatePercent,
             interestCalculationMethod: product.interestCalculationMethod,
             minimumTermMonths: product.minimumTermMonths,
@@ -303,6 +327,7 @@ export class LoanProductsPageComponent {
       code: '',
       name: '',
       type: LoanProductType.GeneralLoan,
+      loanReceivableAccountId: '',
       annualRatePercent: null,
       interestCalculationMethod: null,
       minimumTermMonths: null,
@@ -315,6 +340,21 @@ export class LoanProductsPageComponent {
       requiresCollateral: null,
       policyEffectiveFrom: '',
     };
+  }
+
+  private loadReceivableAccounts(generation: number): void {
+    this.accountsApi.list().subscribe({
+      next: (accounts) => {
+        if (generation !== this.organizationGeneration) return;
+        this.receivableAccounts.set(accounts.filter((account) =>
+          account.accountType === ChartAccountType.Asset &&
+          account.allowDirectPosting &&
+          account.isActive));
+      },
+      error: (error: unknown) => {
+        if (generation === this.organizationGeneration) this.actionError.set(this.describeError(error));
+      },
+    });
   }
 
   private toPolicyHistoryEntry(version: LoanProductPolicyVersion): PolicyHistoryEntry {

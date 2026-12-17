@@ -20,8 +20,11 @@ public sealed record LoanApplicationResponse(
     IReadOnlyList<LoanApplicationGuarantorResponse> Guarantors,
     IReadOnlyList<LoanApplicationCollateralResponse> Collateral,
     LoanApplicationSanctionResponse? Sanction,
+    IReadOnlyList<LoanApplicationDisbursementRequestResponse> DisbursementRequests,
     LoanApplicationDisbursementRecordResponse? DisbursementRecord,
     LoanApplicationRepaymentScheduleResponse? RepaymentSchedule,
     IReadOnlyList<LoanApplicationRestructuringRequestResponse> RestructuringRequests,
     DateTimeOffset CreatedAt,
-    Guid? BranchId = null);
+    Guid? BranchId = null,
+    LoanAccountResponse? LoanAccount = null,
+    LoanProductPolicyVersionResponse? EffectivePolicy = null);

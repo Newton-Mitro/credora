@@ -1,0 +1,38 @@
+<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Organization · Branches</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Edit branch</h1>
+    <p class="mb-0 mt-2 text-sm text-muted">Update branch details and operational status.</p>
+  </div>
+  <a routerLink="/branches/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to branches</a>
+</section>
+
+@if (!canManage()) {
+  <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted" role="status">Branch management permission is required to edit a branch.</section>
+} @else if (loading()) {
+  <section class="grid min-h-40 place-items-center rounded-2xl border border-border bg-surface p-6 text-sm text-muted" role="status">Loading branch…</section>
+} @else if (!loaded()) {
+  @if (errorMessage()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+  }
+} @else {
+  @if (errorMessage()) {
+    <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+  }
+  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <form #branchForm="ngForm" class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" (ngSubmit)="update(branchForm)">
+      <app-text-field id="branch-code" name="code" label="Code" [uppercase]="true" required minlength="2" maxlength="30" [(ngModel)]="draft.code" />
+      <app-text-field id="branch-name" name="name" label="Name" required minlength="2" maxlength="200" [(ngModel)]="draft.name" />
+      <app-text-field class="sm:col-span-2" id="branch-address" name="address" label="Address" maxlength="300" [(ngModel)]="draft.address" />
+      <app-text-field id="branch-phone" name="phone" label="Phone" type="tel" maxlength="50" [(ngModel)]="draft.phone" />
+      <label class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 py-2.5 text-sm font-medium text-foreground">
+        <input id="branch-active" name="isActive" type="checkbox" class="size-4 accent-primary" [(ngModel)]="draft.isActive" />
+        Active branch
+      </label>
+      <div class="flex justify-end gap-2 border-t border-border pt-4 sm:col-span-2">
+        <a routerLink="/branches/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+        <button type="submit" [disabled]="branchForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50">{{ saving() ? 'Updating…' : 'Update branch' }}</button>
+      </div>
+    </form>
+  </section>
+}

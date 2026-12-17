@@ -15,6 +15,7 @@ public sealed record RejectDepositCashTransactionRequest(string Reason);
 public sealed record DepositCashTransactionResponse(
     Guid Id,
     Guid TellerSessionId,
+    Guid TellerUserId,
     Guid BranchId,
     string BranchCode,
     string BranchName,

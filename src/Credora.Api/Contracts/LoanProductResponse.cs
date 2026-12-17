@@ -8,6 +8,7 @@ public sealed record LoanProductResponse(
     string Name,
     LoanProductType Type,
     string CurrencyCode,
+    Guid? LoanReceivableAccountId,
     bool IsActive,
     decimal? AnnualRatePercent,
     LoanInterestCalculationMethod? InterestCalculationMethod,

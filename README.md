@@ -88,9 +88,11 @@ baseline, then use the pre-squash application version to apply its four
 follow-on migrations. Run the script again to replace that five-migration
 history with the current baseline. In both steps, the script changes only
 `__EFMigrationsHistory`; it does not alter schema or application data, and it
-refuses partial histories. The configured local database was refreshed from
-the current schema-only baseline. Default staff roles and the starter chart
-of accounts are created by the organization-creation flow, not by migrations.
+refuses partial histories. Then run the normal database update command with
+the current application version to apply any follow-on migrations. The local
+database was refreshed from the current baseline and updated with the default
+role-permission migration. Default staff roles and the starter chart of
+accounts are created by the organization-creation flow, not by migrations.
 The baseline downgrade drops the complete schema; do not migrate a data-bearing
 database to migration `0`.
 
@@ -165,6 +167,10 @@ New organizations receive editable **Branch Manager**, **Teller / Cashier**,
 roles during organization creation. Existing organizations are not backfilled
 automatically. These roles are not assigned automatically; owner and approval
 permissions remain excluded from the presets.
+The branch manager preset can transfer teller sessions; tellers can read and
+record payments; loan officers can record repayment schedules and restructuring
+requests; and auditors can export reports. Existing preset roles receive these
+grants additively; custom roles and configured owner permissions are unchanged.
 
 New organizations also receive a cooperative starter chart of accounts with
 standard asset, liability, equity, income, and expense groups, including

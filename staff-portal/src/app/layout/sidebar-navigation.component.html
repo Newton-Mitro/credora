@@ -4,25 +4,6 @@
     <app-sidebar-nav-link route="/" icon="house" [active]="active('dashboard')">Dashboard</app-sidebar-nav-link>
   </div>
 
-  @if (auth.currentUser()?.isPlatformAdministrator) {
-    <div>
-      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Platform administration</p>
-      <div class="space-y-0.5">
-        <app-sidebar-nav-link route="/admin/organizations/index" icon="building" [active]="active('organizations')" title="Organizations">Organizations</app-sidebar-nav-link>
-        <app-sidebar-nav-link route="/admin/staff-access/invitations" icon="users" [active]="active('staff-invitations')" title="Organization owners and permissions">Owners &amp; permissions</app-sidebar-nav-link>
-      </div>
-    </div>
-  } @else if (access.hasStaffAccessManagement()) {
-    <div>
-      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Staff access</p>
-      <div class="space-y-0.5">
-        <app-sidebar-nav-link route="/admin/staff-access/invitations" icon="envelope" [active]="active('staff-invitations')" title="Staff invitations">Invitations</app-sidebar-nav-link>
-        <app-sidebar-nav-link route="/admin/staff-access/roles" icon="lock" [active]="active('staff-roles')" title="Staff roles">Roles &amp; permissions</app-sidebar-nav-link>
-        <app-sidebar-nav-link route="/admin/staff-access/assignments" icon="peopleGroup" [active]="active('staff-assignments')" title="Staff assignments">Staff assignments</app-sidebar-nav-link>
-      </div>
-    </div>
-  }
-
   @if (access.hasPermission('branches.read') || access.hasPermission('branches.manage')) {
     <div>
       <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Branch operations</p>
@@ -44,7 +25,7 @@
 
   @if (access.hasPermission('customers.read') || access.hasMembershipApplicationAccess() || access.hasMemberAccess()) {
     <div>
-      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Membership</p>
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Member services</p>
       <div class="space-y-0.5">
         @if (access.hasPermission('customers.read')) {
           <app-sidebar-nav-link route="/customers" icon="addressCard" [active]="active('customers')" title="Customers">Customers</app-sidebar-nav-link>
@@ -61,7 +42,7 @@
 
   @if (access.hasShareProductAccess() || access.hasDepositProductAccess() || access.hasDepositAccountAccess()) {
     <div>
-      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Savings &amp; shares</p>
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Savings &amp; share products</p>
       <div class="space-y-0.5">
         @if (access.hasShareProductAccess()) {
           <app-sidebar-nav-link route="/share-products/index" icon="coins" [active]="active('share-products')" title="Share products">Share products</app-sidebar-nav-link>
@@ -163,6 +144,25 @@
         @if (access.hasPermission('audit.read')) {
           <app-sidebar-nav-link route="/audit" icon="clock" [active]="active('audit')" title="Audit log">Audit log</app-sidebar-nav-link>
         }
+      </div>
+    </div>
+  }
+
+  @if (auth.currentUser()?.isPlatformAdministrator) {
+    <div class="border-t border-sidebar-foreground/10 pt-4">
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Platform administration</p>
+      <div class="space-y-0.5">
+        <app-sidebar-nav-link route="/admin/organizations/index" icon="building" [active]="active('organizations')" title="Organizations">Organizations</app-sidebar-nav-link>
+        <app-sidebar-nav-link route="/admin/staff-access/invitations" icon="users" [active]="active('staff-invitations')" title="Organization owners and permissions">Owners &amp; permissions</app-sidebar-nav-link>
+      </div>
+    </div>
+  } @else if (access.hasStaffAccessManagement()) {
+    <div class="border-t border-sidebar-foreground/10 pt-4">
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Staff access</p>
+      <div class="space-y-0.5">
+        <app-sidebar-nav-link route="/admin/staff-access/invitations" icon="envelope" [active]="active('staff-invitations')" title="Staff invitations">Invitations</app-sidebar-nav-link>
+        <app-sidebar-nav-link route="/admin/staff-access/roles" icon="lock" [active]="active('staff-roles')" title="Staff roles">Roles &amp; permissions</app-sidebar-nav-link>
+        <app-sidebar-nav-link route="/admin/staff-access/assignments" icon="peopleGroup" [active]="active('staff-assignments')" title="Staff assignments">Staff assignments</app-sidebar-nav-link>
       </div>
     </div>
   }

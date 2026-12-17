@@ -11,6 +11,7 @@ export interface TellerSession {
   branchName: string;
   businessDate: string;
   tellerUserId: string;
+  tellerDisplayName: string;
   openedAt: string;
   openingCash: string;
   expectedClosingCash: string;

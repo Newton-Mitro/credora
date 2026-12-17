@@ -68,14 +68,16 @@ export class TellerSessionsPageComponent {
   protected readonly sourceSessionOptions = computed(() =>
     this.sourceSessions().map((session) => ({
       value: session.id,
-      label: `${session.branchCode} · ${session.businessDate} · ${session.expectedClosingCash} ${session.currencyCode}`,
+      label: `${this.tellerLabel(session)} · ${session.branchCode} · ${session.businessDate} · ${session.expectedClosingCash} ${session.currencyCode}`,
     })),
   );
   protected destinationSessionOptions() {
-    return this.destinationSessions().map((session) => ({
-      value: session.id,
-      label: `${session.tellerUserId} · ${session.expectedClosingCash} ${session.currencyCode}`,
-    }));
+    return this.destinationSessions().map((session) => {
+      return {
+        value: session.id,
+        label: `${this.tellerLabel(session)} · ${session.expectedClosingCash} ${session.currencyCode}`,
+      };
+    });
   }
   protected readonly sessions = signal<TellerSession[]>([]);
   protected readonly transfers = signal<TellerCashTransfer[]>([]);
@@ -251,6 +253,13 @@ export class TellerSessionsPageComponent {
         session.branchBusinessDayId === source.branchBusinessDayId &&
         session.currencyCode === source.currencyCode,
     );
+  }
+
+  private tellerLabel(session: TellerSession): string {
+    const displayName = session.tellerDisplayName?.trim();
+    return displayName && displayName !== session.tellerUserId
+      ? `${displayName} (${session.tellerUserId.slice(0, 8)})`
+      : session.tellerUserId;
   }
 
   protected changeSourceSession(): void {

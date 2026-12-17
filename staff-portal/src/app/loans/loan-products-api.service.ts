@@ -29,6 +29,7 @@ export interface LoanProduct {
   name: string;
   type: LoanProductType;
   currencyCode: string;
+  loanReceivableAccountId: string | null;
   isActive: boolean;
   annualRatePercent: number | null;
   interestCalculationMethod: LoanInterestCalculationMethod | null;
@@ -65,6 +66,7 @@ export interface LoanProductPolicyVersion {
 export interface LoanProductPayload {
   name: string;
   type: LoanProductType;
+  loanReceivableAccountId: string | null;
   annualRatePercent: number | null;
   interestCalculationMethod: LoanInterestCalculationMethod | null;
   minimumTermMonths: number | null;

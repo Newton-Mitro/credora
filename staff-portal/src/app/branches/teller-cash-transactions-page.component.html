@@ -44,6 +44,7 @@
           <thead class="bg-background/70 text-xs text-muted">
             <tr>
               <th class="px-5 py-3 font-medium">Branch / date</th>
+              <th class="px-5 py-3 font-medium">Teller / session</th>
               <th class="px-5 py-3 font-medium">Account / customer</th>
               <th class="px-5 py-3 font-medium">Type / amount</th>
               <th class="px-5 py-3 font-medium">Reference / status</th>
@@ -57,6 +58,12 @@
                 <td class="px-5 py-4">
                   <p class="m-0 font-medium">{{ transaction.branchCode }} — {{ transaction.branchName }}</p>
                   <p class="mb-0 mt-1 text-xs text-muted">{{ transaction.businessDate }}</p>
+                </td>
+                <td class="px-5 py-4">
+                  <p class="m-0 text-[11px] font-medium text-muted">Teller ID</p>
+                  <p class="m-0 break-all font-mono text-[10px]">{{ transaction.tellerUserId }}</p>
+                  <p class="mb-0 mt-1 text-[11px] font-medium text-muted">Session ID</p>
+                  <p class="m-0 break-all font-mono text-[10px]">{{ transaction.tellerSessionId }}</p>
                 </td>
                 <td class="px-5 py-4">
                   <p class="m-0 font-medium">{{ transaction.accountReference }}</p>

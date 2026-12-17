@@ -1,3 +1,4 @@
+using Credora.Domain.Accounting;
 using Credora.Domain.Common;
 
 namespace Credora.Domain.Loans;
@@ -8,6 +9,7 @@ public sealed class LoanProduct : OrganizationScopedEntity
     public string Name { get; set; } = string.Empty;
     public LoanProductType Type { get; set; }
     public string CurrencyCode { get; set; } = string.Empty;
+    public Guid? LoanReceivableAccountId { get; set; }
     public bool IsActive { get; set; } = true;
     public decimal? AnnualRatePercent { get; set; }
     public LoanInterestCalculationMethod? InterestCalculationMethod { get; set; }
@@ -19,6 +21,7 @@ public sealed class LoanProduct : OrganizationScopedEntity
     public decimal? LateFeePercent { get; set; }
     public bool? RequiresGuarantor { get; set; }
     public bool? RequiresCollateral { get; set; }
+    public ChartOfAccount? LoanReceivableAccount { get; set; }
 }
 
 public enum LoanProductType

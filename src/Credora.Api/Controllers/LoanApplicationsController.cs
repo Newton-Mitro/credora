@@ -1,12 +1,18 @@
+using System.Data;
 using Credora.Api.Authorization;
 using Credora.Api.Branches;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
+using Credora.Domain.Accounting;
+using Credora.Domain.Deposits;
 using Credora.Domain.Loans;
+using Credora.Domain.Organizations;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 
 namespace Credora.Api.Controllers;
 
@@ -28,8 +34,12 @@ public sealed class LoanApplicationsController(
             .Include(x => x.Approvals)
             .Include(x => x.Guarantors)
             .Include(x => x.Collateral)
+            .Include(x => x.LoanProductPolicyVersion)
             .Include(x => x.Sanction)
             .Include(x => x.DisbursementRecord)
+            .Include(x => x.LoanAccount)
+                .ThenInclude(account => account!.SubledgerEntries)
+            .Include(x => x.DisbursementRequests)
             .Include(x => x.RepaymentSchedule)
                 .ThenInclude(x => x!.Installments)
                     .ThenInclude(x => x.RepaymentEntries)
@@ -57,8 +67,12 @@ public sealed class LoanApplicationsController(
             .Include(x => x.Approvals)
             .Include(x => x.Guarantors)
             .Include(x => x.Collateral)
+            .Include(x => x.LoanProductPolicyVersion)
             .Include(x => x.Sanction)
             .Include(x => x.DisbursementRecord)
+            .Include(x => x.LoanAccount)
+                .ThenInclude(account => account!.SubledgerEntries)
+            .Include(x => x.DisbursementRequests)
             .Include(x => x.RepaymentSchedule)
                 .ThenInclude(x => x!.Installments)
                     .ThenInclude(x => x.RepaymentEntries)
@@ -89,8 +103,12 @@ public sealed class LoanApplicationsController(
             .Include(x => x.Approvals)
             .Include(x => x.Guarantors)
             .Include(x => x.Collateral)
+            .Include(x => x.LoanProductPolicyVersion)
             .Include(x => x.Sanction)
             .Include(x => x.DisbursementRecord)
+            .Include(x => x.LoanAccount)
+                .ThenInclude(account => account!.SubledgerEntries)
+            .Include(x => x.DisbursementRequests)
             .Include(x => x.RepaymentSchedule)
                 .ThenInclude(x => x!.Installments)
                     .ThenInclude(x => x.RepaymentEntries)
@@ -146,6 +164,7 @@ public sealed class LoanApplicationsController(
             Status = LoanApplicationStatus.Draft
         };
         application.AttachPolicyVersion(policyVersion.Id);
+        application.LoanProductPolicyVersion = policyVersion;
 
         db.LoanApplications.Add(application);
         await db.SaveChangesAsync(cancellationToken);
@@ -165,7 +184,9 @@ public sealed class LoanApplicationsController(
             return BadRequest("Requested amount must be positive and have at most four decimal places.");
         }
 
-        var application = await db.LoanApplications.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        var application = await db.LoanApplications
+            .Include(x => x.LoanProductPolicyVersion)
+            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (application is null) return NotFound();
         if (!OrganizationBranchAssignment.CanSelect(
                 request.BranchId,
@@ -195,15 +216,14 @@ public sealed class LoanApplicationsController(
             return Conflict("Select an active loan product.");
         }
 
-        var policyVersionId = application.LoanProductId == product.Id
-            ? application.LoanProductPolicyVersionId
+        var policyVersion = application.LoanProductId == product.Id
+            ? application.LoanProductPolicyVersion
             : null;
-        if (!policyVersionId.HasValue)
+        if (policyVersion is null)
         {
-            var policyVersion = await GetEffectivePolicyVersionAsync(
+            policyVersion = await GetEffectivePolicyVersionAsync(
                 product.Id, DateTimeOffset.UtcNow, cancellationToken);
             if (policyVersion is null) return Conflict("The selected loan product has no effective policy version.");
-            policyVersionId = policyVersion.Id;
         }
 
         try
@@ -214,8 +234,9 @@ public sealed class LoanApplicationsController(
                 request.RequestedAmount,
                 product.CurrencyCode,
                 NormalizePurpose(request.Purpose),
-                policyVersionId);
+                policyVersion.Id);
             application.BranchId = branchId;
+            application.LoanProductPolicyVersion = policyVersion;
         }
         catch (InvalidOperationException exception)
         {
@@ -243,45 +264,550 @@ public sealed class LoanApplicationsController(
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
         if (!actor.UserId.HasValue) return Unauthorized();
+        if (request.IdempotencyKey == Guid.Empty || !Enum.IsDefined(request.Channel))
+        {
+            return BadRequest("A unique request key and valid disbursement channel are required.");
+        }
         if (!IsValidAmount(request.Amount))
         {
-            return BadRequest("Recorded amount must be positive and have at most four decimal places.");
+            return BadRequest("Disbursement amount must be positive and have at most four decimal places.");
         }
         if (string.IsNullOrWhiteSpace(request.Notes) || request.Notes.Trim().Length > 1000)
         {
             return BadRequest("Disbursement notes are required and cannot exceed 1000 characters.");
         }
+        if (request.Channel == LoanDisbursementChannel.TellerCash &&
+            (!request.TellerSessionId.HasValue || request.TellerSessionId == Guid.Empty ||
+             request.FundingAccountId.HasValue ||
+             !string.IsNullOrWhiteSpace(request.BankTransferReference) ||
+             request.BankTransferDate.HasValue))
+        {
+            return BadRequest("Cash disbursements require a teller session and cannot include bank transfer details.");
+        }
+        if (request.Channel == LoanDisbursementChannel.BankTransfer &&
+            (request.TellerSessionId.HasValue ||
+             !request.FundingAccountId.HasValue ||
+             string.IsNullOrWhiteSpace(request.BankTransferReference) ||
+             request.BankTransferReference.Trim().Length > 200 ||
+             !request.BankTransferDate.HasValue ||
+             request.BankTransferDate == default))
+        {
+            return BadRequest("Bank disbursements require a funding account, transfer reference, and transfer date.");
+        }
 
-        var application = await db.LoanApplications.AsSplitQuery()
-            .Include(x => x.EligibilityAssessments)
-            .Include(x => x.Approvals)
-            .Include(x => x.Guarantors)
-            .Include(x => x.Collateral)
-            .Include(x => x.Sanction)
-            .Include(x => x.DisbursementRecord)
-            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (application is null) return NotFound();
-
+        await using var transaction = await BeginSerializableTransactionAsync(cancellationToken);
         try
         {
-            application.RecordDisbursement(
-                request.Amount,
+            var application = await LoadApplicationForDisbursement(id, cancellationToken);
+            if (application is null) return NotFound();
+
+            var existingRequest = await db.LoanApplicationDisbursementRequests
+                .SingleOrDefaultAsync(x => x.IdempotencyKey == request.IdempotencyKey, cancellationToken);
+            if (existingRequest is not null)
+            {
+                return existingRequest.LoanApplicationId == application.Id &&
+                       existingRequest.RequestedByUserId == actor.UserId.Value &&
+                       MatchesDisbursementRequest(existingRequest, request)
+                    ? Ok(ToResponse(application))
+                    : Conflict("This disbursement request key has already been used.");
+            }
+
+            var loanReceivableAccountId = await db.LoanProducts
+                .Where(x => x.Id == application.LoanProductId)
+                .Select(x => x.LoanReceivableAccountId)
+                .SingleOrDefaultAsync(cancellationToken);
+            if (!loanReceivableAccountId.HasValue)
+            {
+                return Conflict("Configure an active loan receivable asset account on the loan product before requesting a payout.");
+            }
+
+            if (!await HasEligibleAssetAccountAsync(loanReceivableAccountId.Value, cancellationToken))
+            {
+                return Conflict("The loan receivable account must remain active and posting-enabled before requesting a payout.");
+            }
+
+            Guid fundingAccountId;
+            Guid? tellerSessionId = null;
+            Guid? branchId = application.BranchId;
+            DateOnly? bankTransferDate = request.BankTransferDate;
+            string? bankTransferReference = NormalizeOptional(request.BankTransferReference);
+            if (request.Channel == LoanDisbursementChannel.TellerCash)
+            {
+                var session = await db.TellerSessions
+                    .Include(x => x.BranchBusinessDay)
+                    .ThenInclude(x => x!.Branch)
+                    .SingleOrDefaultAsync(x => x.Id == request.TellerSessionId, cancellationToken);
+                if (session is null) return NotFound("The teller session was not found in this organization.");
+                if (session.TellerUserId != actor.UserId.Value) return Forbid();
+                if (session.IsClosed || session.BranchBusinessDay?.IsClosed != false ||
+                    session.BranchBusinessDay.Branch?.IsActive != true)
+                {
+                    return Conflict("Cash disbursements require the requesting teller's open session and branch business day.");
+                }
+                if (application.BranchId.HasValue &&
+                    application.BranchId != session.BranchBusinessDay.BranchId)
+                {
+                    return Conflict("The teller session must belong to the loan application's branch.");
+                }
+                if (!OrganizationBranchAssignment.CanSelect(
+                        session.BranchBusinessDay.BranchId,
+                        actor.AssignedBranchId,
+                        User,
+                        session.BranchBusinessDay.BranchId))
+                {
+                    return Forbid();
+                }
+                if (!string.Equals(session.CurrencyCode, application.CurrencyCode, StringComparison.Ordinal))
+                {
+                    return Conflict("The teller session and loan application currencies must match.");
+                }
+                if (!session.BranchBusinessDay.Branch.CashAccountId.HasValue)
+                {
+                    return Conflict("Configure the branch's cash asset account before requesting a cash disbursement.");
+                }
+
+                fundingAccountId = session.BranchBusinessDay.Branch.CashAccountId.Value;
+                tellerSessionId = session.Id;
+                branchId = session.BranchBusinessDay.BranchId;
+                bankTransferDate = null;
+                bankTransferReference = null;
+                if (fundingAccountId == loanReceivableAccountId.Value)
+                {
+                    return Conflict("The loan receivable and branch cash accounts must be different.");
+                }
+
+                var availableCash = await GetAvailableTellerCashAsync(session, null, cancellationToken);
+                if (request.Amount > availableCash)
+                {
+                    return Conflict("The requested payout exceeds the teller's available cash.");
+                }
+            }
+            else
+            {
+                if (!request.FundingAccountId.HasValue ||
+                    !await HasEligibleAssetAccountAsync(request.FundingAccountId.Value, cancellationToken))
+                {
+                    return BadRequest("The bank funding account must be an active, posting-enabled asset account in this organization.");
+                }
+                fundingAccountId = request.FundingAccountId.Value;
+                if (fundingAccountId == loanReceivableAccountId.Value ||
+                    await db.Branches.AnyAsync(x => x.CashAccountId == fundingAccountId, cancellationToken))
+                {
+                    return BadRequest("Select a bank asset account that is different from the loan receivable and configured branch cash accounts.");
+                }
+                if (branchId.HasValue &&
+                    !OrganizationBranchAssignment.CanSelect(
+                        branchId,
+                        actor.AssignedBranchId,
+                        User,
+                        branchId))
+                {
+                    return Forbid();
+                }
+            }
+
+            try
+            {
+                application.RequestDisbursement(
+                    request.IdempotencyKey,
+                    request.Amount,
+                    request.Channel,
+                    loanReceivableAccountId.Value,
+                    fundingAccountId,
+                    tellerSessionId,
+                    bankTransferReference,
+                    bankTransferDate,
+                    actor.UserId.Value,
+                    DateTimeOffset.UtcNow,
+                    request.Notes);
+            }
+            catch (InvalidOperationException exception)
+            {
+                return Conflict(exception.Message);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+            return Ok(ToResponse(application));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The application changed while the payout request was being recorded. Reload and try again.");
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation,
+                ConstraintName: "IX_loan_application_disbursement_requests_OrganizationId_IdempotencyKey"
+            })
+        {
+            return Conflict("This disbursement request key has already been used.");
+        }
+        catch (Exception exception) when (IsSerializationFailure(exception))
+        {
+            return Conflict("The teller cash balance changed concurrently. Refresh and try again.");
+        }
+    }
+
+    [HttpGet("{id:guid}/disbursement-options")]
+    [Authorize(Policy = PermissionCodes.LoanApplicationDisbursementAccess)]
+    public async Task<ActionResult<LoanApplicationDisbursementOptionsResponse>> GetDisbursementOptions(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!actor.UserId.HasValue) return Unauthorized();
+        var application = await db.LoanApplications.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (application is null) return NotFound();
+        var loanReceivableAccountId = await db.LoanProducts.AsNoTracking()
+            .Where(x => x.Id == application.LoanProductId)
+            .Select(x => x.LoanReceivableAccountId)
+            .SingleOrDefaultAsync(cancellationToken);
+        var receivableAccountConfigured = loanReceivableAccountId.HasValue &&
+            await HasEligibleAssetAccountAsync(loanReceivableAccountId.Value, cancellationToken);
+
+        var sessionQuery = db.TellerSessions.AsNoTracking()
+            .Include(x => x.BranchBusinessDay)
+            .ThenInclude(x => x!.Branch)
+            .Where(x => x.TellerUserId == actor.UserId.Value &&
+                        !x.IsClosed &&
+                        x.BranchBusinessDay!.IsClosed == false &&
+                        x.BranchBusinessDay.Branch!.IsActive &&
+                        x.CurrencyCode == application.CurrencyCode);
+        if (application.BranchId.HasValue)
+        {
+            sessionQuery = sessionQuery.Where(x =>
+                x.BranchBusinessDay!.BranchId == application.BranchId.Value);
+        }
+        else if (actor.AssignedBranchId.HasValue)
+        {
+            sessionQuery = sessionQuery.Where(x =>
+                x.BranchBusinessDay!.BranchId == actor.AssignedBranchId.Value);
+        }
+
+        var sessions = await sessionQuery
+            .OrderBy(x => x.BranchBusinessDay!.BusinessDate)
+            .ThenBy(x => x.OpenedAt)
+            .ToListAsync(cancellationToken);
+        var tellerOptions = new List<LoanDisbursementTellerSessionOption>();
+        foreach (var session in sessions)
+        {
+            var availableCash = await GetAvailableTellerCashAsync(session, null, cancellationToken);
+            if (availableCash <= 0 ||
+                session.BranchBusinessDay?.Branch?.CashAccountId is not Guid cashAccountId ||
+                !receivableAccountConfigured ||
+                cashAccountId == loanReceivableAccountId)
+            {
+                continue;
+            }
+            tellerOptions.Add(new LoanDisbursementTellerSessionOption(
+                session.Id,
+                session.BranchBusinessDay.Branch.Code,
+                session.BranchBusinessDay.Branch.Name,
+                session.BranchBusinessDay.BusinessDate,
+                session.CurrencyCode,
+                availableCash));
+        }
+
+        var cashAccountIds = await db.Branches.AsNoTracking()
+            .Where(x => x.CashAccountId.HasValue)
+            .Select(x => x.CashAccountId!.Value)
+            .ToListAsync(cancellationToken);
+        var bankAccounts = !receivableAccountConfigured
+            ? []
+            : await db.ChartOfAccounts.AsNoTracking()
+                .Where(x => x.AccountType == ChartAccountType.Asset &&
+                            x.IsActive &&
+                            x.AllowDirectPosting &&
+                            x.Id != loanReceivableAccountId &&
+                            !cashAccountIds.Contains(x.Id))
+                .OrderBy(x => x.Code)
+                .Select(x => new LoanDisbursementBankAccountOption(x.Id, x.Code, x.Name))
+                .ToListAsync(cancellationToken);
+
+        return Ok(new LoanApplicationDisbursementOptionsResponse(
+            receivableAccountConfigured,
+            tellerOptions,
+            bankAccounts));
+    }
+
+    [HttpPost("{id:guid}/disbursement-requests/{requestId:guid}/approve")]
+    [Authorize(Policy = PermissionCodes.LoanApplicationDisbursementAccess)]
+    public async Task<ActionResult<LoanApplicationResponse>> ApproveDisbursementRequest(
+        Guid id,
+        Guid requestId,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!actor.UserId.HasValue) return Unauthorized();
+
+        await using var transaction = await BeginSerializableTransactionAsync(cancellationToken);
+        try
+        {
+            var application = await LoadApplicationForDisbursement(id, cancellationToken);
+            if (application is null) return NotFound();
+            var disbursementRequest = application.DisbursementRequests
+                .SingleOrDefault(x => x.Id == requestId);
+            if (disbursementRequest is null) return NotFound("The disbursement request was not found.");
+            if (disbursementRequest.Status == LoanDisbursementRequestStatus.Posted &&
+                disbursementRequest.ResolvedByUserId == actor.UserId.Value)
+            {
+                return Ok(ToResponse(application));
+            }
+            if (disbursementRequest.Status != LoanDisbursementRequestStatus.Pending)
+            {
+                return Conflict("Only a pending disbursement request can be approved.");
+            }
+            if (disbursementRequest.RequestedByUserId == actor.UserId.Value)
+            {
+                return Conflict("The staff member who requested the payout cannot approve it.");
+            }
+
+            DateOnly transactionDate;
+            Guid? branchId = application.BranchId;
+            TellerSession? tellerSession = null;
+            if (disbursementRequest.Channel == LoanDisbursementChannel.TellerCash)
+            {
+                tellerSession = await db.TellerSessions
+                    .Include(x => x.BranchBusinessDay)
+                    .ThenInclude(x => x!.Branch)
+                    .SingleOrDefaultAsync(x => x.Id == disbursementRequest.TellerSessionId, cancellationToken);
+                if (tellerSession is null) return Conflict("The teller session is no longer available.");
+                if (tellerSession.IsClosed || tellerSession.BranchBusinessDay?.IsClosed != false ||
+                    tellerSession.BranchBusinessDay.Branch?.IsActive != true ||
+                    tellerSession.BranchBusinessDay.Branch.CashAccountId != disbursementRequest.FundingAccountId)
+                {
+                    return Conflict("The teller session, business day, branch, and configured cash account must remain active to approve the payout.");
+                }
+                if (application.BranchId.HasValue &&
+                    application.BranchId != tellerSession.BranchBusinessDay.BranchId)
+                {
+                    return Conflict("The payout teller session no longer matches the loan application's branch.");
+                }
+                if (!string.Equals(tellerSession.CurrencyCode, disbursementRequest.CurrencyCode, StringComparison.Ordinal))
+                {
+                    return Conflict("The teller session and loan disbursement currencies must match.");
+                }
+                if (!OrganizationBranchAssignment.CanSelect(
+                        tellerSession.BranchBusinessDay.BranchId,
+                        actor.AssignedBranchId,
+                        User,
+                        tellerSession.BranchBusinessDay.BranchId))
+                {
+                    return Forbid();
+                }
+
+                transactionDate = tellerSession.BranchBusinessDay.BusinessDate;
+                branchId = tellerSession.BranchBusinessDay.BranchId;
+                var availableCash = await GetAvailableTellerCashAsync(
+                    tellerSession,
+                    disbursementRequest.Id,
+                    cancellationToken);
+                if (disbursementRequest.Amount > availableCash)
+                {
+                    return Conflict("The payout exceeds the teller's available cash after pending cash transactions.");
+                }
+            }
+            else
+            {
+                if (!disbursementRequest.BankTransferDate.HasValue ||
+                    string.IsNullOrWhiteSpace(disbursementRequest.BankTransferReference))
+                {
+                    return Conflict("The bank payout is missing its transfer reference or date.");
+                }
+                transactionDate = disbursementRequest.BankTransferDate.Value;
+                if (branchId.HasValue &&
+                    !OrganizationBranchAssignment.CanSelect(
+                        branchId,
+                        actor.AssignedBranchId,
+                        User,
+                        branchId))
+                {
+                    return Forbid();
+                }
+            }
+
+            var hasOpenPeriod = await db.AccountingPeriods.AnyAsync(
+                period => !period.IsClosed &&
+                          period.StartDate <= transactionDate &&
+                          period.EndDate >= transactionDate,
+                cancellationToken);
+            if (!hasOpenPeriod)
+            {
+                return Conflict("The payout date must fall within an open accounting period.");
+            }
+
+            var accountIds = new[]
+            {
+                disbursementRequest.LoanReceivableAccountId,
+                disbursementRequest.FundingAccountId
+            }.Distinct().ToArray();
+            var eligibleAccounts = await db.ChartOfAccounts.CountAsync(
+                account => accountIds.Contains(account.Id) &&
+                           account.AccountType == ChartAccountType.Asset &&
+                           account.IsActive &&
+                           account.AllowDirectPosting,
+                cancellationToken);
+            if (accountIds.Length != 2 || eligibleAccounts != 2)
+            {
+                return Conflict("The loan receivable and funding accounts must be different active, posting-enabled asset accounts.");
+            }
+            if (disbursementRequest.Channel == LoanDisbursementChannel.BankTransfer &&
+                await db.Branches.AnyAsync(
+                    branch => branch.CashAccountId == disbursementRequest.FundingAccountId,
+                    cancellationToken))
+            {
+                return Conflict("The selected bank funding account is configured as a branch cash account.");
+            }
+
+            var voucherId = Guid.NewGuid();
+            var postingId = Guid.NewGuid();
+            var description = $"Loan disbursement {application.ApplicationNumber}";
+            var lines = new[]
+            {
+                new JournalVoucherLine
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationId = application.OrganizationId,
+                    JournalVoucherId = voucherId,
+                    ChartOfAccountId = disbursementRequest.LoanReceivableAccountId,
+                    Side = JournalEntrySide.Debit,
+                    Amount = disbursementRequest.Amount,
+                    Description = description
+                },
+                new JournalVoucherLine
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationId = application.OrganizationId,
+                    JournalVoucherId = voucherId,
+                    ChartOfAccountId = disbursementRequest.FundingAccountId,
+                    Side = JournalEntrySide.Credit,
+                    Amount = disbursementRequest.Amount,
+                    Description = description
+                }
+            };
+            var voucher = new JournalVoucher
+            {
+                Id = voucherId,
+                OrganizationId = application.OrganizationId,
+                BranchId = branchId,
+                TransactionDate = transactionDate,
+                Description = description,
+                Reference = $"LND-{disbursementRequest.Id:N}".ToUpperInvariant(),
+                CurrencyCode = disbursementRequest.CurrencyCode,
+                Status = JournalVoucherStatus.Posted,
+                CreatedById = disbursementRequest.RequestedByUserId,
+                Lines = lines
+            };
+            var posting = new JournalPosting
+            {
+                Id = postingId,
+                OrganizationId = application.OrganizationId,
+                BranchId = branchId,
+                JournalVoucherId = voucherId,
+                PostingDate = transactionDate,
+                PostedAt = DateTimeOffset.UtcNow,
+                PostedById = actor.UserId.Value,
+                IdempotencyKey = disbursementRequest.IdempotencyKey,
+                Entries = lines.Select(line => new JournalLedgerEntry
+                {
+                    OrganizationId = application.OrganizationId,
+                    BranchId = branchId,
+                    JournalPostingId = postingId,
+                    JournalVoucherLineId = line.Id,
+                    ChartOfAccountId = line.ChartOfAccountId,
+                    Side = line.Side,
+                    Amount = line.Amount,
+                    Description = line.Description
+                }).ToList()
+            };
+            voucher.Posting = posting;
+            var disbursementRecord = application.ApproveDisbursementRequest(
+                disbursementRequest.Id,
                 actor.UserId.Value,
-                DateTimeOffset.UtcNow,
-                request.Notes);
+                posting.PostedAt,
+                transactionDate,
+                posting.Id);
+            db.LoanApplicationDisbursementRecords.Add(disbursementRecord);
+            var loanAccount = LoanAccount.OpenFromPostedDisbursement(
+                application,
+                branchId,
+                actor.UserId.Value,
+                posting.PostedAt);
+            application.LoanAccount = loanAccount;
+            db.LoanAccounts.Add(loanAccount);
+            db.JournalVouchers.Add(voucher);
+            await db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+            return Ok(ToResponse(application));
         }
         catch (InvalidOperationException exception)
         {
             return Conflict(exception.Message);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The application or teller balance changed while approving the payout. Reload and try again.");
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation,
+                ConstraintName: "IX_journal_postings_OrganizationId_IdempotencyKey"
+            })
+        {
+            return Conflict("This payout request already has a journal posting.");
+        }
+        catch (Exception exception) when (IsSerializationFailure(exception))
+        {
+            return Conflict("The teller cash balance changed concurrently. Refresh and try again.");
+        }
+    }
+
+    [HttpPost("{id:guid}/disbursement-requests/{requestId:guid}/reject")]
+    [Authorize(Policy = PermissionCodes.LoanApplicationDisbursementAccess)]
+    public async Task<ActionResult<LoanApplicationResponse>> RejectDisbursementRequest(
+        Guid id,
+        Guid requestId,
+        RejectLoanApplicationDisbursementRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!actor.UserId.HasValue) return Unauthorized();
+        if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > 500)
+        {
+            return BadRequest("A rejection reason is required and cannot exceed 500 characters.");
+        }
+
+        var application = await LoadApplicationForDisbursement(id, cancellationToken);
+        if (application is null) return NotFound();
+        var disbursementRequest = application.DisbursementRequests
+            .SingleOrDefault(x => x.Id == requestId);
+        if (disbursementRequest is null) return NotFound("The disbursement request was not found.");
+        if (disbursementRequest.Status == LoanDisbursementRequestStatus.Rejected &&
+            disbursementRequest.ResolvedByUserId == actor.UserId.Value &&
+            disbursementRequest.RejectionReason == request.Reason.Trim())
+        {
+            return Ok(ToResponse(application));
+        }
 
         try
         {
+            application.RejectDisbursementRequest(
+                disbursementRequest.Id,
+                actor.UserId.Value,
+                DateTimeOffset.UtcNow,
+                request.Reason);
             await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(exception.Message);
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Conflict("The application changed while the disbursement record was being saved. Reload and try again.");
+            return Conflict("The payout request was resolved by another staff member. Reload and try again.");
         }
 
         return Ok(ToResponse(application));
@@ -315,11 +841,15 @@ public sealed class LoanApplicationsController(
 
         var application = await db.LoanApplications.AsSplitQuery()
             .Include(x => x.EligibilityAssessments)
+            .Include(x => x.LoanProductPolicyVersion)
             .Include(x => x.Approvals)
             .Include(x => x.Guarantors)
             .Include(x => x.Collateral)
             .Include(x => x.Sanction)
             .Include(x => x.DisbursementRecord)
+            .Include(x => x.LoanAccount)
+                .ThenInclude(account => account!.SubledgerEntries)
+            .Include(x => x.DisbursementRequests)
             .Include(x => x.RepaymentSchedule)
                 .ThenInclude(x => x!.Installments)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
@@ -380,11 +910,15 @@ public sealed class LoanApplicationsController(
 
         var application = await db.LoanApplications.AsSplitQuery()
             .Include(x => x.EligibilityAssessments)
+            .Include(x => x.LoanProductPolicyVersion)
             .Include(x => x.Approvals)
             .Include(x => x.Guarantors)
             .Include(x => x.Collateral)
             .Include(x => x.Sanction)
             .Include(x => x.DisbursementRecord)
+            .Include(x => x.LoanAccount)
+                .ThenInclude(account => account!.SubledgerEntries)
+            .Include(x => x.DisbursementRequests)
             .Include(x => x.RepaymentSchedule)
                 .ThenInclude(x => x!.Installments)
                     .ThenInclude(x => x.RepaymentEntries)
@@ -439,11 +973,15 @@ public sealed class LoanApplicationsController(
 
         var application = await db.LoanApplications.AsSplitQuery()
             .Include(x => x.EligibilityAssessments)
+            .Include(x => x.LoanProductPolicyVersion)
             .Include(x => x.Approvals)
             .Include(x => x.Guarantors)
             .Include(x => x.Collateral)
             .Include(x => x.Sanction)
             .Include(x => x.DisbursementRecord)
+            .Include(x => x.LoanAccount)
+                .ThenInclude(account => account!.SubledgerEntries)
+            .Include(x => x.DisbursementRequests)
             .Include(x => x.RepaymentSchedule)
                 .ThenInclude(x => x!.Installments)
                     .ThenInclude(x => x.RepaymentEntries)
@@ -498,9 +1036,13 @@ public sealed class LoanApplicationsController(
 
         var application = await db.LoanApplications.AsSplitQuery()
             .Include(x => x.EligibilityAssessments)
+            .Include(x => x.LoanProductPolicyVersion)
             .Include(x => x.Approvals)
             .Include(x => x.Sanction)
             .Include(x => x.DisbursementRecord)
+            .Include(x => x.LoanAccount)
+                .ThenInclude(account => account!.SubledgerEntries)
+            .Include(x => x.DisbursementRequests)
             .Include(x => x.RepaymentSchedule)
                 .ThenInclude(x => x!.Installments)
                     .ThenInclude(x => x.RepaymentEntries)
@@ -552,9 +1094,13 @@ public sealed class LoanApplicationsController(
 
         var application = await db.LoanApplications.AsSplitQuery()
             .Include(x => x.EligibilityAssessments)
+            .Include(x => x.LoanProductPolicyVersion)
             .Include(x => x.Approvals)
             .Include(x => x.Sanction)
             .Include(x => x.DisbursementRecord)
+            .Include(x => x.LoanAccount)
+                .ThenInclude(account => account!.SubledgerEntries)
+            .Include(x => x.DisbursementRequests)
             .Include(x => x.RepaymentSchedule)
                 .ThenInclude(x => x!.Installments)
                     .ThenInclude(x => x.RepaymentEntries)
@@ -598,7 +1144,9 @@ public sealed class LoanApplicationsController(
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
         if (!actor.UserId.HasValue) return Unauthorized();
 
-        var application = await db.LoanApplications.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        var application = await db.LoanApplications
+            .Include(x => x.LoanProductPolicyVersion)
+            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (application is null) return NotFound();
         if (!application.LoanProductPolicyVersionId.HasValue)
         {
@@ -653,6 +1201,7 @@ public sealed class LoanApplicationsController(
         var application = await db.LoanApplications
             .AsSplitQuery()
             .Include(x => x.EligibilityAssessments)
+            .Include(x => x.LoanProductPolicyVersion)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (application is null) return NotFound();
 
@@ -701,6 +1250,7 @@ public sealed class LoanApplicationsController(
 
         var application = await db.LoanApplications.AsSplitQuery()
             .Include(x => x.EligibilityAssessments)
+            .Include(x => x.LoanProductPolicyVersion)
             .Include(x => x.Approvals)
             .Include(x => x.Guarantors)
             .Include(x => x.Collateral)
@@ -830,24 +1380,35 @@ public sealed class LoanApplicationsController(
         {
             return BadRequest("Sanction notes are required and cannot exceed 1000 characters.");
         }
+        if (request.TermMonths <= 0)
+        {
+            return BadRequest("The approved term must be a positive number of months.");
+        }
 
         var application = await db.LoanApplications.AsSplitQuery()
             .Include(x => x.EligibilityAssessments)
             .Include(x => x.Approvals)
+            .Include(x => x.LoanProductPolicyVersion)
             .Include(x => x.Guarantors)
             .Include(x => x.Collateral)
             .Include(x => x.Sanction)
             .Include(x => x.DisbursementRecord)
+            .Include(x => x.LoanAccount)
+                .ThenInclude(account => account!.SubledgerEntries)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (application is null) return NotFound();
 
         try
         {
-            application.RecordSanction(
+            var sanction = application.RecordSanction(
                 request.SanctionedAmount,
+                request.TermMonths,
+                application.LoanProductPolicyVersion
+                    ?? throw new InvalidOperationException("The application has no effective loan product policy version."),
                 actor.UserId.Value,
                 DateTimeOffset.UtcNow,
                 request.Notes);
+            db.LoanApplicationSanctions.Add(sanction);
         }
         catch (InvalidOperationException exception)
         {
@@ -870,11 +1431,118 @@ public sealed class LoanApplicationsController(
         db.LoanApplications
             .AsSplitQuery()
             .Include(x => x.EligibilityAssessments)
+            .Include(x => x.LoanProductPolicyVersion)
             .Include(x => x.Approvals)
             .Include(x => x.Guarantors)
             .Include(x => x.Collateral)
             .Include(x => x.Sanction)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+    private Task<LoanApplication?> LoadApplicationForDisbursement(
+        Guid id,
+        CancellationToken cancellationToken) =>
+        db.LoanApplications.AsSplitQuery()
+            .Include(x => x.EligibilityAssessments)
+            .Include(x => x.LoanProductPolicyVersion)
+            .Include(x => x.Approvals)
+            .Include(x => x.Guarantors)
+            .Include(x => x.Collateral)
+            .Include(x => x.Sanction)
+            .Include(x => x.DisbursementRequests)
+            .Include(x => x.DisbursementRecord)
+            .Include(x => x.LoanAccount)
+                .ThenInclude(account => account!.SubledgerEntries)
+            .Include(x => x.RepaymentSchedule)
+                .ThenInclude(x => x!.Installments)
+                    .ThenInclude(x => x.RepaymentEntries)
+                        .ThenInclude(x => x.ReceiptConfirmation)
+            .Include(x => x.RestructuringRequests)
+                .ThenInclude(x => x.Assessment)
+            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+    private Task<bool> HasEligibleAssetAccountAsync(Guid accountId, CancellationToken cancellationToken) =>
+        db.ChartOfAccounts.AnyAsync(
+            account => account.Id == accountId &&
+                       account.AccountType == ChartAccountType.Asset &&
+                       account.IsActive &&
+                       account.AllowDirectPosting,
+            cancellationToken);
+
+    private async Task<decimal> GetAvailableTellerCashAsync(
+        TellerSession session,
+        Guid? excludedDisbursementRequestId,
+        CancellationToken cancellationToken)
+    {
+        var incomingTransfers = await db.TellerCashTransfers
+            .Where(x => x.ToTellerSessionId == session.Id &&
+                        x.Status == TellerCashTransferStatus.Accepted)
+            .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+        var acceptedOutgoingTransfers = await db.TellerCashTransfers
+            .Where(x => x.FromTellerSessionId == session.Id &&
+                        x.Status == TellerCashTransferStatus.Accepted)
+            .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+        var pendingOutgoingTransfers = await db.TellerCashTransfers
+            .Where(x => x.FromTellerSessionId == session.Id &&
+                        x.Status == TellerCashTransferStatus.Pending)
+            .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+        var postedDepositCash = await db.DepositCashTransactions
+            .Where(x => x.TellerSessionId == session.Id &&
+                        x.Status == DepositCashTransactionStatus.Posted)
+            .SumAsync(
+                x => (decimal?)(x.Type == DepositCashTransactionType.Deposit ? x.Amount : -x.Amount),
+                cancellationToken) ?? 0m;
+        var pendingWithdrawals = await db.DepositCashTransactions
+            .Where(x => x.TellerSessionId == session.Id &&
+                        x.Type == DepositCashTransactionType.Withdrawal &&
+                        x.Status == DepositCashTransactionStatus.PendingApproval)
+            .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+        var postedLoanDisbursements = await db.LoanApplicationDisbursementRequests
+            .Where(x => x.TellerSessionId == session.Id &&
+                        x.Channel == LoanDisbursementChannel.TellerCash &&
+                        x.Status == LoanDisbursementRequestStatus.Posted)
+            .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+        var pendingLoanDisbursements = await db.LoanApplicationDisbursementRequests
+            .Where(x => x.TellerSessionId == session.Id &&
+                        x.Status == LoanDisbursementRequestStatus.Pending &&
+                        (!excludedDisbursementRequestId.HasValue ||
+                         x.Id != excludedDisbursementRequestId.Value))
+            .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+
+        return session.OpeningCash +
+               incomingTransfers -
+               acceptedOutgoingTransfers +
+               postedDepositCash -
+               postedLoanDisbursements -
+               pendingOutgoingTransfers -
+               pendingWithdrawals -
+               pendingLoanDisbursements;
+    }
+
+    private static bool MatchesDisbursementRequest(
+        LoanApplicationDisbursementRequest existing,
+        LoanApplicationDisbursementRecordRequest request) =>
+        existing.Amount == request.Amount &&
+        existing.Channel == request.Channel &&
+        existing.TellerSessionId == request.TellerSessionId &&
+        (request.Channel == LoanDisbursementChannel.TellerCash ||
+         (existing.FundingAccountId == request.FundingAccountId &&
+          existing.BankTransferReference == NormalizeOptional(request.BankTransferReference) &&
+          existing.BankTransferDate == request.BankTransferDate)) &&
+        existing.Notes == request.Notes.Trim();
+
+    private async Task<IDbContextTransaction?> BeginSerializableTransactionAsync(
+        CancellationToken cancellationToken)
+    {
+        if (!db.Database.IsRelational()) return null;
+        return await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+    }
+
+    private static bool IsSerializationFailure(Exception exception) =>
+        exception is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure } ||
+        exception is DbUpdateException
+        {
+            InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure }
+        };
 
     private static LoanApplicationResponse ToResponse(LoanApplication application) => new(
         application.Id,
@@ -933,18 +1601,51 @@ public sealed class LoanApplicationsController(
             : new LoanApplicationSanctionResponse(
                 application.Sanction.Id,
                 application.Sanction.SanctionedAmount,
+                application.Sanction.TermMonths,
                 application.Sanction.CurrencyCode,
                 application.Sanction.SanctionedByUserId,
                 application.Sanction.SanctionedAt,
                 application.Sanction.Notes),
+        application.DisbursementRequests
+            .OrderBy(x => x.RequestedAt)
+            .Select(request => new LoanApplicationDisbursementRequestResponse(
+                request.Id,
+                request.IdempotencyKey,
+                request.Amount,
+                request.CurrencyCode,
+                request.Channel,
+                request.LoanReceivableAccountId,
+                request.FundingAccountId,
+                request.TellerSessionId,
+                request.BankTransferReference,
+                request.BankTransferDate,
+                request.Notes,
+                request.RequestedByUserId,
+                request.RequestedAt,
+                request.Status,
+                request.ResolvedAt,
+                request.ResolvedByUserId,
+                request.RejectionReason,
+                request.JournalPostingId))
+            .ToList(),
         application.DisbursementRecord is null
             ? null
             : new LoanApplicationDisbursementRecordResponse(
                 application.DisbursementRecord.Id,
                 application.DisbursementRecord.Amount,
                 application.DisbursementRecord.CurrencyCode,
+                application.DisbursementRecord.DisbursementRequestId,
+                application.DisbursementRecord.Channel,
+                application.DisbursementRecord.LoanReceivableAccountId,
+                application.DisbursementRecord.FundingAccountId,
+                application.DisbursementRecord.TellerSessionId,
+                application.DisbursementRecord.BankTransferReference,
+                application.DisbursementRecord.TransactionDate,
                 application.DisbursementRecord.RecordedByUserId,
                 application.DisbursementRecord.RecordedAt,
+                application.DisbursementRecord.ApprovedByUserId,
+                application.DisbursementRecord.ApprovedAt,
+                application.DisbursementRecord.JournalPostingId,
                 application.DisbursementRecord.Notes),
         application.RepaymentSchedule is null
             ? null
@@ -998,7 +1699,61 @@ public sealed class LoanApplicationsController(
                         request.Assessment.AssessedAt)))
             .ToList(),
         application.CreatedAt,
-        application.BranchId);
+        application.BranchId,
+        application.LoanAccount is null
+            ? null
+            : ToLoanAccountResponse(application.LoanAccount),
+        application.LoanProductPolicyVersion is null
+            ? null
+            : new LoanProductPolicyVersionResponse(
+                application.LoanProductPolicyVersion.Id,
+                application.LoanProductPolicyVersion.LoanProductId,
+                application.LoanProductPolicyVersion.AnnualRatePercent,
+                application.LoanProductPolicyVersion.InterestCalculationMethod,
+                application.LoanProductPolicyVersion.MinimumTermMonths,
+                application.LoanProductPolicyVersion.MaximumTermMonths,
+                application.LoanProductPolicyVersion.RepaymentFrequency,
+                application.LoanProductPolicyVersion.GracePeriodDays,
+                application.LoanProductPolicyVersion.ProcessingFeePercent,
+                application.LoanProductPolicyVersion.LateFeePercent,
+                application.LoanProductPolicyVersion.RequiresGuarantor,
+                application.LoanProductPolicyVersion.RequiresCollateral,
+                application.LoanProductPolicyVersion.EffectiveFrom,
+                application.LoanProductPolicyVersion.EffectiveTo,
+                application.LoanProductPolicyVersion.CreatedAt,
+                application.LoanProductPolicyVersion.CreatedById));
+
+    private static LoanAccountResponse ToLoanAccountResponse(LoanAccount account) => new(
+        account.Id,
+        account.AccountReference,
+        account.CurrencyCode,
+        account.DisbursedPrincipal,
+        account.PrincipalOutstanding,
+        account.AccruedInterest,
+        account.OutstandingCharges,
+        account.TotalOutstanding,
+        account.Status,
+        account.LoanProductPolicyVersionId,
+        account.BranchId,
+        account.OpenedAt,
+        account.OpenedByUserId,
+        account.SubledgerEntries
+            .OrderBy(x => x.TransactionDate)
+            .ThenBy(x => x.PostedAt)
+            .Select(x => new LoanAccountSubledgerEntryResponse(
+                x.Id,
+                x.Type,
+                x.Amount,
+                x.PrincipalDelta,
+                x.InterestDelta,
+                x.ChargesDelta,
+                x.CurrencyCode,
+                x.TransactionDate,
+                x.JournalPostingId,
+                x.PostedByUserId,
+                x.PostedAt,
+                x.Notes))
+            .ToList());
 
     private Task<LoanProductPolicyVersion?> GetEffectivePolicyVersionAsync(
         Guid loanProductId,
@@ -1017,4 +1772,7 @@ public sealed class LoanApplicationsController(
 
     private static string? NormalizePurpose(string? purpose) =>
         string.IsNullOrWhiteSpace(purpose) ? null : purpose.Trim();
+
+    private static string? NormalizeOptional(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

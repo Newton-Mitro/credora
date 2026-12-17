@@ -41,6 +41,7 @@ public sealed record TellerSessionResponse(
     string BranchName,
     DateOnly BusinessDate,
     Guid TellerUserId,
+    string TellerDisplayName,
     DateTimeOffset OpenedAt,
     string OpeningCash,
     string ExpectedClosingCash,

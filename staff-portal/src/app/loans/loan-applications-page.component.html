@@ -20,7 +20,7 @@
           ? 'Review this application’s history and perform the workflow actions allowed by your role.'
           : isEditPage
             ? 'Update the draft application before it is submitted for review.'
-          : 'Track requests through manual eligibility, approval, sanction, and record-only principal schedules. No funds are transferred, interest or fees calculated, or payments collected.' }}
+          : 'Track loan applications through eligibility, approval, sanction, payout request, and separate staff approval with ledger posting.' }}
       </p>
     </div>
     @if (isDetailPage || isEditPage) {
@@ -222,7 +222,7 @@
                         <button type="button" (click)="toggleSanctionForm(application)" [disabled]="sanctioningApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ sanctionFormApplicationId() === application.id ? 'Close sanction form' : 'Record sanction' }}</button>
                       }
                       @if (canRecordDisbursement() && isDisbursementRecordable(application)) {
-                        <button type="button" (click)="toggleDisbursementForm(application)" [disabled]="recordingDisbursementApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ disbursementFormApplicationId() === application.id ? 'Close disbursement form' : 'Record disbursement entry' }}</button>
+                        <button type="button" (click)="toggleDisbursementForm(application)" [disabled]="recordingDisbursementApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ disbursementFormApplicationId() === application.id ? 'Close payout form' : 'Request payout' }}</button>
                       }
                       @if (canRecordRepaymentSchedule() && isRepaymentScheduleRecordable(application)) {
                         <button type="button" (click)="toggleRepaymentScheduleForm(application)" [disabled]="recordingRepaymentScheduleApplicationId() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">{{ repaymentScheduleFormApplicationId() === application.id ? 'Close schedule form' : 'Record principal schedule' }}</button>
@@ -239,7 +239,7 @@
                   </div>
                 </td>
               </tr>
-              @if (isDetailPage || application.eligibilityAssessments.length > 0 || reviewingApplicationId() === application.id || application.approvalHistory.length > 0 || approvalFormApplicationId() === application.id || application.guarantors.length > 0 || application.collateral.length > 0 || securityFormApplicationId() === application.id || application.sanction || sanctionFormApplicationId() === application.id || application.disbursementRecord || disbursementFormApplicationId() === application.id || application.repaymentSchedule || repaymentScheduleFormApplicationId() === application.id || hasReceiptConfirmationForm(application) || application.restructuringRequests.length > 0 || hasRestructuringForm(application)) {
+              @if (isDetailPage || application.eligibilityAssessments.length > 0 || reviewingApplicationId() === application.id || application.approvalHistory.length > 0 || approvalFormApplicationId() === application.id || application.guarantors.length > 0 || application.collateral.length > 0 || securityFormApplicationId() === application.id || application.sanction || sanctionFormApplicationId() === application.id || application.disbursementRecord || application.disbursementRequests.length > 0 || application.loanAccount || disbursementFormApplicationId() === application.id || application.repaymentSchedule || repaymentScheduleFormApplicationId() === application.id || hasReceiptConfirmationForm(application) || application.restructuringRequests.length > 0 || hasRestructuringForm(application)) {
                 <tr>
                   <td colspan="7" class="bg-background/50 px-5 py-4">
                     @if (application.eligibilityAssessments.length > 0) {
@@ -363,6 +363,7 @@
                         <h3 class="m-0 text-sm font-semibold">Sanction record</h3>
                         <div class="mt-3 rounded-xl border border-border bg-surface p-3">
                           <p class="m-0 text-sm font-semibold">{{ application.sanction.currencyCode }} {{ application.sanction.sanctionedAmount.toFixed(4) }}</p>
+                          <p class="mb-0 mt-1 text-xs text-muted">Approved term: {{ application.sanction.termMonths === null ? 'Not captured for this historical sanction' : application.sanction.termMonths + ' months' }}</p>
                           <p class="mb-0 mt-1 text-xs text-muted">Recorded {{ application.sanction.sanctionedAt | date:'medium' }} by {{ application.sanction.sanctionedByUserId }}</p>
                           <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ application.sanction.notes }}</p>
                         </div>
@@ -370,35 +371,155 @@
                     }
                     @if (sanctionFormApplicationId() === application.id && canSanction()) {
                       <form #sanctionForm="ngForm" class="grid max-w-3xl grid-cols-1 gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2" (ngSubmit)="recordSanction(sanctionForm, application)">
-                        <h3 class="col-span-full m-0 text-sm font-semibold">Record manual sanction</h3>
-                        <p class="col-span-full m-0 text-xs text-muted">Enter an amount no greater than the request. This records no interest rate, repayment term, fees, or disbursement.</p>
+                        <h3 class="col-span-full m-0 text-sm font-semibold">Record sanction and approved loan term</h3>
+                        <p class="col-span-full m-0 text-xs text-muted">The term must be within the application's effective product-policy range. Required policy values must be explicitly configured; no defaults are assumed.</p>
+                        @if (application.effectivePolicy; as policy) {
+                          <p class="col-span-full m-0 rounded-lg bg-background p-3 text-xs text-muted">
+                            Effective policy from {{ policy.effectiveFrom | date:'mediumDate' }} · Annual rate {{ policy.annualRatePercent ?? 'Not configured' }}% · Allowed term {{ policy.minimumTermMonths ?? '—' }}–{{ policy.maximumTermMonths ?? '—' }} months
+                          </p>
+                        }
+                        @if (missingSanctionPolicySettings(application).length > 0) {
+                          <p class="col-span-full m-0 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Cannot record a sanction until the effective policy is complete. Configure: {{ missingSanctionPolicySettings(application).join(', ') }}.</p>
+                        }
                         <app-text-field [id]="'sanction-amount-' + application.id" name="sanctionedAmount" [label]="'Sanctioned amount (' + application.currencyCode + ')'" type="number" [(ngModel)]="sanctionDraft.sanctionedAmount" required min="0.0001" [max]="application.requestedAmount" step="0.0001" class="min-w-0" />
+                        <app-text-field [id]="'sanction-term-' + application.id" name="termMonths" label="Approved term (months)" type="number" [(ngModel)]="sanctionDraft.termMonths" required [min]="application.effectivePolicy?.minimumTermMonths ?? 1" [max]="application.effectivePolicy?.maximumTermMonths ?? 0" step="1" class="min-w-0" />
                         <app-textarea-field [id]="'sanction-notes-' + application.id" name="sanctionNotes" label="Sanction notes" [(ngModel)]="sanctionDraft.notes" required minlength="1" maxlength="1000" [rows]="4" placeholder="Record the manual sanction rationale" class="col-span-full min-w-0" />
                         <div class="col-span-full flex flex-wrap gap-3">
-                          <button type="submit" [disabled]="sanctioningApplicationId() !== null" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">{{ sanctioningApplicationId() === application.id ? 'Recording…' : 'Record sanction' }}</button>
+                          <button type="submit" [disabled]="sanctioningApplicationId() !== null || missingSanctionPolicySettings(application).length > 0" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">{{ sanctioningApplicationId() === application.id ? 'Recording…' : 'Record sanction' }}</button>
                           <button type="button" (click)="toggleSanctionForm(application)" [disabled]="sanctioningApplicationId() !== null" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground disabled:opacity-60">Cancel</button>
                         </div>
                       </form>
                     }
+                    @if (application.disbursementRequests.length > 0) {
+                      <section class="mb-4">
+                        <h3 class="m-0 text-sm font-semibold">Payout request history</h3>
+                        <ol class="mt-3 grid gap-3">
+                          @for (request of application.disbursementRequests; track request.id) {
+                            <li class="rounded-xl border border-border bg-surface p-3">
+                              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                <p class="m-0 text-sm font-semibold">
+                                  {{ request.currencyCode }} {{ request.amount.toFixed(4) }}
+                                  <span class="ml-2 text-xs font-medium text-muted">{{ request.channel === LoanDisbursementChannel.TellerCash ? 'Teller cash' : 'Bank transfer' }}</span>
+                                </p>
+                                <span class="rounded-full bg-background px-2 py-1 text-xs font-medium">
+                                  @switch (request.status) {
+                                    @case (LoanDisbursementRequestStatus.Pending) { Pending approval }
+                                    @case (LoanDisbursementRequestStatus.Posted) { Approved and posted }
+                                    @case (LoanDisbursementRequestStatus.Rejected) { Rejected }
+                                  }
+                                </span>
+                              </div>
+                              <p class="mb-0 mt-1 text-xs text-muted">Requested {{ request.requestedAt | date:'medium' }} by {{ request.requestedByUserId }}</p>
+                              @if (request.channel === LoanDisbursementChannel.TellerCash && request.tellerSessionId) {
+                                <p class="mb-0 mt-1 text-xs text-muted">Teller session ID: {{ request.tellerSessionId }} · cash is reserved until approval or rejection.</p>
+                              }
+                              @if (request.channel === LoanDisbursementChannel.BankTransfer) {
+                                <p class="mb-0 mt-1 text-xs text-muted">Funding account ID: {{ request.fundingAccountId }} · reference: {{ request.bankTransferReference }} · transfer date: {{ request.bankTransferDate | date:'mediumDate':'UTC' }}</p>
+                              }
+                              @if (request.notes) { <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ request.notes }}</p> }
+                              @if (request.status === LoanDisbursementRequestStatus.Posted) {
+                                <p class="mb-0 mt-2 text-xs text-muted">Approved {{ request.resolvedAt | date:'medium' }} by {{ request.resolvedByUserId }} · journal posting ID: {{ request.journalPostingId }}</p>
+                              } @else if (request.status === LoanDisbursementRequestStatus.Rejected) {
+                                <p class="mb-0 mt-2 whitespace-pre-wrap text-xs text-muted">Rejected {{ request.resolvedAt | date:'medium' }} by {{ request.resolvedByUserId }}: {{ request.rejectionReason }}</p>
+                              } @else if (request.status === LoanDisbursementRequestStatus.Pending && canRecordDisbursement()) {
+                                @if (request.requestedByUserId === currentUserId) {
+                                  <p class="mb-0 mt-2 text-xs font-medium text-muted">You created this request. A different authorized staff member must resolve it.</p>
+                                } @else {
+                                  <div class="mt-3 flex flex-wrap gap-2">
+                                    <button type="button" (click)="approveDisbursementRequest(application, request.id)" [disabled]="resolvingDisbursementRequestId() !== null" class="rounded-lg border border-primary bg-primary px-3 py-1.5 text-xs font-medium text-sidebar-foreground disabled:opacity-50">{{ resolvingDisbursementRequestId() === request.id ? 'Approving…' : 'Approve and post' }}</button>
+                                    <button type="button" (click)="toggleDisbursementRejectionForm(request.id)" [disabled]="resolvingDisbursementRequestId() !== null" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:opacity-50">{{ disbursementRejectionFormRequestId() === request.id ? 'Cancel rejection' : 'Reject request' }}</button>
+                                  </div>
+                                  @if (disbursementRejectionFormRequestId() === request.id) {
+                                    <form #disbursementRejectForm="ngForm" class="mt-3 grid max-w-3xl gap-3 rounded-xl border border-border bg-background p-3" (ngSubmit)="rejectDisbursementRequest(disbursementRejectForm, application, request.id)">
+                                      <app-textarea-field [id]="'disbursement-rejection-reason-' + request.id" name="rejectionReason" label="Rejection reason" [(ngModel)]="disbursementRejectionDraft" required minlength="1" maxlength="1000" [rows]="3" placeholder="Explain why this payout request is rejected" class="min-w-0" />
+                                      <button type="submit" [disabled]="resolvingDisbursementRequestId() !== null" class="justify-self-start rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:opacity-50">{{ resolvingDisbursementRequestId() === request.id ? 'Rejecting…' : 'Confirm rejection' }}</button>
+                                    </form>
+                                  }
+                                }
+                              }
+                            </li>
+                          }
+                        </ol>
+                      </section>
+                    }
                     @if (application.disbursementRecord) {
                       <section class="mb-4">
-                        <h3 class="m-0 text-sm font-semibold">Disbursement entry (tracking only)</h3>
+                        <h3 class="m-0 text-sm font-semibold">Loan disbursement</h3>
                         <div class="mt-3 rounded-xl border border-border bg-surface p-3">
                           <p class="m-0 text-sm font-semibold">{{ application.disbursementRecord.currencyCode }} {{ application.disbursementRecord.amount.toFixed(4) }}</p>
                           <p class="mb-0 mt-1 text-xs text-muted">Recorded {{ application.disbursementRecord.recordedAt | date:'medium' }} by {{ application.disbursementRecord.recordedByUserId }}</p>
                           <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ application.disbursementRecord.notes }}</p>
-                          <p class="mb-0 mt-2 text-xs font-medium text-muted">No funds were transferred and no ledger posting was made.</p>
+                          @if (application.disbursementRecord.journalPostingId) {
+                            <p class="mb-0 mt-2 text-xs font-medium text-muted">Ledger journal posting ID: {{ application.disbursementRecord.journalPostingId }}</p>
+                          } @else {
+                            <p class="mb-0 mt-2 text-xs font-medium text-muted">Legacy tracking record; no ledger posting is associated with it.</p>
+                          }
+                        </div>
+                      </section>
+                    }
+                    @if (application.loanAccount) {
+                      <section class="mb-4">
+                        <h3 class="m-0 text-sm font-semibold">Loan servicing account</h3>
+                        <div class="mt-3 rounded-xl border border-border bg-surface p-3">
+                          <div class="flex flex-wrap items-baseline justify-between gap-2">
+                            <p class="m-0 text-sm font-semibold">{{ application.loanAccount.accountReference }}</p>
+                            <span class="rounded-full bg-background px-2 py-1 text-xs font-medium">{{ loanAccountStatusLabel(application.loanAccount.status) }}</span>
+                          </div>
+                          <p class="mb-0 mt-1 text-xs text-muted">Opened {{ application.loanAccount.openedAt | date:'medium' }} by {{ application.loanAccount.openedByUserId }} · branch: {{ application.loanAccount.branchId ?? 'Not assigned' }}</p>
+                          @if (application.loanAccount.loanProductPolicyVersionId) {
+                            <p class="mb-0 mt-1 text-xs text-muted">Policy version ID: {{ application.loanAccount.loanProductPolicyVersionId }}</p>
+                          } @else {
+                            <p class="mb-0 mt-1 text-xs text-amber-700">No historical product policy version was attached to this application.</p>
+                          }
+                          <dl class="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
+                            <div><dt class="text-muted">Disbursed</dt><dd class="m-0 mt-1 font-semibold tabular-nums">{{ application.loanAccount.currencyCode }} {{ application.loanAccount.disbursedPrincipal.toFixed(4) }}</dd></div>
+                            <div><dt class="text-muted">Principal outstanding</dt><dd class="m-0 mt-1 font-semibold tabular-nums">{{ application.loanAccount.currencyCode }} {{ application.loanAccount.principalOutstanding.toFixed(4) }}</dd></div>
+                            <div><dt class="text-muted">Accrued interest</dt><dd class="m-0 mt-1 font-semibold tabular-nums">{{ application.loanAccount.currencyCode }} {{ application.loanAccount.accruedInterest.toFixed(4) }}</dd></div>
+                            <div><dt class="text-muted">Outstanding charges</dt><dd class="m-0 mt-1 font-semibold tabular-nums">{{ application.loanAccount.currencyCode }} {{ application.loanAccount.outstandingCharges.toFixed(4) }}</dd></div>
+                            <div><dt class="text-muted">Total outstanding</dt><dd class="m-0 mt-1 font-semibold tabular-nums">{{ application.loanAccount.currencyCode }} {{ application.loanAccount.totalOutstanding.toFixed(4) }}</dd></div>
+                          </dl>
+                          <p class="mb-0 mt-3 text-xs text-muted">Interest and charges remain zero until policy-based accrual and charge processing are implemented.</p>
+                          <h4 class="mb-0 mt-4 text-xs font-semibold">Subledger history</h4>
+                          <ol class="mt-2 grid gap-2">
+                            @for (entry of application.loanAccount.subledgerEntries; track entry.id) {
+                              <li class="rounded-lg border border-border p-3 text-xs">
+                                <p class="m-0 font-semibold">{{ loanAccountEntryTypeLabel(entry.type) }} · {{ entry.currencyCode }} {{ entry.amount.toFixed(4) }} on {{ entry.transactionDate | date:'mediumDate':'UTC' }}</p>
+                                <p class="mb-0 mt-1 text-muted">Principal change: {{ entry.principalDelta.toFixed(4) }} · interest change: {{ entry.interestDelta.toFixed(4) }} · charges change: {{ entry.chargesDelta.toFixed(4) }}</p>
+                                <p class="mb-0 mt-1 text-muted">Journal posting ID: {{ entry.journalPostingId }} · posted {{ entry.postedAt | date:'medium' }} by {{ entry.postedByUserId }}</p>
+                                @if (entry.notes) { <p class="mb-0 mt-2 whitespace-pre-wrap">{{ entry.notes }}</p> }
+                              </li>
+                            }
+                          </ol>
                         </div>
                       </section>
                     }
                     @if (disbursementFormApplicationId() === application.id && canRecordDisbursement()) {
                       <form #disbursementForm="ngForm" class="grid max-w-3xl grid-cols-1 gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2" (ngSubmit)="recordDisbursement(disbursementForm, application)">
-                        <h3 class="col-span-full m-0 text-sm font-semibold">Record a disbursement entry</h3>
-                        <p class="col-span-full m-0 text-xs text-muted">Tracking record only. This does not send money, confirm a payment, or post to the ledger.</p>
+                        <h3 class="col-span-full m-0 text-sm font-semibold">Request loan payout</h3>
+                        <p class="col-span-full m-0 text-xs text-muted">A different authorized staff member must approve the request. Teller cash is reserved; a bank transfer must already be made and its reference verified. Approval posts the balanced journal entry.</p>
+                        @if (loadingDisbursementOptions()) {
+                          <p class="col-span-full m-0 text-sm text-muted">Loading payout sources…</p>
+                        } @else if (disbursementOptions() && !disbursementOptions()?.loanReceivableAccountConfigured) {
+                          <p class="col-span-full m-0 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Configure an eligible loan receivable account on this loan product before requesting payout.</p>
+                        }
                         <app-text-field [id]="'disbursement-amount-' + application.id" name="disbursementAmount" [label]="'Amount (' + application.sanction?.currencyCode + ')'" type="number" [(ngModel)]="disbursementDraft.amount" required min="0.0001" [max]="application.sanction?.sanctionedAmount ?? 0" step="0.0001" class="min-w-0" />
-                        <app-textarea-field [id]="'disbursement-notes-' + application.id" name="disbursementNotes" label="Entry notes" [(ngModel)]="disbursementDraft.notes" required minlength="1" maxlength="1000" [rows]="4" placeholder="Describe the manual record" class="col-span-full min-w-0" />
+                        <app-select-field [id]="'disbursement-channel-' + application.id" name="disbursementChannel" label="Payout channel" [options]="disbursementChannels" placeholder="Select a channel" [(ngModel)]="disbursementDraft.channel" required class="min-w-0" />
+                        @if (disbursementDraft.channel === LoanDisbursementChannel.TellerCash) {
+                          <app-select-field [id]="'disbursement-session-' + application.id" name="tellerSessionId" label="Your open teller session" [options]="tellerSessionOptions()" placeholder="Select a session" [(ngModel)]="disbursementDraft.tellerSessionId" required class="col-span-full min-w-0" />
+                          @if (!loadingDisbursementOptions() && disbursementOptions() && tellerSessionOptions().length === 0) {
+                            <p class="col-span-full m-0 text-sm text-amber-700">No eligible open teller session with available cash was found for your account.</p>
+                          }
+                        } @else {
+                          <app-select-field [id]="'disbursement-bank-account-' + application.id" name="fundingAccountId" label="Bank asset account" [options]="bankAccountOptions()" placeholder="Select an account" [(ngModel)]="disbursementDraft.fundingAccountId" required class="col-span-full min-w-0" />
+                          <app-text-field [id]="'disbursement-bank-reference-' + application.id" name="bankTransferReference" label="Bank transfer reference" [(ngModel)]="disbursementDraft.bankTransferReference" required minlength="1" maxlength="200" class="min-w-0" />
+                          <app-text-field [id]="'disbursement-bank-date-' + application.id" name="bankTransferDate" label="Transfer date" type="date" [(ngModel)]="disbursementDraft.bankTransferDate" required class="min-w-0" />
+                          @if (!loadingDisbursementOptions() && disbursementOptions() && bankAccountOptions().length === 0) {
+                            <p class="col-span-full m-0 text-sm text-amber-700">No eligible bank asset account is configured for this payout.</p>
+                          }
+                        }
+                        <app-textarea-field [id]="'disbursement-notes-' + application.id" name="disbursementNotes" label="Payout notes" [(ngModel)]="disbursementDraft.notes" required minlength="1" maxlength="1000" [rows]="4" placeholder="Describe the payout and supporting details" class="col-span-full min-w-0" />
                         <div class="col-span-full flex flex-wrap gap-3">
-                          <button type="submit" [disabled]="recordingDisbursementApplicationId() !== null" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">{{ recordingDisbursementApplicationId() === application.id ? 'Recording…' : 'Record entry' }}</button>
+                          <button type="submit" [disabled]="recordingDisbursementApplicationId() !== null || loadingDisbursementOptions() || !disbursementOptions()?.loanReceivableAccountConfigured || (disbursementDraft.channel === LoanDisbursementChannel.TellerCash && tellerSessionOptions().length === 0) || (disbursementDraft.channel === LoanDisbursementChannel.BankTransfer && bankAccountOptions().length === 0)" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">{{ recordingDisbursementApplicationId() === application.id ? 'Submitting…' : 'Request payout' }}</button>
                           <button type="button" (click)="toggleDisbursementForm(application)" [disabled]="recordingDisbursementApplicationId() !== null" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground disabled:opacity-60">Cancel</button>
                         </div>
                       </form>

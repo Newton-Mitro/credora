@@ -6,6 +6,7 @@ using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
 using Credora.Domain.Organizations;
 using Credora.Domain.Deposits;
+using Credora.Domain.Loans;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -69,6 +70,10 @@ public sealed class TellerSessionsController(
             .Take(pagination.PageSize)
             .ToListAsync(cancellationToken);
         var sessionIds = pageSessions.Select(x => x.Session.Id).ToArray();
+        var tellerUserIds = pageSessions.Select(x => x.Session.TellerUserId).Distinct().ToArray();
+        var tellerDisplayNames = await db.Users.AsNoTracking()
+            .Where(x => tellerUserIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.DisplayName, cancellationToken);
         var incomingAmounts = await db.TellerCashTransfers
             .Where(x => sessionIds.Contains(x.ToTellerSessionId) &&
                         x.Status == TellerCashTransferStatus.Accepted)
@@ -94,13 +99,21 @@ public sealed class TellerSessionsController(
                         : -cashTransaction.Amount)
             })
             .ToDictionaryAsync(x => x.SessionId, x => x.Amount, cancellationToken);
+        var loanDisbursementAmounts = await db.LoanApplicationDisbursementRequests
+            .Where(x => sessionIds.Contains(x.TellerSessionId ?? Guid.Empty) &&
+                        x.Channel == LoanDisbursementChannel.TellerCash &&
+                        x.Status == LoanDisbursementRequestStatus.Posted)
+            .GroupBy(x => x.TellerSessionId!.Value)
+            .Select(x => new { SessionId = x.Key, Amount = x.Sum(disbursement => disbursement.Amount) })
+            .ToDictionaryAsync(x => x.SessionId, x => x.Amount, cancellationToken);
         var rows = pageSessions
             .Select(x =>
             {
                 var expectedCash = x.Session.OpeningCash +
                     incomingAmounts.GetValueOrDefault(x.Session.Id) -
                     outgoingAmounts.GetValueOrDefault(x.Session.Id) +
-                    transactionAmounts.GetValueOrDefault(x.Session.Id);
+                    transactionAmounts.GetValueOrDefault(x.Session.Id) -
+                    loanDisbursementAmounts.GetValueOrDefault(x.Session.Id);
                 return new TellerSessionResponse(
                     x.Session.Id,
                     x.BusinessDay.Id,
@@ -109,6 +122,9 @@ public sealed class TellerSessionsController(
                     x.Branch.Name,
                     x.BusinessDay.BusinessDate,
                     x.Session.TellerUserId,
+                    GetTellerDisplayName(
+                        tellerDisplayNames.GetValueOrDefault(x.Session.TellerUserId),
+                        x.Session.TellerUserId),
                     x.Session.OpenedAt,
                     FormatAmount(x.Session.OpeningCash),
                     FormatAmount(expectedCash),
@@ -280,12 +296,17 @@ public sealed class TellerSessionsController(
                             x.Type == DepositCashTransactionType.Withdrawal &&
                             x.Status == DepositCashTransactionStatus.PendingApproval)
                 .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+            var pendingLoanDisbursements = await db.LoanApplicationDisbursementRequests
+                .Where(x => x.TellerSessionId == fromSession.Id &&
+                            x.Status == LoanDisbursementRequestStatus.Pending)
+                .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
             var availableCash = fromSession.OpeningCash +
                 acceptedIncoming -
                 acceptedOutgoing -
                 pendingOutgoing +
                 postedTransactionCash -
-                pendingWithdrawals;
+                pendingWithdrawals -
+                pendingLoanDisbursements;
             if (amount > availableCash)
             {
                 return Conflict("The transfer amount exceeds the teller's available cash.");
@@ -532,7 +553,7 @@ public sealed class TellerSessionsController(
                 await transaction.CommitAsync(cancellationToken);
             }
 
-            return Ok(ToResponse(session, businessDay));
+            return Ok(await ToResponseAsync(session, businessDay, cancellationToken));
         }
         catch (DbUpdateException exception) when (
             exception.InnerException is PostgresException
@@ -607,6 +628,13 @@ public sealed class TellerSessionsController(
             {
                 return Conflict("Resolve pending deposit cash transactions before closing this teller session.");
             }
+            if (await db.LoanApplicationDisbursementRequests.AnyAsync(
+                    x => x.TellerSessionId == session.Id &&
+                         x.Status == LoanDisbursementRequestStatus.Pending,
+                    cancellationToken))
+            {
+                return Conflict("Resolve pending loan disbursement requests before closing this teller session.");
+            }
 
             var expectedCash = await GetExpectedCashAsync(session.Id, session.OpeningCash, cancellationToken);
             if (closingCash != expectedCash &&
@@ -630,7 +658,11 @@ public sealed class TellerSessionsController(
             {
                 await transaction.CommitAsync(cancellationToken);
             }
-            return Ok(ToResponse(session, session.BranchBusinessDay!, expectedCash));
+            return Ok(await ToResponseAsync(
+                session,
+                session.BranchBusinessDay!,
+                cancellationToken,
+                expectedCash));
         }
         catch (Exception exception) when (IsSerializationFailure(exception))
         {
@@ -696,7 +728,12 @@ public sealed class TellerSessionsController(
                         x.Status == DepositCashTransactionStatus.Posted &&
                         x.Type == DepositCashTransactionType.Withdrawal)
             .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
-        return deposits - withdrawals;
+        var loanDisbursements = await db.LoanApplicationDisbursementRequests
+            .Where(x => x.TellerSessionId == sessionId &&
+                        x.Channel == LoanDisbursementChannel.TellerCash &&
+                        x.Status == LoanDisbursementRequestStatus.Posted)
+            .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+        return deposits - withdrawals - loanDisbursements;
     }
 
     private static string FormatAmount(decimal amount) =>
@@ -705,11 +742,12 @@ public sealed class TellerSessionsController(
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static TellerSessionResponse ToResponse(
+    private async Task<TellerSessionResponse> ToResponseAsync(
         TellerSession session,
         BranchBusinessDay businessDay,
+        CancellationToken cancellationToken,
         decimal? expectedClosingCash = null) =>
-        new(
+        new TellerSessionResponse(
             session.Id,
             businessDay.Id,
             businessDay.BranchId,
@@ -717,6 +755,12 @@ public sealed class TellerSessionsController(
             businessDay.Branch?.Name ?? string.Empty,
             businessDay.BusinessDate,
             session.TellerUserId,
+            GetTellerDisplayName(
+                await db.Users.AsNoTracking()
+                    .Where(x => x.Id == session.TellerUserId)
+                    .Select(x => x.DisplayName)
+                    .SingleOrDefaultAsync(cancellationToken),
+                session.TellerUserId),
             session.OpenedAt,
             FormatAmount(session.OpeningCash),
             FormatAmount(expectedClosingCash ?? session.OpeningCash),
@@ -727,6 +771,9 @@ public sealed class TellerSessionsController(
             session.ClosingCash.HasValue ? FormatAmount(session.ClosingCash.Value) : null,
             session.CashVariance.HasValue ? FormatAmount(session.CashVariance.Value) : null,
             session.VarianceReason);
+
+    private static string GetTellerDisplayName(string? displayName, Guid userId) =>
+        string.IsNullOrWhiteSpace(displayName) ? userId.ToString() : displayName.Trim();
 
     private static TellerCashTransferResponse ToCashTransferResponse(
         TellerCashTransfer transfer,

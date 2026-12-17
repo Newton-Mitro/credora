@@ -17,7 +17,8 @@ public sealed record CreateLoanProductRequest(
     decimal? LateFeePercent,
     bool? RequiresGuarantor,
     bool? RequiresCollateral,
-    DateTimeOffset? PolicyEffectiveFrom);
+    DateTimeOffset? PolicyEffectiveFrom,
+    Guid? LoanReceivableAccountId = null);
 
 public sealed record UpdateLoanProductRequest(
     [param: Required, StringLength(120, MinimumLength = 2)] string Name,
@@ -32,6 +33,7 @@ public sealed record UpdateLoanProductRequest(
     decimal? LateFeePercent,
     bool? RequiresGuarantor,
     bool? RequiresCollateral,
-    DateTimeOffset? PolicyEffectiveFrom);
+    DateTimeOffset? PolicyEffectiveFrom,
+    Guid? LoanReceivableAccountId = null);
 
 public sealed record SetLoanProductActiveRequest(bool IsActive);

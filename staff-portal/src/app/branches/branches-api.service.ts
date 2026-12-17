@@ -21,6 +21,14 @@ export interface CreateBranchPayload {
   cashAccountId: string | null;
 }
 
+export interface UpdateBranchPayload {
+  code: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  isActive: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class BranchesApiService {
   private readonly http = inject(HttpClient);
@@ -37,6 +45,14 @@ export class BranchesApiService {
 
   create(payload: CreateBranchPayload): Observable<Branch> {
     return this.http.post<Branch>('/api/v1/branches', payload);
+  }
+
+  get(id: string): Observable<Branch> {
+    return this.http.get<Branch>(`/api/v1/branches/${id}`);
+  }
+
+  update(id: string, payload: UpdateBranchPayload): Observable<Branch> {
+    return this.http.put<Branch>(`/api/v1/branches/${id}`, payload);
   }
 
   setCashAccount(id: string, cashAccountId: string | null): Observable<Branch> {

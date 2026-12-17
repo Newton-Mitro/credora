@@ -7,6 +7,7 @@ using Credora.Application.Abstractions;
 using Credora.Domain.Accounting;
 using Credora.Domain.Customers;
 using Credora.Domain.Deposits;
+using Credora.Domain.Loans;
 using Credora.Domain.Organizations;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -169,7 +170,11 @@ public sealed class DepositCashTransactionsController(
                     .Where(x => x.FromTellerSessionId == session.Id &&
                                 x.Status == TellerCashTransferStatus.Pending)
                     .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
-                if (availableCash - reservedWithdrawals - reservedTransfers < amount)
+                var reservedLoanDisbursements = await db.LoanApplicationDisbursementRequests
+                    .Where(x => x.TellerSessionId == session.Id &&
+                                x.Status == LoanDisbursementRequestStatus.Pending)
+                    .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+                if (availableCash - reservedWithdrawals - reservedTransfers - reservedLoanDisbursements < amount)
                 {
                     return Conflict("The withdrawal exceeds the teller's available cash.");
                 }
@@ -306,7 +311,12 @@ public sealed class DepositCashTransactionsController(
                     .Where(x => x.FromTellerSessionId == session.Id &&
                                 x.Status == TellerCashTransferStatus.Pending)
                     .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
-                if (expectedCash - reservedWithdrawals - reservedTransfers < cashTransaction.Amount)
+                var reservedLoanDisbursements = await db.LoanApplicationDisbursementRequests
+                    .Where(x => x.TellerSessionId == session.Id &&
+                                x.Status == LoanDisbursementRequestStatus.Pending)
+                    .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+                if (expectedCash - reservedWithdrawals - reservedTransfers -
+                    reservedLoanDisbursements < cashTransaction.Amount)
                 {
                     return Conflict("The approved withdrawal exceeds the teller's available cash.");
                 }
@@ -523,7 +533,12 @@ public sealed class DepositCashTransactionsController(
                         x.Status == DepositCashTransactionStatus.Posted &&
                         x.Type == DepositCashTransactionType.Withdrawal)
             .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
-        return openingCash + incoming - outgoing + deposits - withdrawals;
+        var loanDisbursements = await db.LoanApplicationDisbursementRequests
+            .Where(x => x.TellerSessionId == sessionId &&
+                        x.Channel == LoanDisbursementChannel.TellerCash &&
+                        x.Status == LoanDisbursementRequestStatus.Posted)
+            .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+        return openingCash + incoming - outgoing + deposits - withdrawals - loanDisbursements;
     }
 
     private async Task<decimal> GetPendingWithdrawalCashAsync(
@@ -585,6 +600,7 @@ public sealed class DepositCashTransactionsController(
         return new DepositCashTransactionResponse(
             transaction.Id,
             transaction.TellerSessionId,
+            transaction.TellerSession!.TellerUserId,
             branch.Id,
             branch.Code,
             branch.Name,

@@ -18,6 +18,7 @@ public static class DefaultOrganizationRoleCatalog
             PermissionCodes.TellerSessionsRead,
             PermissionCodes.TellerSessionsOpen,
             PermissionCodes.TellerSessionsClose,
+            PermissionCodes.TellerSessionsTransfer,
             PermissionCodes.ReportRead
         ]),
         new("TELLER_CASHIER", "Teller / Cashier",
@@ -31,7 +32,9 @@ public static class DefaultOrganizationRoleCatalog
             PermissionCodes.CustomerRead,
             PermissionCodes.DepositProductRead,
             PermissionCodes.DepositAccountRead,
-            PermissionCodes.DepositAccountOpen
+            PermissionCodes.DepositAccountOpen,
+            PermissionCodes.PaymentsRead,
+            PermissionCodes.PaymentsRecord
         ]),
         new("LOAN_OFFICER", "Loan Officer",
         [
@@ -42,7 +45,10 @@ public static class DefaultOrganizationRoleCatalog
             PermissionCodes.LoanApplicationCreate,
             PermissionCodes.LoanApplicationSubmit,
             PermissionCodes.LoanApplicationAssess,
-            PermissionCodes.LoanApplicationSecurityCapture
+            PermissionCodes.LoanApplicationSecurityCapture,
+            PermissionCodes.LoanApplicationRecordDisbursement,
+            PermissionCodes.LoanApplicationRecordRepaymentSchedule,
+            PermissionCodes.LoanApplicationRecordRestructuringRequest
         ]),
         new("MEMBERSHIP_OFFICER", "Membership Officer",
         [
@@ -68,6 +74,7 @@ public static class DefaultOrganizationRoleCatalog
         new("CREDIT_ANALYST", "Credit Analyst",
         [
             PermissionCodes.CustomerRead,
+            PermissionCodes.ChartOfAccountsRead,
             PermissionCodes.LoanProductRead,
             PermissionCodes.LoanProductManage,
             PermissionCodes.LoanApplicationRead,
@@ -150,7 +157,8 @@ public static class DefaultOrganizationRoleCatalog
             PermissionCodes.HRRead,
             PermissionCodes.ReportRead,
             PermissionCodes.NotificationsRead,
-            PermissionCodes.AuditRead
+            PermissionCodes.AuditRead,
+            PermissionCodes.ReportExport
         ])
     ];
 

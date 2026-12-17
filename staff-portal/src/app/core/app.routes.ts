@@ -172,7 +172,11 @@ export const routes: Routes = [
           { path: 'index', component: BranchesPageComponent },
           { path: 'create', component: BranchCreatePageComponent },
           { path: ':id', component: BranchesPageComponent },
-          { path: ':id/edit', component: BranchesPageComponent },
+          {
+            path: ':id/edit',
+            loadComponent: () => import('../branches/branch-edit-page.component')
+              .then((component) => component.BranchEditPageComponent),
+          },
         ],
       },
       {

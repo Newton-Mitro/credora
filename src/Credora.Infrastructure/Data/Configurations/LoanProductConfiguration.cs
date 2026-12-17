@@ -1,3 +1,4 @@
+using Credora.Domain.Accounting;
 using Credora.Domain.Loans;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -23,6 +24,10 @@ public sealed class LoanProductConfiguration : IEntityTypeConfiguration<LoanProd
         builder.Property(x => x.InterestCalculationMethod).HasConversion<string>().HasMaxLength(30);
         builder.Property(x => x.RepaymentFrequency).HasConversion<string>().HasMaxLength(30);
         builder.HasIndex(x => new { x.OrganizationId, x.Code }).IsUnique();
+        builder.HasOne(x => x.LoanReceivableAccount).WithMany()
+            .HasForeignKey(x => new { x.LoanReceivableAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<OrganizationEntity>().WithMany()
             .HasForeignKey(x => x.OrganizationId)
             .OnDelete(DeleteBehavior.Restrict);

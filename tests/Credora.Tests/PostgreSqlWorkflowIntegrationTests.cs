@@ -1,5 +1,6 @@
 using Credora.Api.Contracts;
 using Credora.Api.Controllers;
+using Credora.Api.Authorization;
 using Credora.Api.Email;
 using Credora.Api.Notifications;
 using Credora.Application.Abstractions;
@@ -7,6 +8,7 @@ using Credora.Domain.Inventory;
 using Credora.Domain.Notifications;
 using Credora.Domain.Organizations;
 using Credora.Infrastructure.Data;
+using Credora.Infrastructure.Identity;
 using Credora.Infrastructure.Organization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
@@ -59,7 +61,83 @@ public sealed class PostgreSqlWorkflowIntegrationTests
             var otherOrganizationId = Guid.NewGuid();
             var requester = new TestOrganizationActor(organizationId);
             await using var db = CreateDb(options, requester);
+            await db.Database.MigrateAsync("20261217070558_ConsolidatedCredoraBaseline");
+
+            var permissionsAddedByMigration = new Dictionary<string, string[]>
+            {
+                ["BRANCH_MANAGER"] = [PermissionCodes.TellerSessionsTransfer],
+                ["TELLER_CASHIER"] = [PermissionCodes.PaymentsRead, PermissionCodes.PaymentsRecord],
+                ["LOAN_OFFICER"] =
+                [
+                    PermissionCodes.LoanApplicationRecordRepaymentSchedule,
+                    PermissionCodes.LoanApplicationRecordRestructuringRequest
+                ],
+                ["READ_ONLY_AUDITOR"] = [PermissionCodes.ReportExport]
+            };
+            var existingDefaultRoles = DefaultOrganizationRoleCatalog.CreateForOrganization(organizationId);
+            foreach (var role in existingDefaultRoles)
+            {
+                if (!permissionsAddedByMigration.TryGetValue(role.Code, out var permissionsToRemove))
+                    continue;
+
+                foreach (var permission in permissionsToRemove)
+                    role.Permissions.Remove(role.Permissions.Single(x => x.PermissionCode == permission));
+            }
+
+            db.Organizations.Add(CreateOrganization(organizationId));
+            db.OrganizationRoles.AddRange(existingDefaultRoles);
+            db.OrganizationRoles.Add(new OrganizationRole
+            {
+                OrganizationId = organizationId,
+                Code = "OWNER",
+                Name = "Organization Owner",
+                Permissions =
+                [
+                    new OrganizationRolePermission
+                    {
+                        OrganizationId = organizationId,
+                        PermissionCode = PermissionCodes.AuditRead
+                    }
+                ]
+            });
+            db.OrganizationRoles.Add(new OrganizationRole
+            {
+                OrganizationId = organizationId,
+                Code = "CUSTOM",
+                Name = "Custom role",
+                Permissions =
+                [
+                    new OrganizationRolePermission
+                    {
+                        OrganizationId = organizationId,
+                        PermissionCode = PermissionCodes.CustomerRead
+                    }
+                ]
+            });
+            await db.SaveChangesAsync();
+
             await db.Database.MigrateAsync();
+            db.ChangeTracker.Clear();
+
+            var migratedRoles = await db.OrganizationRoles
+                .Include(role => role.Permissions)
+                .ToDictionaryAsync(role => role.Code);
+            foreach (var (roleCode, permissions) in permissionsAddedByMigration)
+            {
+                var rolePermissions = migratedRoles[roleCode].Permissions
+                    .Select(permission => permission.PermissionCode)
+                    .ToHashSet(StringComparer.Ordinal);
+                Assert.All(permissions, permission => Assert.Contains(permission, rolePermissions));
+            }
+            Assert.Contains(
+                PermissionCodes.BranchRead,
+                migratedRoles["BRANCH_MANAGER"].Permissions.Select(permission => permission.PermissionCode));
+            Assert.Equal(
+                [PermissionCodes.AuditRead],
+                migratedRoles["OWNER"].Permissions.Select(permission => permission.PermissionCode).ToArray());
+            Assert.Equal(
+                [PermissionCodes.CustomerRead],
+                migratedRoles["CUSTOM"].Permissions.Select(permission => permission.PermissionCode).ToArray());
 
             var supplier = new Supplier
             {
@@ -94,7 +172,6 @@ public sealed class PostgreSqlWorkflowIntegrationTests
                 UnitCode = "EA"
             };
 
-            db.Organizations.Add(CreateOrganization(organizationId));
             db.AddRange(supplier, item, location);
             await db.SaveChangesAsync();
 

@@ -25,6 +25,9 @@
       <app-text-field id="loan-product-code" name="code" label="Product code" [(ngModel)]="draft.code" required minlength="2" maxlength="30" autocomplete="off" placeholder="PERSONAL" class="min-w-0" />
       <app-text-field id="loan-product-name" name="name" label="Product name" [(ngModel)]="draft.name" required minlength="2" maxlength="120" autocomplete="off" placeholder="Personal loan" class="min-w-0 sm:col-span-2" />
       <app-select-field id="loan-product-type" name="type" label="Loan category" [options]="productTypes" [(ngModel)]="draft.type" required class="min-w-0 sm:col-span-2" />
+      @if (canConfigureLedger()) {
+        <app-select-field id="loan-receivable-account" name="loanReceivableAccountId" label="Loan receivable account (required before payouts)" [options]="receivableAccountOptions()" [(ngModel)]="draft.loanReceivableAccountId" class="col-span-full min-w-0" />
+      }
       <p class="col-span-full mb-0 text-sm font-semibold text-foreground">Optional policy terms</p>
       <app-text-field id="loan-policy-effective-from" name="policyEffectiveFrom" label="Policy effective from (local time; blank means now)" type="datetime-local" [(ngModel)]="draft.policyEffectiveFrom" class="min-w-0 sm:col-span-2" />
       <app-text-field id="loan-rate" name="annualRatePercent" label="Annual rate (%)" type="number" [(ngModel)]="draft.annualRatePercent" min="0" max="100" step="0.0001" class="min-w-0" />

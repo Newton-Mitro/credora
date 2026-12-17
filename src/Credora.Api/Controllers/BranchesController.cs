@@ -22,6 +22,17 @@ public sealed class BranchesController(CredoraDbContext db, IOrganizationContext
         return await db.Branches.AsNoTracking().OrderBy(x => x.Name).ToListAsync(cancellationToken);
     }
 
+    [HttpGet("{id:guid}")]
+    [Authorize(Policy = PermissionCodes.BranchReadAccess)]
+    public async Task<ActionResult<Branch>> Get(Guid id, CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+
+        var branch = await db.Branches.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        return branch is null ? NotFound() : Ok(branch);
+    }
+
     [HttpGet("paged")]
     [Authorize(Policy = PermissionCodes.BranchReadAccess)]
     public async Task<ActionResult<PagedResponse<Branch>>> GetPaged(
@@ -49,6 +60,10 @@ public sealed class BranchesController(CredoraDbContext db, IOrganizationContext
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
 
+        var code = request.Code.Trim().ToUpperInvariant();
+        if (await db.Branches.AnyAsync(x => x.Code == code, cancellationToken))
+            return Conflict("A branch with this code already exists in the organization.");
+
         if (request.CashAccountId.HasValue &&
             !await HasEligibleAccountAsync(request.CashAccountId.Value, ChartAccountType.Asset, cancellationToken))
         {
@@ -58,7 +73,7 @@ public sealed class BranchesController(CredoraDbContext db, IOrganizationContext
         var branch = new Branch
         {
             OrganizationId = organization.OrganizationId.Value,
-            Code = request.Code.Trim().ToUpperInvariant(),
+            Code = code,
             Name = request.Name.Trim(),
             CashAccountId = request.CashAccountId,
             Address = request.Address?.Trim(),
@@ -66,6 +81,32 @@ public sealed class BranchesController(CredoraDbContext db, IOrganizationContext
         };
 
         db.Branches.Add(branch);
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(branch);
+    }
+
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = PermissionCodes.BranchManage)]
+    public async Task<ActionResult<Branch>> Update(
+        Guid id,
+        UpdateBranchRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+
+        var branch = await db.Branches.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (branch is null) return NotFound();
+
+        var code = request.Code.Trim().ToUpperInvariant();
+        if (await db.Branches.AnyAsync(x => x.Id != id && x.Code == code, cancellationToken))
+            return Conflict("A branch with this code already exists in the organization.");
+
+        branch.Code = code;
+        branch.Name = request.Name.Trim();
+        branch.Address = request.Address?.Trim();
+        branch.Phone = request.Phone?.Trim();
+        branch.IsActive = request.IsActive;
+
         await db.SaveChangesAsync(cancellationToken);
         return Ok(branch);
     }

@@ -64,7 +64,10 @@
                 <p class="m-0 font-medium">{{ session.businessDate }}</p>
                 <p class="mb-0 mt-1 text-xs text-muted">{{ session.branchCode }} — {{ session.branchName }}</p>
               </td>
-              <td class="px-5 py-4 font-mono text-xs">{{ session.tellerUserId }}</td>
+              <td class="px-5 py-4">
+                <p class="m-0 font-medium">{{ session.tellerDisplayName }}</p>
+                <p class="mb-0 mt-1 break-all font-mono text-[10px] text-muted">{{ session.tellerUserId }}</p>
+              </td>
               <td class="px-5 py-4">
                 <p class="m-0 font-medium">{{ session.openingCash }} {{ session.currencyCode }}</p>
                 <p class="mb-0 mt-1 text-xs text-muted">Expected: {{ session.expectedClosingCash }} {{ session.currencyCode }}</p>

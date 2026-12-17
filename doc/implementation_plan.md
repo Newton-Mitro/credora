@@ -401,13 +401,26 @@ decision with required notes from a separate approver; the creator, submitter,
 and eligibility reviewers cannot decide. After approval, a separate sanctioner
 can record one manually entered positive amount up to the requested amount, in
 the application currency, with required notes. The creator, submitter,
-eligibility reviewers, and approver cannot sanction. Interest and fees are neither captured nor calculated. After sanction, one
-separate staff member can record a positive disbursement amount no greater than
-the sanctioned amount, with required notes. This append-only entry is for
-tracking only; it does not transfer funds, confirm payment, or post to the
-ledger. The creator, submitter, eligibility reviewers, approver, and sanctioner
-cannot record it. Actual disbursement and ledger integration remain
-unimplemented. After a disbursement entry, a separate staff member can record
+eligibility reviewers, and approver cannot sanction. The sanctioner now
+records an approved term alongside the amount, bounded by the application's
+immutable effective loan-product policy version. Sanctioning is blocked until
+every policy field required for sanctioning is explicitly configured; missing
+values are not treated as defaults. Interest and fees are not yet calculated or
+accrued. After sanction, a staff member can request
+payout through their own open teller session or a manually executed bank
+transfer with a reference and date. Teller cash is reserved while the request
+is pending. Another authorized staff member must approve or reject it; approval
+validates the configured per-product loan receivable and funding asset accounts
+and open accounting period, then atomically posts a balanced journal entry.
+The requesting staff member cannot resolve their own request. Payout history
+and journal posting are retained on the application. Successful posting also
+opens an active, organization-scoped servicing account and records an immutable
+opening subledger entry linked to that journal posting. Principal outstanding
+starts at the disbursed amount; interest and charges remain zero until
+policy-based accrual and charge processing are implemented. Legacy
+tracking-only disbursement entries are not backfilled to the ledger or
+subledger. The schema migrations for payout, account creation, and sanction
+terms are applied to the local database. After a posted disbursement, a separate staff member can record
 one immutable principal-only schedule with chronological due dates and positive
 installments totaling exactly the recorded amount. This does not calculate
 interest or fees, collect payments, or post to the ledger. Separate staff can
@@ -428,6 +441,37 @@ linked to other organization customers and descriptive collateral details
 eligible and before its approval decision. Capture is information-only and
 does not verify guarantees, valuations, ownership, eligibility, enforceability,
 or security rights.
+Restructuring requests can also be recorded after a repayment schedule exists,
+and a separate staff member can append an assessment. These are notes-only
+records: even an assessment does not change loan terms, balances, application
+status, or the repayment schedule.
+
+**Loan lifecycle still outstanding:**
+
+- Calculate amortization schedules from the sanctioned amount and term using
+  the application's effective product-policy rates, methods, frequencies,
+  grace periods, and fees; accrue interest and calculate charges and balances.
+  The sanction now captures a policy-bounded term, but schedules, interest, and
+  fees are not yet calculated.
+- Collect repayments through supported payment channels, reconcile actual
+  receipts, and post payments atomically to the loan subledger and general
+  ledger. Current repayment entries and receipt confirmations do not move
+  funds or post accounting entries.
+- Implement policy-based overdue aging, grace periods, late fees/penalties, and
+  arrears collection workflows. Current overdue display uses a zero-day grace
+  period and applies no penalties.
+- Turn restructuring into an approved servicing action that updates terms and
+  balances and produces a replacement schedule; retain the existing request
+  and independent assessment history.
+- Add loan recovery, payoff/settlement, closure, and write-off workflows with
+  appropriate approvals, audit history, and accounting treatment.
+- Define and enforce organization-approved eligibility/affordability checks,
+  and verify guarantor and collateral eligibility, ownership, valuation, and
+  enforceability. Current eligibility decisions and security capture are
+  manual and informational.
+- Provide operational loan reporting for portfolio balances, disbursements,
+  collections, arrears aging, recoveries, settlements, write-offs, and
+  reconciliation to the ledger.
 
 **Policy configuration decision:** the initial regulatory profile targets
 Bangladesh co-operative societies. Financial product policies are configurable
@@ -442,8 +486,11 @@ terms, maturity, and early-withdrawal rules; and share subscription limits,
 transfer/redemption rules, and dividend method. Numeric values remain unset
 until configured by each organization.
 
-**Acceptance gate:** calculation tests, transaction/idempotency tests, approval
-tests, organization isolation, and subledger-to-ledger reconciliation pass.
+**Acceptance gate:** policy-derived schedule and charge calculations,
+disbursement and repayment posting, idempotency and reversal handling,
+approval/maker-checker controls, overdue and penalty rules, restructuring,
+recovery, settlement and write-off workflows, organization isolation, audit
+attribution, operational reports, and subledger-to-ledger reconciliation pass.
 
 ### Phase 04 — Branch operations and accounting (Months 6-7)
 

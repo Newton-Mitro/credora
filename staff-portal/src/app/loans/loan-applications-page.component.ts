@@ -19,6 +19,10 @@ import {
   LoanApprovalDecision,
   LoanApplicationCollateralPayload,
   LoanApplicationDisbursementRecordPayload,
+  LoanAccountStatus,
+  LoanAccountSubledgerEntryType,
+  LoanDisbursementChannel,
+  LoanDisbursementRequestStatus,
   LoanApplicationGuarantorPayload,
   LoanApplicationPayload,
   LoanApplicationRepaymentEntryPayload,
@@ -72,6 +76,10 @@ export class LoanApplicationsPageComponent {
   protected readonly CustomerType = CustomerType;
   protected readonly LoanApplicationStatus = LoanApplicationStatus;
   protected readonly LoanApprovalDecision = LoanApprovalDecision;
+  protected readonly LoanDisbursementChannel = LoanDisbursementChannel;
+  protected readonly LoanDisbursementRequestStatus = LoanDisbursementRequestStatus;
+  protected readonly LoanAccountStatus = LoanAccountStatus;
+  protected readonly LoanAccountSubledgerEntryType = LoanAccountSubledgerEntryType;
   protected readonly LoanEligibilityDecision = LoanEligibilityDecision;
   protected readonly productTypes = [
     { value: LoanProductType.GeneralLoan, label: 'General loan' },
@@ -89,6 +97,10 @@ export class LoanApplicationsPageComponent {
   protected readonly approvalDecisions = [
     { value: LoanApprovalDecision.Approved, label: 'Approve' },
     { value: LoanApprovalDecision.Declined, label: 'Decline' },
+  ];
+  protected readonly disbursementChannels = [
+    { value: LoanDisbursementChannel.TellerCash, label: 'Teller cash' },
+    { value: LoanDisbursementChannel.BankTransfer, label: 'Bank transfer' },
   ];
   protected readonly hasActiveOrganization = computed(() => !!this.auth.activeOrganizationId());
   protected readonly canAccess = computed(() =>
@@ -212,6 +224,22 @@ export class LoanApplicationsPageComponent {
   protected readonly sanctioningApplicationId = signal<string | null>(null);
   protected readonly disbursementFormApplicationId = signal<string | null>(null);
   protected readonly recordingDisbursementApplicationId = signal<string | null>(null);
+  protected readonly disbursementOptions = signal<{
+    loanReceivableAccountConfigured: boolean;
+    tellerSessions: {
+      id: string;
+      branchCode: string;
+      branchName: string;
+      businessDate: string;
+      currencyCode: string;
+      availableCash: number;
+    }[];
+    bankAccounts: { id: string; code: string; name: string }[];
+  } | null>(null);
+  protected readonly loadingDisbursementOptions = signal(false);
+  protected readonly resolvingDisbursementRequestId = signal<string | null>(null);
+  protected readonly disbursementRejectionFormRequestId = signal<string | null>(null);
+  protected readonly disbursementRejectionDraft = signal('');
   protected readonly repaymentScheduleFormApplicationId = signal<string | null>(null);
   protected readonly recordingRepaymentScheduleApplicationId = signal<string | null>(null);
   protected readonly repaymentFormApplicationId = signal<string | null>(null);
@@ -236,6 +264,20 @@ export class LoanApplicationsPageComponent {
   protected collateralDraft = this.emptyCollateralDraft();
   protected sanctionDraft = this.emptySanctionDraft();
   protected disbursementDraft = this.emptyDisbursementDraft();
+  protected readonly currentUserId = this.auth.currentUser()?.id ?? null;
+  private disbursementOptionsRequestId = 0;
+  protected readonly tellerSessionOptions = computed(() =>
+    (this.disbursementOptions()?.tellerSessions ?? []).map((session) => ({
+      value: session.id,
+      label: `${session.branchName} (${session.branchCode}) · ${session.businessDate} · ${session.availableCash.toFixed(4)} ${session.currencyCode}`,
+    })),
+  );
+  protected readonly bankAccountOptions = computed(() =>
+    (this.disbursementOptions()?.bankAccounts ?? []).map((account) => ({
+      value: account.id,
+      label: `${account.code} — ${account.name}`,
+    })),
+  );
   protected repaymentScheduleDraft = this.emptyRepaymentScheduleDraft();
   protected repaymentDraft = this.emptyRepaymentDraft();
   protected receiptConfirmationDraft: LoanApplicationRepaymentReceiptConfirmationPayload = {
@@ -300,6 +342,12 @@ export class LoanApplicationsPageComponent {
       this.disbursementFormApplicationId.set(null);
       this.recordingDisbursementApplicationId.set(null);
       this.disbursementDraft = this.emptyDisbursementDraft();
+      this.disbursementOptions.set(null);
+      this.loadingDisbursementOptions.set(false);
+      this.disbursementOptionsRequestId++;
+      this.resolvingDisbursementRequestId.set(null);
+      this.disbursementRejectionFormRequestId.set(null);
+      this.disbursementRejectionDraft.set('');
       this.repaymentScheduleFormApplicationId.set(null);
       this.recordingRepaymentScheduleApplicationId.set(null);
       this.repaymentScheduleDraft = this.emptyRepaymentScheduleDraft();
@@ -352,8 +400,16 @@ export class LoanApplicationsPageComponent {
     this.disbursementFormApplicationId.set(application.id);
     this.disbursementDraft = {
       amount: application.sanction?.sanctionedAmount ?? null,
+      idempotencyKey: crypto.randomUUID(),
+      channel: LoanDisbursementChannel.TellerCash,
+      tellerSessionId: '',
+      fundingAccountId: '',
+      bankTransferReference: '',
+      bankTransferDate: '',
       notes: '',
     };
+    this.disbursementOptions.set(null);
+    this.loadDisbursementOptions(application.id);
     this.clearMessages();
   }
 
@@ -377,13 +433,39 @@ export class LoanApplicationsPageComponent {
       return;
     }
     if (!this.disbursementDraft.notes.trim()) {
-      this.actionError.set('Disbursement record notes are required.');
+      this.actionError.set('Disbursement notes are required.');
+      return;
+    }
+    if (this.disbursementDraft.channel === LoanDisbursementChannel.TellerCash &&
+        !this.disbursementDraft.tellerSessionId) {
+      this.actionError.set('Select one of your open teller sessions with available cash.');
+      return;
+    }
+    if (this.disbursementDraft.channel === LoanDisbursementChannel.BankTransfer &&
+        (!this.disbursementDraft.fundingAccountId ||
+         !this.disbursementDraft.bankTransferReference.trim() ||
+         !this.disbursementDraft.bankTransferDate)) {
+      this.actionError.set('Select a bank asset account and provide the transfer reference and date.');
       return;
     }
 
     const generation = this.organizationGeneration;
     const payload: LoanApplicationDisbursementRecordPayload = {
       amount,
+      idempotencyKey: this.disbursementDraft.idempotencyKey,
+      channel: this.disbursementDraft.channel,
+      tellerSessionId: this.disbursementDraft.channel === LoanDisbursementChannel.TellerCash
+        ? this.disbursementDraft.tellerSessionId
+        : null,
+      fundingAccountId: this.disbursementDraft.channel === LoanDisbursementChannel.BankTransfer
+        ? this.disbursementDraft.fundingAccountId
+        : null,
+      bankTransferReference: this.disbursementDraft.channel === LoanDisbursementChannel.BankTransfer
+        ? this.disbursementDraft.bankTransferReference.trim()
+        : null,
+      bankTransferDate: this.disbursementDraft.channel === LoanDisbursementChannel.BankTransfer
+        ? this.disbursementDraft.bankTransferDate
+        : null,
       notes: this.disbursementDraft.notes.trim(),
     };
     this.actionError.set(null);
@@ -401,7 +483,90 @@ export class LoanApplicationsPageComponent {
         this.applications.update((applications) =>
           applications.map((item) => item.id === recorded.id ? recorded : item));
         this.closeDisbursementForm();
-        this.successMessage.set('Disbursement entry recorded for tracking only. No funds were transferred or posted to the ledger.');
+        this.successMessage.set('Payout request recorded. A different authorized staff member must approve it before the ledger is posted.');
+      },
+      error: (error: unknown) => {
+        if (generation === this.organizationGeneration) this.actionError.set(this.describeError(error));
+      },
+    });
+  }
+
+  protected approveDisbursementRequest(
+    application: LoanApplication,
+    requestId: string,
+  ): void {
+    if (!this.canRecordDisbursement() ||
+        this.resolvingDisbursementRequestId() ||
+        !application.disbursementRequests.some((request) =>
+          request.id === requestId && request.status === LoanDisbursementRequestStatus.Pending)) return;
+
+    const generation = this.organizationGeneration;
+    this.actionError.set(null);
+    this.successMessage.set(null);
+    this.resolvingDisbursementRequestId.set(requestId);
+    this.api.approveDisbursementRequest(application.id, requestId).pipe(
+      finalize(() => {
+        if (generation === this.organizationGeneration) this.resolvingDisbursementRequestId.set(null);
+      }),
+    ).subscribe({
+      next: (updated) => {
+        if (generation !== this.organizationGeneration) return;
+        this.applications.update((applications) =>
+          applications.map((item) => item.id === updated.id ? updated : item));
+        this.successMessage.set('Payout approved and posted to the ledger.');
+      },
+      error: (error: unknown) => {
+        if (generation === this.organizationGeneration) this.actionError.set(this.describeError(error));
+      },
+    });
+  }
+
+  protected toggleDisbursementRejectionForm(requestId: string): void {
+    if (!this.canRecordDisbursement() || this.resolvingDisbursementRequestId()) return;
+    if (this.disbursementRejectionFormRequestId() === requestId) {
+      this.disbursementRejectionFormRequestId.set(null);
+      this.disbursementRejectionDraft.set('');
+      return;
+    }
+    this.disbursementRejectionFormRequestId.set(requestId);
+    this.disbursementRejectionDraft.set('');
+    this.clearMessages();
+  }
+
+  protected rejectDisbursementRequest(
+    form: NgForm,
+    application: LoanApplication,
+    requestId: string,
+  ): void {
+    if (form.invalid || !this.canRecordDisbursement() ||
+        this.resolvingDisbursementRequestId() ||
+        !application.disbursementRequests.some((request) =>
+          request.id === requestId && request.status === LoanDisbursementRequestStatus.Pending)) {
+      form.control.markAllAsTouched();
+      return;
+    }
+    const reason = this.disbursementRejectionDraft().trim();
+    if (!reason) {
+      this.actionError.set('A rejection reason is required.');
+      return;
+    }
+
+    const generation = this.organizationGeneration;
+    this.actionError.set(null);
+    this.successMessage.set(null);
+    this.resolvingDisbursementRequestId.set(requestId);
+    this.api.rejectDisbursementRequest(application.id, requestId, { reason }).pipe(
+      finalize(() => {
+        if (generation === this.organizationGeneration) this.resolvingDisbursementRequestId.set(null);
+      }),
+    ).subscribe({
+      next: (updated) => {
+        if (generation !== this.organizationGeneration) return;
+        this.applications.update((applications) =>
+          applications.map((item) => item.id === updated.id ? updated : item));
+        this.disbursementRejectionFormRequestId.set(null);
+        this.disbursementRejectionDraft.set('');
+        this.successMessage.set('Payout request rejected. The reserved teller cash is released.');
       },
       error: (error: unknown) => {
         if (generation === this.organizationGeneration) this.actionError.set(this.describeError(error));
@@ -1195,6 +1360,7 @@ export class LoanApplicationsPageComponent {
     this.sanctionFormApplicationId.set(application.id);
     this.sanctionDraft = {
       sanctionedAmount: application.requestedAmount,
+      termMonths: application.effectivePolicy?.minimumTermMonths ?? null,
       notes: '',
     };
     this.clearMessages();
@@ -1221,10 +1387,21 @@ export class LoanApplicationsPageComponent {
       this.actionError.set('Sanction notes are required.');
       return;
     }
+    const policy = application.effectivePolicy;
+    const termMonths = Number(this.sanctionDraft.termMonths);
+    if (!policy ||
+        this.missingSanctionPolicySettings(application).length > 0 ||
+        !Number.isInteger(termMonths) ||
+        termMonths < (policy.minimumTermMonths ?? Number.POSITIVE_INFINITY) ||
+        termMonths > (policy.maximumTermMonths ?? Number.NEGATIVE_INFINITY)) {
+      this.actionError.set('Choose a term within the complete effective product policy before recording the sanction.');
+      return;
+    }
 
     const generation = this.organizationGeneration;
     const payload: LoanApplicationSanctionPayload = {
       sanctionedAmount,
+      termMonths,
       notes: this.sanctionDraft.notes.trim(),
     };
     this.actionError.set(null);
@@ -1240,7 +1417,7 @@ export class LoanApplicationsPageComponent {
         this.applications.update((applications) =>
           applications.map((item) => item.id === sanctioned.id ? sanctioned : item));
         this.closeSanctionForm();
-        this.successMessage.set('Sanction recorded. No interest, repayment schedule, fees, or disbursement were created.');
+        this.successMessage.set('Sanction and approved term recorded. Schedule and charges are not yet calculated.');
       },
       error: (error: unknown) => {
         if (generation === this.organizationGeneration) this.actionError.set(this.describeError(error));
@@ -1287,10 +1464,25 @@ export class LoanApplicationsPageComponent {
       case LoanApplicationStatus.Approved: return 'Approved';
       case LoanApplicationStatus.Declined: return 'Declined';
       case LoanApplicationStatus.Sanctioned: return 'Sanctioned';
-      case LoanApplicationStatus.DisbursementRecorded: return 'Disbursement recorded (record only)';
+      case LoanApplicationStatus.DisbursementRecorded: return 'Disbursed';
       case LoanApplicationStatus.RepaymentScheduleRecorded: return 'Principal schedule recorded (record only)';
       case LoanApplicationStatus.RepaymentRecorded: return 'Repayment entry recorded (tracking only)';
       default: return 'Unknown';
+    }
+  }
+
+  protected loanAccountStatusLabel(status: LoanAccountStatus): string {
+    return status === LoanAccountStatus.Active ? 'Active' : 'Closed';
+  }
+
+  protected loanAccountEntryTypeLabel(type: LoanAccountSubledgerEntryType): string {
+    switch (type) {
+      case LoanAccountSubledgerEntryType.Disbursement: return 'Disbursement';
+      case LoanAccountSubledgerEntryType.PrincipalRepayment: return 'Principal repayment';
+      case LoanAccountSubledgerEntryType.InterestAccrual: return 'Interest accrual';
+      case LoanAccountSubledgerEntryType.ChargeAssessment: return 'Charge assessment';
+      case LoanAccountSubledgerEntryType.Reversal: return 'Reversal';
+      default: return 'Unknown entry';
     }
   }
 
@@ -1315,10 +1507,29 @@ export class LoanApplicationsPageComponent {
     return application.status === LoanApplicationStatus.Approved && application.sanction === null;
   }
 
+  protected missingSanctionPolicySettings(application: LoanApplication): string[] {
+    const policy = application.effectivePolicy;
+    if (!policy) return ['effective policy version'];
+    const missing: string[] = [];
+    if (policy.annualRatePercent === null) missing.push('annual rate');
+    if (policy.interestCalculationMethod === null) missing.push('interest calculation method');
+    if (policy.minimumTermMonths === null) missing.push('minimum term');
+    if (policy.maximumTermMonths === null) missing.push('maximum term');
+    if (policy.repaymentFrequency === null) missing.push('repayment frequency');
+    if (policy.gracePeriodDays === null) missing.push('grace period');
+    if (policy.processingFeePercent === null) missing.push('processing fee');
+    if (policy.lateFeePercent === null) missing.push('late fee');
+    if (policy.requiresGuarantor === null) missing.push('guarantor requirement');
+    if (policy.requiresCollateral === null) missing.push('collateral requirement');
+    return missing;
+  }
+
   protected isDisbursementRecordable(application: LoanApplication): boolean {
     return application.status === LoanApplicationStatus.Sanctioned &&
       application.sanction !== null &&
-      application.disbursementRecord === null;
+      application.disbursementRecord === null &&
+      !application.disbursementRequests.some((request) =>
+        request.status === LoanDisbursementRequestStatus.Pending);
   }
 
   protected isRepaymentScheduleRecordable(application: LoanApplication): boolean {
@@ -1389,6 +1600,36 @@ export class LoanApplicationsPageComponent {
         if (generation === this.organizationGeneration &&
             requestGeneration === this.applicationsRequestGeneration) {
           this.pageError.set(this.describeError(error));
+        }
+      },
+    });
+  }
+
+  private loadDisbursementOptions(applicationId: string): void {
+    const generation = this.organizationGeneration;
+    const requestId = ++this.disbursementOptionsRequestId;
+    this.loadingDisbursementOptions.set(true);
+    this.api.getDisbursementOptions(applicationId).pipe(
+      finalize(() => {
+        if (generation === this.organizationGeneration &&
+            requestId === this.disbursementOptionsRequestId &&
+            this.disbursementFormApplicationId() === applicationId) {
+          this.loadingDisbursementOptions.set(false);
+        }
+      }),
+    ).subscribe({
+      next: (options) => {
+        if (generation === this.organizationGeneration &&
+            requestId === this.disbursementOptionsRequestId &&
+            this.disbursementFormApplicationId() === applicationId) {
+          this.disbursementOptions.set(options);
+        }
+      },
+      error: (error: unknown) => {
+        if (generation === this.organizationGeneration &&
+            requestId === this.disbursementOptionsRequestId &&
+            this.disbursementFormApplicationId() === applicationId) {
+          this.actionError.set(this.describeError(error));
         }
       },
     });
@@ -1469,16 +1710,32 @@ export class LoanApplicationsPageComponent {
 
   private emptySanctionDraft(): {
     sanctionedAmount: number | null;
+    termMonths: number | null;
     notes: string;
   } {
-    return { sanctionedAmount: null, notes: '' };
+    return { sanctionedAmount: null, termMonths: null, notes: '' };
   }
 
   private emptyDisbursementDraft(): {
     amount: number | null;
+    idempotencyKey: string;
+    channel: LoanDisbursementChannel;
+    tellerSessionId: string;
+    fundingAccountId: string;
+    bankTransferReference: string;
+    bankTransferDate: string;
     notes: string;
   } {
-    return { amount: null, notes: '' };
+    return {
+      amount: null,
+      idempotencyKey: '',
+      channel: LoanDisbursementChannel.TellerCash,
+      tellerSessionId: '',
+      fundingAccountId: '',
+      bankTransferReference: '',
+      bankTransferDate: '',
+      notes: '',
+    };
   }
 
   private emptyRepaymentScheduleDraft(): {
@@ -1511,8 +1768,11 @@ export class LoanApplicationsPageComponent {
   }
 
   private closeDisbursementForm(): void {
+    this.disbursementOptionsRequestId++;
     this.disbursementFormApplicationId.set(null);
     this.disbursementDraft = this.emptyDisbursementDraft();
+    this.disbursementOptions.set(null);
+    this.loadingDisbursementOptions.set(false);
   }
 
   private closeRepaymentScheduleForm(): void {

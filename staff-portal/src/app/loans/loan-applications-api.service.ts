@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { PagedResult } from '../shared/pagination';
+import type { LoanProductPolicyVersion } from './loan-products-api.service';
 
 export enum LoanApplicationStatus {
   Draft = 0,
@@ -36,6 +37,30 @@ export enum LoanApprovalDecision {
   Declined = 1,
 }
 
+export enum LoanDisbursementChannel {
+  TellerCash = 0,
+  BankTransfer = 1,
+}
+
+export enum LoanDisbursementRequestStatus {
+  Pending = 0,
+  Posted = 1,
+  Rejected = 2,
+}
+
+export enum LoanAccountStatus {
+  Active = 0,
+  Closed = 1,
+}
+
+export enum LoanAccountSubledgerEntryType {
+  Disbursement = 0,
+  PrincipalRepayment = 1,
+  InterestAccrual = 2,
+  ChargeAssessment = 3,
+  Reversal = 4,
+}
+
 export interface LoanApplicationApproval {
   id: string;
   decision: LoanApprovalDecision;
@@ -66,6 +91,7 @@ export interface LoanApplicationCollateral {
 export interface LoanApplicationSanction {
   id: string;
   sanctionedAmount: number;
+  termMonths: number | null;
   currencyCode: string;
   sanctionedByUserId: string;
   sanctionedAt: string;
@@ -76,9 +102,89 @@ export interface LoanApplicationDisbursementRecord {
   id: string;
   amount: number;
   currencyCode: string;
+  disbursementRequestId: string | null;
+  channel: LoanDisbursementChannel | null;
+  loanReceivableAccountId: string | null;
+  fundingAccountId: string | null;
+  tellerSessionId: string | null;
+  bankTransferReference: string | null;
+  transactionDate: string | null;
   recordedByUserId: string;
   recordedAt: string;
+  approvedByUserId: string | null;
+  approvedAt: string | null;
+  journalPostingId: string | null;
   notes: string;
+}
+
+export interface LoanApplicationDisbursementRequest {
+  id: string;
+  idempotencyKey: string;
+  amount: number;
+  currencyCode: string;
+  channel: LoanDisbursementChannel;
+  loanReceivableAccountId: string;
+  fundingAccountId: string;
+  tellerSessionId: string | null;
+  bankTransferReference: string | null;
+  bankTransferDate: string | null;
+  notes: string;
+  requestedByUserId: string;
+  requestedAt: string;
+  status: LoanDisbursementRequestStatus;
+  resolvedAt: string | null;
+  resolvedByUserId: string | null;
+  rejectionReason: string | null;
+  journalPostingId: string | null;
+}
+
+export interface LoanAccountSubledgerEntry {
+  id: string;
+  type: LoanAccountSubledgerEntryType;
+  amount: number;
+  principalDelta: number;
+  interestDelta: number;
+  chargesDelta: number;
+  currencyCode: string;
+  transactionDate: string;
+  journalPostingId: string;
+  postedByUserId: string;
+  postedAt: string;
+  notes: string;
+}
+
+export interface LoanAccount {
+  id: string;
+  accountReference: string;
+  currencyCode: string;
+  disbursedPrincipal: number;
+  principalOutstanding: number;
+  accruedInterest: number;
+  outstandingCharges: number;
+  totalOutstanding: number;
+  status: LoanAccountStatus;
+  loanProductPolicyVersionId: string | null;
+  branchId: string | null;
+  openedAt: string;
+  openedByUserId: string;
+  subledgerEntries: LoanAccountSubledgerEntry[];
+}
+
+export interface LoanApplicationDisbursementOptions {
+  loanReceivableAccountConfigured: boolean;
+  tellerSessions: {
+    id: string;
+    branchCode: string;
+    branchName: string;
+    businessDate: string;
+    currencyCode: string;
+    availableCash: number;
+  }[];
+  bankAccounts: {
+    id: string;
+    code: string;
+    name: string;
+  }[];
 }
 
 export interface LoanApplicationRepaymentInstallment {
@@ -152,7 +258,10 @@ export interface LoanApplication {
   guarantors: LoanApplicationGuarantor[];
   collateral: LoanApplicationCollateral[];
   sanction: LoanApplicationSanction | null;
+  disbursementRequests: LoanApplicationDisbursementRequest[];
   disbursementRecord: LoanApplicationDisbursementRecord | null;
+  loanAccount: LoanAccount | null;
+  effectivePolicy: LoanProductPolicyVersion | null;
   repaymentSchedule: LoanApplicationRepaymentSchedule | null;
   restructuringRequests: LoanApplicationRestructuringRequest[];
   createdAt: string;
@@ -181,12 +290,23 @@ export interface LoanApplicationCollateralPayload {
 
 export interface LoanApplicationSanctionPayload {
   sanctionedAmount: number;
+  termMonths: number;
   notes: string;
 }
 
 export interface LoanApplicationDisbursementRecordPayload {
   amount: number;
+  idempotencyKey: string;
+  channel: LoanDisbursementChannel;
+  tellerSessionId: string | null;
+  fundingAccountId: string | null;
+  bankTransferReference: string | null;
+  bankTransferDate: string | null;
   notes: string;
+}
+
+export interface RejectLoanApplicationDisbursementPayload {
+  reason: string;
 }
 
 export interface LoanApplicationRepaymentSchedulePayload {
@@ -284,6 +404,28 @@ export class LoanApplicationsApiService {
     payload: LoanApplicationDisbursementRecordPayload,
   ): Observable<LoanApplication> {
     return this.http.post<LoanApplication>(`${this.baseUrl}/${id}/disbursement-records`, payload);
+  }
+
+  getDisbursementOptions(id: string): Observable<LoanApplicationDisbursementOptions> {
+    return this.http.get<LoanApplicationDisbursementOptions>(`${this.baseUrl}/${id}/disbursement-options`);
+  }
+
+  approveDisbursementRequest(id: string, requestId: string): Observable<LoanApplication> {
+    return this.http.post<LoanApplication>(
+      `${this.baseUrl}/${id}/disbursement-requests/${requestId}/approve`,
+      {},
+    );
+  }
+
+  rejectDisbursementRequest(
+    id: string,
+    requestId: string,
+    payload: RejectLoanApplicationDisbursementPayload,
+  ): Observable<LoanApplication> {
+    return this.http.post<LoanApplication>(
+      `${this.baseUrl}/${id}/disbursement-requests/${requestId}/reject`,
+      payload,
+    );
   }
 
   recordRepaymentSchedule(

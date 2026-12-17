@@ -8,6 +8,7 @@ public sealed class LoanApplication : OrganizationScopedEntity
     public Guid CustomerId { get; set; }
     public Guid LoanProductId { get; set; }
     public Guid? LoanProductPolicyVersionId { get; private set; }
+    public LoanProductPolicyVersion? LoanProductPolicyVersion { get; set; }
     public string ApplicationNumber { get; set; } = string.Empty;
     public decimal RequestedAmount { get; set; }
     public string CurrencyCode { get; set; } = string.Empty;
@@ -21,7 +22,10 @@ public sealed class LoanApplication : OrganizationScopedEntity
     public ICollection<LoanApplicationGuarantor> Guarantors { get; } = new List<LoanApplicationGuarantor>();
     public ICollection<LoanApplicationCollateral> Collateral { get; } = new List<LoanApplicationCollateral>();
     public LoanApplicationSanction? Sanction { get; private set; }
+    public ICollection<LoanApplicationDisbursementRequest> DisbursementRequests { get; } =
+        new List<LoanApplicationDisbursementRequest>();
     public LoanApplicationDisbursementRecord? DisbursementRecord { get; private set; }
+    public LoanAccount? LoanAccount { get; set; }
     public LoanApplicationRepaymentSchedule? RepaymentSchedule { get; private set; }
     public ICollection<LoanApplicationRestructuringRequest> RestructuringRequests { get; } =
         new List<LoanApplicationRestructuringRequest>();
@@ -262,6 +266,8 @@ public sealed class LoanApplication : OrganizationScopedEntity
 
     public LoanApplicationSanction RecordSanction(
         decimal sanctionedAmount,
+        int termMonths,
+        LoanProductPolicyVersion policyVersion,
         Guid sanctionedByUserId,
         DateTimeOffset sanctionedAt,
         string? notes)
@@ -275,6 +281,13 @@ public sealed class LoanApplication : OrganizationScopedEntity
         {
             throw new InvalidOperationException("This application already has a sanction record.");
         }
+        if (policyVersion.Id != LoanProductPolicyVersionId ||
+            policyVersion.LoanProductId != LoanProductId ||
+            policyVersion.OrganizationId != OrganizationId)
+        {
+            throw new InvalidOperationException("The sanction must use the application's effective loan product policy.");
+        }
+        policyVersion.ValidateSanctionTerm(termMonths);
         if (sanctionedAmount <= 0 ||
             sanctionedAmount > RequestedAmount ||
             decimal.Round(sanctionedAmount, 4) != sanctionedAmount)
@@ -305,6 +318,7 @@ public sealed class LoanApplication : OrganizationScopedEntity
             OrganizationId = OrganizationId,
             LoanApplicationId = Id,
             SanctionedAmount = sanctionedAmount,
+            TermMonths = termMonths,
             CurrencyCode = CurrencyCode,
             SanctionedByUserId = sanctionedByUserId,
             SanctionedAt = sanctionedAt,
@@ -316,60 +330,180 @@ public sealed class LoanApplication : OrganizationScopedEntity
         return sanction;
     }
 
-    public LoanApplicationDisbursementRecord RecordDisbursement(
+    public LoanApplicationDisbursementRequest RequestDisbursement(
+        Guid idempotencyKey,
         decimal amount,
-        Guid recordedByUserId,
-        DateTimeOffset recordedAt,
+        LoanDisbursementChannel channel,
+        Guid loanReceivableAccountId,
+        Guid fundingAccountId,
+        Guid? tellerSessionId,
+        string? bankTransferReference,
+        DateOnly? bankTransferDate,
+        Guid requestedByUserId,
+        DateTimeOffset requestedAt,
         string? notes)
     {
         if (Status != LoanApplicationStatus.Sanctioned || Sanction is null)
         {
-            throw new InvalidOperationException("Only a sanctioned application can receive a disbursement record.");
+            throw new InvalidOperationException("Only a sanctioned application can receive a disbursement request.");
         }
         if (DisbursementRecord is not null)
         {
-            throw new InvalidOperationException("This application already has a disbursement record.");
+            throw new InvalidOperationException("This application has already been disbursed.");
+        }
+        if (idempotencyKey == Guid.Empty)
+        {
+            throw new InvalidOperationException("A unique disbursement request key is required.");
         }
         if (amount <= 0 ||
             amount > Sanction.SanctionedAmount ||
             decimal.Round(amount, 4) != amount)
         {
-            throw new InvalidOperationException("Recorded amount must be positive, have at most four decimal places, and not exceed the sanctioned amount.");
+            throw new InvalidOperationException("Disbursement amount must be positive, have at most four decimal places, and not exceed the sanctioned amount.");
         }
-        if (recordedByUserId == Guid.Empty)
+        if (loanReceivableAccountId == Guid.Empty || fundingAccountId == Guid.Empty)
         {
-            throw new InvalidOperationException("A recording user is required.");
+            throw new InvalidOperationException("Loan receivable and funding accounts are required.");
         }
-        if (recordedByUserId == CreatedById ||
-            recordedByUserId == SubmittedByUserId ||
-            EligibilityAssessments.Any(x => x.ReviewerUserId == recordedByUserId) ||
-            Approvals.Any(x => x.ApproverUserId == recordedByUserId) ||
-            Sanction.SanctionedByUserId == recordedByUserId)
+        if (!Enum.IsDefined(channel))
         {
-            throw new InvalidOperationException(
-                "The application creator, submitter, eligibility reviewer, approver, or sanctioner cannot record the disbursement.");
+            throw new InvalidOperationException("Select a valid disbursement channel.");
+        }
+        if (channel == LoanDisbursementChannel.TellerCash &&
+            (!tellerSessionId.HasValue || tellerSessionId == Guid.Empty ||
+             bankTransferReference is not null || bankTransferDate.HasValue))
+        {
+            throw new InvalidOperationException("Teller cash disbursements require a teller session and cannot include bank transfer details.");
+        }
+        if (channel == LoanDisbursementChannel.BankTransfer &&
+            (tellerSessionId.HasValue ||
+             string.IsNullOrWhiteSpace(bankTransferReference) ||
+             bankTransferReference.Trim().Length > 200 ||
+             !bankTransferDate.HasValue ||
+             bankTransferDate.Value == default))
+        {
+            throw new InvalidOperationException("Bank transfers require a transfer reference and date, and cannot include a teller session.");
+        }
+        var existingRequest = DisbursementRequests.SingleOrDefault(x => x.IdempotencyKey == idempotencyKey);
+        var normalizedNotes = NormalizeRequiredLoanNotes(notes, "Disbursement notes");
+        var normalizedBankReference = string.IsNullOrWhiteSpace(bankTransferReference)
+            ? null
+            : bankTransferReference.Trim();
+        if (existingRequest is not null)
+        {
+            if (existingRequest.RequestedByUserId == requestedByUserId &&
+                existingRequest.Amount == amount &&
+                existingRequest.Channel == channel &&
+                existingRequest.LoanReceivableAccountId == loanReceivableAccountId &&
+                existingRequest.FundingAccountId == fundingAccountId &&
+                existingRequest.TellerSessionId == tellerSessionId &&
+                existingRequest.BankTransferReference == normalizedBankReference &&
+                existingRequest.BankTransferDate == bankTransferDate &&
+                existingRequest.Notes == normalizedNotes)
+            {
+                return existingRequest;
+            }
+            throw new InvalidOperationException("This disbursement request key was already used with different details.");
+        }
+        if (DisbursementRequests.Any(x => x.Status == LoanDisbursementRequestStatus.Pending))
+        {
+            throw new InvalidOperationException("Resolve the pending disbursement request before creating another.");
+        }
+        EnsureDifferentFromPriorLoanActors(requestedByUserId, "request a disbursement");
+
+        var request = new LoanApplicationDisbursementRequest
+        {
+            OrganizationId = OrganizationId,
+            LoanApplicationId = Id,
+            IdempotencyKey = idempotencyKey,
+            Amount = amount,
+            CurrencyCode = Sanction.CurrencyCode,
+            Channel = channel,
+            LoanReceivableAccountId = loanReceivableAccountId,
+            FundingAccountId = fundingAccountId,
+            TellerSessionId = tellerSessionId,
+            BankTransferReference = normalizedBankReference,
+            BankTransferDate = bankTransferDate,
+            RequestedByUserId = requestedByUserId,
+            RequestedAt = requestedAt,
+            Notes = normalizedNotes
+        };
+        DisbursementRequests.Add(request);
+        Revision++;
+        return request;
+    }
+
+    public LoanApplicationDisbursementRecord ApproveDisbursementRequest(
+        Guid requestId,
+        Guid approverUserId,
+        DateTimeOffset approvedAt,
+        DateOnly transactionDate,
+        Guid journalPostingId)
+    {
+        if (Status != LoanApplicationStatus.Sanctioned || Sanction is null)
+        {
+            throw new InvalidOperationException("Only a sanctioned application can be disbursed.");
+        }
+        if (DisbursementRecord is not null)
+        {
+            throw new InvalidOperationException("This application has already been disbursed.");
+        }
+        var request = DisbursementRequests.SingleOrDefault(x => x.Id == requestId);
+        if (request is null || request.Status != LoanDisbursementRequestStatus.Pending)
+        {
+            throw new InvalidOperationException("Select a pending disbursement request from this application.");
+        }
+        EnsureDifferentFromPriorLoanActors(approverUserId, "approve a disbursement");
+        if (request.RequestedByUserId == approverUserId)
+        {
+            throw new InvalidOperationException("The staff member who requested the disbursement cannot approve it.");
+        }
+        if (transactionDate == default || journalPostingId == Guid.Empty)
+        {
+            throw new InvalidOperationException("A transaction date and journal posting are required.");
         }
 
-        var normalizedNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
-        if (normalizedNotes is null || normalizedNotes.Length > 1000)
-        {
-            throw new InvalidOperationException("Disbursement notes are required and cannot exceed 1000 characters.");
-        }
-
+        request.Approve(approverUserId, approvedAt, journalPostingId);
         var record = new LoanApplicationDisbursementRecord
         {
             OrganizationId = OrganizationId,
             LoanApplicationId = Id,
-            Amount = amount,
-            CurrencyCode = Sanction.CurrencyCode,
-            RecordedByUserId = recordedByUserId,
-            RecordedAt = recordedAt,
-            Notes = normalizedNotes
+            DisbursementRequestId = request.Id,
+            Amount = request.Amount,
+            CurrencyCode = request.CurrencyCode,
+            Channel = request.Channel,
+            LoanReceivableAccountId = request.LoanReceivableAccountId,
+            FundingAccountId = request.FundingAccountId,
+            TellerSessionId = request.TellerSessionId,
+            BankTransferReference = request.BankTransferReference,
+            TransactionDate = transactionDate,
+            RecordedByUserId = request.RequestedByUserId,
+            RecordedAt = request.RequestedAt,
+            ApprovedByUserId = approverUserId,
+            ApprovedAt = approvedAt,
+            JournalPostingId = journalPostingId,
+            Notes = request.Notes
         };
         DisbursementRecord = record;
         Status = LoanApplicationStatus.DisbursementRecorded;
         Revision++;
         return record;
+    }
+
+    public void RejectDisbursementRequest(Guid requestId, Guid reviewerUserId, DateTimeOffset rejectedAt, string reason)
+    {
+        if (Status != LoanApplicationStatus.Sanctioned || DisbursementRecord is not null)
+        {
+            throw new InvalidOperationException("Only a sanctioned, undisbursed application can reject a disbursement request.");
+        }
+        var request = DisbursementRequests.SingleOrDefault(x => x.Id == requestId);
+        if (request is null || request.Status != LoanDisbursementRequestStatus.Pending)
+        {
+            throw new InvalidOperationException("Select a pending disbursement request from this application.");
+        }
+        EnsureDifferentFromPriorLoanActors(reviewerUserId, "reject a disbursement");
+        request.Reject(reviewerUserId, rejectedAt, reason);
+        Revision++;
     }
 
     public LoanApplicationRepaymentSchedule RecordRepaymentSchedule(
@@ -542,6 +676,9 @@ public sealed class LoanApplication : OrganizationScopedEntity
             Approvals.Any(x => x.ApproverUserId == recordedByUserId) ||
             Sanction?.SanctionedByUserId == recordedByUserId ||
             DisbursementRecord?.RecordedByUserId == recordedByUserId ||
+            DisbursementRecord?.ApprovedByUserId == recordedByUserId ||
+            DisbursementRequests.Any(x =>
+                x.RequestedByUserId == recordedByUserId || x.ResolvedByUserId == recordedByUserId) ||
             RepaymentSchedule.RecordedByUserId == recordedByUserId)
         {
             throw new InvalidOperationException(
@@ -741,6 +878,9 @@ public sealed class LoanApplication : OrganizationScopedEntity
             Approvals.Any(x => x.ApproverUserId == userId) ||
             Sanction?.SanctionedByUserId == userId ||
             DisbursementRecord?.RecordedByUserId == userId ||
+            DisbursementRecord?.ApprovedByUserId == userId ||
+            DisbursementRequests.Any(x =>
+                x.RequestedByUserId == userId || x.ResolvedByUserId == userId) ||
             RepaymentSchedule?.RecordedByUserId == userId ||
             RepaymentSchedule?.Installments
                 .SelectMany(x => x.RepaymentEntries)

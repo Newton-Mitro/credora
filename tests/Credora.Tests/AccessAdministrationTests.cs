@@ -214,6 +214,29 @@ public sealed class AccessAdministrationTests
                 role.Permissions.Select(x => x.PermissionCode));
         }
 
+        var permissionsByRole = defaultRoles.ToDictionary(
+            role => role.Code,
+            role => role.Permissions.Select(permission => permission.PermissionCode).ToHashSet());
+        Assert.Contains(PermissionCodes.TellerSessionsTransfer, permissionsByRole["BRANCH_MANAGER"]);
+        Assert.Contains(PermissionCodes.PaymentsRead, permissionsByRole["TELLER_CASHIER"]);
+        Assert.Contains(PermissionCodes.PaymentsRecord, permissionsByRole["TELLER_CASHIER"]);
+        Assert.Contains(
+            PermissionCodes.LoanApplicationRecordRepaymentSchedule,
+            permissionsByRole["LOAN_OFFICER"]);
+        Assert.Contains(
+            PermissionCodes.LoanApplicationRecordDisbursement,
+            permissionsByRole["LOAN_OFFICER"]);
+        Assert.Contains(
+            PermissionCodes.LoanApplicationRecordRestructuringRequest,
+            permissionsByRole["LOAN_OFFICER"]);
+        Assert.Contains(
+            PermissionCodes.ChartOfAccountsRead,
+            permissionsByRole["CREDIT_ANALYST"]);
+        Assert.Contains(PermissionCodes.ReportExport, permissionsByRole["READ_ONLY_AUDITOR"]);
+        Assert.DoesNotContain(PermissionCodes.PaymentsConfirm, permissionsByRole["TELLER_CASHIER"]);
+        Assert.DoesNotContain(PermissionCodes.JournalVouchersPost, permissionsByRole["ACCOUNTANT"]);
+        Assert.DoesNotContain(PermissionCodes.HRPayrollApprove, permissionsByRole["HR_OFFICER"]);
+
         var restrictedPermissions = new[]
         {
             PermissionCodes.TellerCashTransactionsApprove,
@@ -222,7 +245,6 @@ public sealed class AccessAdministrationTests
             PermissionCodes.DepositAccountApprove,
             PermissionCodes.LoanApplicationApprove,
             PermissionCodes.LoanApplicationSanction,
-            PermissionCodes.LoanApplicationRecordDisbursement,
             PermissionCodes.LoanApplicationConfirmRepayment,
             PermissionCodes.JournalVouchersPost,
             PermissionCodes.AccountingPeriodsClose,

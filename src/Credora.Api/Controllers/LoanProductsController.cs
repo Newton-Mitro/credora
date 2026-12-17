@@ -1,6 +1,7 @@
 using Credora.Api.Authorization;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
+using Credora.Domain.Accounting;
 using Credora.Domain.Loans;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -94,6 +95,11 @@ public sealed class LoanProductsController(CredoraDbContext db, IOrganizationCon
         {
             return BadRequest("Loan policy values are invalid.");
         }
+        if (request.LoanReceivableAccountId.HasValue &&
+            !await HasEligibleReceivableAccountAsync(request.LoanReceivableAccountId.Value, cancellationToken))
+        {
+            return BadRequest("The loan receivable account must be an active, posting-enabled asset account in this organization.");
+        }
         var now = DateTimeOffset.UtcNow;
         var effectiveFrom = request.PolicyEffectiveFrom ?? now;
         if (effectiveFrom < now)
@@ -127,6 +133,7 @@ public sealed class LoanProductsController(CredoraDbContext db, IOrganizationCon
             Name = request.Name.Trim(),
             Type = request.Type,
             CurrencyCode = currencyCode.ToUpperInvariant(),
+            LoanReceivableAccountId = request.LoanReceivableAccountId,
             AnnualRatePercent = request.AnnualRatePercent,
             InterestCalculationMethod = request.InterestCalculationMethod,
             MinimumTermMonths = request.MinimumTermMonths,
@@ -175,6 +182,11 @@ public sealed class LoanProductsController(CredoraDbContext db, IOrganizationCon
         {
             return BadRequest("Loan policy values are invalid.");
         }
+        if (request.LoanReceivableAccountId.HasValue &&
+            !await HasEligibleReceivableAccountAsync(request.LoanReceivableAccountId.Value, cancellationToken))
+        {
+            return BadRequest("The loan receivable account must be an active, posting-enabled asset account in this organization.");
+        }
         if (request.Name.Trim().Length is < 2 or > 120)
         {
             return BadRequest("Product name must be between 2 and 120 characters.");
@@ -190,6 +202,7 @@ public sealed class LoanProductsController(CredoraDbContext db, IOrganizationCon
 
         product.Name = request.Name.Trim();
         product.Type = request.Type;
+        product.LoanReceivableAccountId = request.LoanReceivableAccountId;
         product.AnnualRatePercent = request.AnnualRatePercent;
         product.InterestCalculationMethod = request.InterestCalculationMethod;
         product.MinimumTermMonths = request.MinimumTermMonths;
@@ -243,12 +256,23 @@ public sealed class LoanProductsController(CredoraDbContext db, IOrganizationCon
         return Ok(ToResponse(product));
     }
 
+    private async Task<bool> HasEligibleReceivableAccountAsync(
+        Guid accountId,
+        CancellationToken cancellationToken) =>
+        await db.ChartOfAccounts.AnyAsync(
+            account => account.Id == accountId &&
+                       account.AccountType == ChartAccountType.Asset &&
+                       account.IsActive &&
+                       account.AllowDirectPosting,
+            cancellationToken);
+
     private static LoanProductResponse ToResponse(LoanProduct product) => new(
         product.Id,
         product.Code,
         product.Name,
         product.Type,
         product.CurrencyCode,
+        product.LoanReceivableAccountId,
         product.IsActive,
         product.AnnualRatePercent,
         product.InterestCalculationMethod,

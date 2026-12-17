@@ -1,4 +1,5 @@
 using Credora.Application.Abstractions;
+using Credora.Domain.Accounting;
 using Credora.Domain.Common;
 using Credora.Domain.Customers;
 using Credora.Domain.Deposits;
@@ -155,6 +156,81 @@ public sealed class OrganizationAccessModelTests
         Assert.Equal(
             new[] { nameof(LoanProduct.OrganizationId), nameof(LoanProduct.Code) },
             uniqueIndex.Properties.Select(x => x.Name));
+    }
+
+    [Fact]
+    public void LoanProductReceivableAccountIsOrganizationScoped()
+    {
+        using var db = CreateContext();
+        var entity = db.Model.FindEntityType(typeof(LoanProduct))!;
+        var accountForeignKey = entity.GetForeignKeys()
+            .Single(x => x.PrincipalEntityType.ClrType == typeof(ChartOfAccount));
+
+        Assert.Equal(
+            new[] { nameof(LoanProduct.LoanReceivableAccountId), nameof(LoanProduct.OrganizationId) },
+            accountForeignKey.Properties.Select(x => x.Name));
+        Assert.Equal(
+            new[] { nameof(ChartOfAccount.Id), nameof(ChartOfAccount.OrganizationId) },
+            accountForeignKey.PrincipalKey.Properties.Select(x => x.Name));
+        Assert.True(accountForeignKey.Properties[0].IsNullable);
+        Assert.Equal(DeleteBehavior.Restrict, accountForeignKey.DeleteBehavior);
+    }
+
+    [Fact]
+    public void LoanDisbursementRequestIsOrganizationScopedAndReferencesLedgerAndTellerRecords()
+    {
+        using var db = CreateContext();
+        var entity = db.Model.FindEntityType(typeof(LoanApplicationDisbursementRequest))!;
+        var applicationForeignKey = entity.GetForeignKeys()
+            .Single(x => x.PrincipalEntityType.ClrType == typeof(LoanApplication));
+        var accountForeignKeys = entity.GetForeignKeys()
+            .Where(x => x.PrincipalEntityType.ClrType == typeof(ChartOfAccount))
+            .ToArray();
+        var tellerSessionForeignKey = entity.GetForeignKeys()
+            .Single(x => x.PrincipalEntityType.ClrType == typeof(TellerSession));
+        var journalPostingForeignKey = entity.GetForeignKeys()
+            .Single(x => x.PrincipalEntityType.ClrType == typeof(JournalPosting));
+        var amount = entity.FindProperty(nameof(LoanApplicationDisbursementRequest.Amount))!;
+        var status = entity.FindProperty(nameof(LoanApplicationDisbursementRequest.Status))!;
+        var pendingApplicationIndex = entity.GetIndexes().Single(x =>
+            x.IsUnique &&
+            x.Properties.Select(property => property.Name)
+                .SequenceEqual(new[]
+                {
+                    nameof(LoanApplicationDisbursementRequest.OrganizationId),
+                    nameof(LoanApplicationDisbursementRequest.LoanApplicationId)
+                }));
+
+        Assert.Equal(
+            new[]
+            {
+                nameof(LoanApplicationDisbursementRequest.LoanApplicationId),
+                nameof(LoanApplicationDisbursementRequest.OrganizationId)
+            },
+            applicationForeignKey.Properties.Select(x => x.Name));
+        Assert.Equal(2, accountForeignKeys.Length);
+        Assert.All(accountForeignKeys, foreignKey =>
+        {
+            Assert.Equal(
+                new[]
+                {
+                    foreignKey.Properties[0].Name,
+                    nameof(LoanApplicationDisbursementRequest.OrganizationId)
+                },
+                foreignKey.Properties.Select(x => x.Name));
+            Assert.Equal(
+                new[] { nameof(ChartOfAccount.Id), nameof(ChartOfAccount.OrganizationId) },
+                foreignKey.PrincipalKey.Properties.Select(x => x.Name));
+        });
+        Assert.Contains(nameof(LoanApplicationDisbursementRequest.OrganizationId),
+            tellerSessionForeignKey.Properties.Select(x => x.Name));
+        Assert.Contains(nameof(LoanApplicationDisbursementRequest.OrganizationId),
+            journalPostingForeignKey.Properties.Select(x => x.Name));
+        Assert.Equal(18, amount.GetPrecision());
+        Assert.Equal(4, amount.GetScale());
+        Assert.Equal(typeof(string), status.GetProviderClrType());
+        Assert.Contains("Pending", pendingApplicationIndex.GetFilter());
+        Assert.NotEmpty(entity.GetDeclaredQueryFilters());
     }
 
     [Fact]
@@ -321,6 +397,57 @@ public sealed class OrganizationAccessModelTests
         Assert.Equal(18, amount.GetPrecision());
         Assert.Equal(4, amount.GetScale());
         Assert.NotEmpty(entity.GetDeclaredQueryFilters());
+    }
+
+    [Fact]
+    public void LoanAccountAndSubledgerEntriesAreOrganizationScoped()
+    {
+        using var db = CreateContext();
+        var account = db.Model.FindEntityType(typeof(LoanAccount))!;
+        var applicationForeignKey = account.GetForeignKeys()
+            .Single(x => x.PrincipalEntityType.ClrType == typeof(LoanApplication));
+        var policyForeignKey = account.GetForeignKeys()
+            .Single(x => x.PrincipalEntityType.ClrType == typeof(LoanProductPolicyVersion));
+        var accountIndex = account.GetIndexes().Single(x =>
+            x.IsUnique &&
+            x.Properties.Select(property => property.Name)
+                .SequenceEqual(new[]
+                {
+                    nameof(LoanAccount.OrganizationId),
+                    nameof(LoanAccount.LoanApplicationId)
+                }));
+        var principal = account.FindProperty(nameof(LoanAccount.PrincipalOutstanding))!;
+        var entry = db.Model.FindEntityType(typeof(LoanAccountSubledgerEntry))!;
+        var entryAccountForeignKey = entry.GetForeignKeys()
+            .Single(x => x.PrincipalEntityType.ClrType == typeof(LoanAccount));
+        var postingForeignKey = entry.GetForeignKeys()
+            .Single(x => x.PrincipalEntityType.ClrType == typeof(JournalPosting));
+        var payoutRequestForeignKey = entry.GetForeignKeys()
+            .Single(x => x.PrincipalEntityType.ClrType == typeof(LoanApplicationDisbursementRequest));
+
+        Assert.Equal(
+            new[] { nameof(LoanAccount.LoanApplicationId), nameof(LoanAccount.OrganizationId) },
+            applicationForeignKey.Properties.Select(x => x.Name));
+        Assert.True(applicationForeignKey.IsUnique);
+        Assert.Equal(
+            new[]
+            {
+                nameof(LoanAccount.LoanProductPolicyVersionId),
+                nameof(LoanAccount.OrganizationId),
+                nameof(LoanAccount.LoanProductId)
+            },
+            policyForeignKey.Properties.Select(x => x.Name));
+        Assert.True(policyForeignKey.Properties[0].IsNullable);
+        Assert.Equal(18, principal.GetPrecision());
+        Assert.Equal(4, principal.GetScale());
+        Assert.NotEmpty(account.GetDeclaredQueryFilters());
+        Assert.NotEmpty(entry.GetDeclaredQueryFilters());
+        Assert.Contains(nameof(LoanAccountSubledgerEntry.OrganizationId),
+            entryAccountForeignKey.Properties.Select(x => x.Name));
+        Assert.Contains(nameof(LoanAccountSubledgerEntry.OrganizationId),
+            postingForeignKey.Properties.Select(x => x.Name));
+        Assert.Contains(nameof(LoanAccountSubledgerEntry.OrganizationId),
+            payoutRequestForeignKey.Properties.Select(x => x.Name));
     }
 
     [Fact]

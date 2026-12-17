@@ -15,7 +15,7 @@ const pageMeta: { path: string; meta: PageMeta }[] = [
   { path: '/branches/teller-transfers', meta: { title: 'Cash transfers', icon: 'moneyTransfer' } },
   { path: '/branches/teller-cash-transactions', meta: { title: 'Cash transactions', icon: 'moneyTransfer' } },
   { path: '/branches/teller-sessions', meta: { title: 'Teller sessions', icon: 'moneyTransfer', createTitle: 'Open teller session' } },
-  { path: '/branches', meta: { title: 'Branches', icon: 'location', createTitle: 'Create branch' } },
+  { path: '/branches', meta: { title: 'Branches', icon: 'location', createTitle: 'Create branch', editTitle: 'Edit branch' } },
   { path: '/share-products', meta: { title: 'Share products', icon: 'coins', createTitle: 'Create share product', editTitle: 'Edit share product' } },
   { path: '/deposit-products', meta: { title: 'Deposit products', icon: 'piggyBank', createTitle: 'Create deposit product', editTitle: 'Edit deposit product' } },
   { path: '/deposit-accounts', meta: { title: 'Deposit accounts', icon: 'wallet', createTitle: 'Open deposit account' } },

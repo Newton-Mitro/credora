@@ -6,6 +6,7 @@ using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
 using Credora.Domain.Organizations;
 using Credora.Domain.Deposits;
+using Credora.Domain.Loans;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -93,6 +94,13 @@ public sealed class BranchBusinessDaysController(
                         : -cashTransaction.Amount)
             })
             .ToDictionaryAsync(x => x.SessionId, x => x.Amount, cancellationToken);
+        var loanDisbursementAmounts = await db.LoanApplicationDisbursementRequests.AsNoTracking()
+            .Where(x => sessionIds.Contains(x.TellerSessionId ?? Guid.Empty) &&
+                        x.Channel == LoanDisbursementChannel.TellerCash &&
+                        x.Status == LoanDisbursementRequestStatus.Posted)
+            .GroupBy(x => x.TellerSessionId!.Value)
+            .Select(x => new { SessionId = x.Key, Amount = x.Sum(disbursement => disbursement.Amount) })
+            .ToDictionaryAsync(x => x.SessionId, x => x.Amount, cancellationToken);
 
         var rows = pageDays.Select(x =>
         {
@@ -102,7 +110,8 @@ public sealed class BranchBusinessDaysController(
                 session.OpeningCash +
                 incoming.GetValueOrDefault(session.Id) -
                 outgoing.GetValueOrDefault(session.Id) +
-                transactionAmounts.GetValueOrDefault(session.Id));
+                transactionAmounts.GetValueOrDefault(session.Id) -
+                loanDisbursementAmounts.GetValueOrDefault(session.Id));
             var countedTotal = daySessions.Sum(session => session.ClosingCash ?? 0m);
             var varianceTotal = daySessions.Sum(session => session.CashVariance ?? 0m);
             return ToResponse(
@@ -269,6 +278,13 @@ public sealed class BranchBusinessDaysController(
             {
                 return Conflict("Resolve pending deposit cash transactions before closing the branch business day.");
             }
+            if (await db.LoanApplicationDisbursementRequests.AnyAsync(
+                    x => sessionIds.Contains(x.TellerSessionId ?? Guid.Empty) &&
+                         x.Status == LoanDisbursementRequestStatus.Pending,
+                    cancellationToken))
+            {
+                return Conflict("Resolve pending loan disbursement requests before closing the branch business day.");
+            }
 
             var acceptedIncoming = await db.TellerCashTransfers
                 .Where(x => sessionIds.Contains(x.ToTellerSessionId) &&
@@ -284,10 +300,16 @@ public sealed class BranchBusinessDaysController(
                 .SumAsync(
                     x => x.Type == DepositCashTransactionType.Deposit ? x.Amount : -x.Amount,
                     cancellationToken);
+            var postedLoanDisbursements = await db.LoanApplicationDisbursementRequests
+                .Where(x => sessionIds.Contains(x.TellerSessionId ?? Guid.Empty) &&
+                            x.Channel == LoanDisbursementChannel.TellerCash &&
+                            x.Status == LoanDisbursementRequestStatus.Posted)
+                .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
             var expectedTotal = sessions.Sum(x => x.OpeningCash) +
                 acceptedIncoming -
                 acceptedOutgoing +
-                postedTransactionCash;
+                postedTransactionCash -
+                postedLoanDisbursements;
             var countedTotal = sessions.Sum(x => x.ClosingCash ?? 0m);
             var varianceTotal = sessions.Sum(x => x.CashVariance ?? 0m);
             var varianceCount = sessions.Count(x => x.CashVariance.GetValueOrDefault() != 0);
