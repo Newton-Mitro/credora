@@ -164,7 +164,9 @@ public sealed class OrganizationAccessModelTests
         using var db = CreateContext();
         var entity = db.Model.FindEntityType(typeof(LoanProduct))!;
         var accountForeignKey = entity.GetForeignKeys()
-            .Single(x => x.PrincipalEntityType.ClrType == typeof(ChartOfAccount));
+            .Single(x =>
+                x.PrincipalEntityType.ClrType == typeof(ChartOfAccount) &&
+                x.Properties.Any(property => property.Name == nameof(LoanProduct.LoanReceivableAccountId)));
 
         Assert.Equal(
             new[] { nameof(LoanProduct.LoanReceivableAccountId), nameof(LoanProduct.OrganizationId) },

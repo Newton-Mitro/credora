@@ -39,6 +39,9 @@ public sealed class LoanApplicationsController(
             .Include(x => x.DisbursementRecord)
             .Include(x => x.LoanAccount)
                 .ThenInclude(account => account!.SubledgerEntries)
+            .Include(x => x.LoanAccount)
+                .ThenInclude(account => account!.LifecycleActions)
+            .Include(x => x.LifecycleActions)
             .Include(x => x.DisbursementRequests)
             .Include(x => x.RepaymentSchedule)
                 .ThenInclude(x => x!.Installments)
@@ -507,7 +510,8 @@ public sealed class LoanApplicationsController(
                 session.BranchBusinessDay.Branch.Name,
                 session.BranchBusinessDay.BusinessDate,
                 session.CurrencyCode,
-                availableCash));
+                availableCash,
+                cashAccountId));
         }
 
         var cashAccountIds = await db.Branches.AsNoTracking()
@@ -638,20 +642,62 @@ public sealed class LoanApplicationsController(
                 return Conflict("The payout date must fall within an open accounting period.");
             }
 
+            var product = await db.LoanProducts
+                .SingleOrDefaultAsync(
+                    x => x.Id == application.LoanProductId &&
+                         x.OrganizationId == application.OrganizationId,
+                    cancellationToken);
+            if (product is null)
+            {
+                return Conflict("The loan product could not be found.");
+            }
+            if (!product.InterestIncomeAccountId.HasValue ||
+                !product.ProcessingFeeIncomeAccountId.HasValue)
+            {
+                return Conflict("The loan product must have interest-income and processing-fee-income accounts configured.");
+            }
+            if (application.LoanProductPolicyVersion is null)
+            {
+                return Conflict("The effective loan product policy could not be found.");
+            }
+            var processingFeeAmount = LoanAmortizationCalculator.CalculateProcessingFee(
+                disbursementRequest.Amount,
+                application.LoanProductPolicyVersion.ProcessingFeePercent!.Value);
             var accountIds = new[]
             {
                 disbursementRequest.LoanReceivableAccountId,
-                disbursementRequest.FundingAccountId
+                disbursementRequest.FundingAccountId,
+                product.InterestIncomeAccountId.Value,
+                product.ProcessingFeeIncomeAccountId.Value
             }.Distinct().ToArray();
             var eligibleAccounts = await db.ChartOfAccounts.CountAsync(
                 account => accountIds.Contains(account.Id) &&
-                           account.AccountType == ChartAccountType.Asset &&
                            account.IsActive &&
                            account.AllowDirectPosting,
                 cancellationToken);
-            if (accountIds.Length != 2 || eligibleAccounts != 2)
+            if (accountIds.Length != 4 ||
+                eligibleAccounts != 4)
             {
-                return Conflict("The loan receivable and funding accounts must be different active, posting-enabled asset accounts.");
+                return Conflict("The receivable, funding, interest-income, and processing-fee-income accounts must be distinct active posting-enabled accounts.");
+            }
+            var receivableAccount = await db.ChartOfAccounts.SingleAsync(
+                x => x.Id == disbursementRequest.LoanReceivableAccountId,
+                cancellationToken);
+            var fundingAccount = await db.ChartOfAccounts.SingleAsync(
+                x => x.Id == disbursementRequest.FundingAccountId,
+                cancellationToken);
+            var interestIncomeAccount = await db.ChartOfAccounts.SingleAsync(
+                x => x.Id == product.InterestIncomeAccountId.Value,
+                cancellationToken);
+            var feeIncomeAccount = await db.ChartOfAccounts.SingleAsync(
+                x => x.Id == product.ProcessingFeeIncomeAccountId.Value,
+                cancellationToken);
+            if (receivableAccount.AccountType != ChartAccountType.Asset ||
+                fundingAccount.AccountType != ChartAccountType.Asset ||
+                interestIncomeAccount.AccountType != ChartAccountType.Income ||
+                feeIncomeAccount.AccountType != ChartAccountType.Income)
+            {
+                return Conflict("The loan receivable and funding accounts must be assets, and income mappings must be income accounts.");
             }
             if (disbursementRequest.Channel == LoanDisbursementChannel.BankTransfer &&
                 await db.Branches.AnyAsync(
@@ -664,7 +710,7 @@ public sealed class LoanApplicationsController(
             var voucherId = Guid.NewGuid();
             var postingId = Guid.NewGuid();
             var description = $"Loan disbursement {application.ApplicationNumber}";
-            var lines = new[]
+            var lines = new List<JournalVoucherLine>
             {
                 new JournalVoucherLine
                 {
@@ -673,7 +719,7 @@ public sealed class LoanApplicationsController(
                     JournalVoucherId = voucherId,
                     ChartOfAccountId = disbursementRequest.LoanReceivableAccountId,
                     Side = JournalEntrySide.Debit,
-                    Amount = disbursementRequest.Amount,
+                    Amount = disbursementRequest.Amount + processingFeeAmount,
                     Description = description
                 },
                 new JournalVoucherLine
@@ -687,6 +733,19 @@ public sealed class LoanApplicationsController(
                     Description = description
                 }
             };
+            if (processingFeeAmount > 0)
+            {
+                lines.Add(new JournalVoucherLine
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationId = application.OrganizationId,
+                    JournalVoucherId = voucherId,
+                    ChartOfAccountId = product.ProcessingFeeIncomeAccountId.Value,
+                    Side = JournalEntrySide.Credit,
+                    Amount = processingFeeAmount,
+                    Description = $"{description} - processing fee"
+                });
+            }
             var voucher = new JournalVoucher
             {
                 Id = voucherId,
@@ -732,11 +791,18 @@ public sealed class LoanApplicationsController(
             db.LoanApplicationDisbursementRecords.Add(disbursementRecord);
             var loanAccount = LoanAccount.OpenFromPostedDisbursement(
                 application,
+                product,
+                processingFeeAmount,
                 branchId,
                 actor.UserId.Value,
                 posting.PostedAt);
             application.LoanAccount = loanAccount;
             db.LoanAccounts.Add(loanAccount);
+            var repaymentSchedule = application.GeneratePolicyBasedRepaymentSchedule(
+                application.LoanProductPolicyVersion,
+                actor.UserId.Value,
+                posting.PostedAt);
+            db.LoanApplicationRepaymentSchedules.Add(repaymentSchedule);
             db.JournalVouchers.Add(voucher);
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
@@ -882,6 +948,313 @@ public sealed class LoanApplicationsController(
         return Ok(ToResponse(application));
     }
 
+    [HttpPost("{id:guid}/repayment-schedules/installments/{installmentId:guid}/assess-late-fee")]
+    [Authorize(Policy = PermissionCodes.LoanApplicationLateFeeAssessmentAccess)]
+    public async Task<ActionResult<LoanApplicationResponse>> AssessLateFee(
+        Guid id,
+        Guid installmentId,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!actor.UserId.HasValue) return Unauthorized();
+
+        await using var transaction = await BeginSerializableTransactionAsync(cancellationToken);
+        try
+        {
+            var application = await LoadApplicationForDisbursement(id, cancellationToken);
+            if (application is null) return NotFound();
+            var account = application.LoanAccount;
+            var schedule = application.RepaymentSchedule;
+            var installment = schedule?.Installments.SingleOrDefault(x => x.Id == installmentId);
+            if (account is null || schedule is null || installment is null)
+            {
+                return NotFound("The loan account or scheduled installment was not found.");
+            }
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var overdueFrom = installment.DueDate.AddDays(schedule.GracePeriodDays);
+            if (today <= overdueFrom)
+            {
+                return Conflict("The installment is still within its policy grace period.");
+            }
+            var confirmedAmount = installment.RepaymentEntries
+                .Where(x => x.ReceiptConfirmation is not null)
+                .Sum(x => x.Amount);
+            if (confirmedAmount >= installment.ScheduledAmount)
+            {
+                return Conflict("The installment is fully repaid and cannot receive a late fee.");
+            }
+            if (!schedule.LateFeePercent.HasValue ||
+                !account.LateFeeIncomeAccountId.HasValue ||
+                !account.LoanReceivableAccountId.HasValue)
+            {
+                return Conflict("The loan account and schedule require late-fee receivable and income mappings.");
+            }
+            if (!await db.AccountingPeriods.AnyAsync(
+                    period => !period.IsClosed &&
+                              period.StartDate <= today &&
+                              period.EndDate >= today,
+                    cancellationToken))
+            {
+                return Conflict("The late-fee assessment date must fall within an open accounting period.");
+            }
+            if (account.SubledgerEntries.Any(x =>
+                    x.RepaymentInstallmentId == installmentId &&
+                    x.Type == LoanAccountSubledgerEntryType.ChargeAssessment))
+            {
+                return Ok(ToResponse(application));
+            }
+
+            var voucherId = Guid.NewGuid();
+            var postingId = Guid.NewGuid();
+            var description = $"Loan late fee {application.ApplicationNumber} installment {installment.InstallmentNumber}";
+            var feePreview = decimal.Round(
+                (installment.ScheduledAmount - confirmedAmount) * schedule.LateFeePercent.Value / 100m,
+                4,
+                MidpointRounding.AwayFromZero);
+            if (feePreview <= 0)
+            {
+                return Conflict("The overdue installment does not produce a positive late fee.");
+            }
+            var lines = new[]
+            {
+                new JournalVoucherLine
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationId = application.OrganizationId,
+                    JournalVoucherId = voucherId,
+                    ChartOfAccountId = account.LoanReceivableAccountId.Value,
+                    Side = JournalEntrySide.Debit,
+                    Amount = feePreview,
+                    Description = description
+                },
+                new JournalVoucherLine
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationId = application.OrganizationId,
+                    JournalVoucherId = voucherId,
+                    ChartOfAccountId = account.LateFeeIncomeAccountId.Value,
+                    Side = JournalEntrySide.Credit,
+                    Amount = feePreview,
+                    Description = description
+                }
+            };
+            var voucher = new JournalVoucher
+            {
+                Id = voucherId,
+                OrganizationId = application.OrganizationId,
+                BranchId = account.BranchId,
+                TransactionDate = today,
+                Description = description,
+                Reference = $"LNF-{account.Id:N}".ToUpperInvariant(),
+                CurrencyCode = account.CurrencyCode,
+                Status = JournalVoucherStatus.Posted,
+                CreatedById = actor.UserId.Value,
+                Lines = lines
+            };
+            var posting = new JournalPosting
+            {
+                Id = postingId,
+                OrganizationId = application.OrganizationId,
+                BranchId = account.BranchId,
+                JournalVoucherId = voucherId,
+                PostingDate = today,
+                PostedAt = DateTimeOffset.UtcNow,
+                PostedById = actor.UserId.Value,
+                IdempotencyKey = installment.Id,
+                Entries = lines.Select(line => new JournalLedgerEntry
+                {
+                    OrganizationId = application.OrganizationId,
+                    BranchId = account.BranchId,
+                    JournalPostingId = postingId,
+                    JournalVoucherLineId = line.Id,
+                    ChartOfAccountId = line.ChartOfAccountId,
+                    Side = line.Side,
+                    Amount = line.Amount,
+                    Description = line.Description
+                }).ToList()
+            };
+            voucher.Posting = posting;
+            var entry = account.AssessLateFee(
+                installment,
+                schedule.LateFeePercent.Value,
+                installment.Id,
+                posting.Id,
+                actor.UserId.Value,
+                posting.PostedAt);
+            db.JournalVouchers.Add(voucher);
+            db.LoanAccountSubledgerEntries.Add(entry);
+            await db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+            return Ok(ToResponse(application));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(exception.Message);
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation
+            })
+        {
+            return Conflict("This late fee has already been assessed.");
+        }
+        catch (Exception exception) when (IsSerializationFailure(exception))
+        {
+            return Conflict("The loan changed concurrently. Refresh and try again.");
+        }
+    }
+
+    [HttpPost("{id:guid}/repayment-schedules/installments/{installmentId:guid}/accrue-interest")]
+    [Authorize(Policy = PermissionCodes.LoanApplicationInterestAccrualAccess)]
+    public async Task<ActionResult<LoanApplicationResponse>> AccrueScheduledInterest(
+        Guid id,
+        Guid installmentId,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!actor.UserId.HasValue) return Unauthorized();
+
+        await using var transaction = await BeginSerializableTransactionAsync(cancellationToken);
+        try
+        {
+            var application = await LoadApplicationForDisbursement(id, cancellationToken);
+            if (application is null) return NotFound();
+            var account = application.LoanAccount;
+            var schedule = application.RepaymentSchedule;
+            var installment = schedule?.Installments.SingleOrDefault(x => x.Id == installmentId);
+            if (account is null || schedule is null || installment is null)
+            {
+                return NotFound("The loan account or scheduled installment was not found.");
+            }
+            if (account.Status != LoanAccountStatus.Active)
+            {
+                return Conflict("Interest can only be accrued on an active loan account.");
+            }
+            if (installment.DueDate > DateOnly.FromDateTime(DateTime.UtcNow))
+            {
+                return Conflict("Scheduled interest can only be accrued on or after the installment due date.");
+            }
+            if (!await db.AccountingPeriods.AnyAsync(
+                    period => !period.IsClosed &&
+                              period.StartDate <= installment.DueDate &&
+                              period.EndDate >= installment.DueDate,
+                    cancellationToken))
+            {
+                return Conflict("The installment due date must fall within an open accounting period.");
+            }
+            if (!account.LoanReceivableAccountId.HasValue ||
+                !account.InterestIncomeAccountId.HasValue)
+            {
+                return Conflict("The loan account does not have receivable and interest-income mappings.");
+            }
+            var existingEntry = account.SubledgerEntries
+                .SingleOrDefault(x => x.RepaymentInstallmentId == installmentId);
+            if (existingEntry is not null)
+            {
+                return Ok(ToResponse(application));
+            }
+            if (installment.InterestAmount <= 0)
+            {
+                return Conflict("This installment has no scheduled interest.");
+            }
+
+            var voucherId = Guid.NewGuid();
+            var postingId = Guid.NewGuid();
+            var description = $"Loan interest accrual {application.ApplicationNumber} installment {installment.InstallmentNumber}";
+            var lines = new[]
+            {
+                new JournalVoucherLine
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationId = application.OrganizationId,
+                    JournalVoucherId = voucherId,
+                    ChartOfAccountId = account.LoanReceivableAccountId.Value,
+                    Side = JournalEntrySide.Debit,
+                    Amount = installment.InterestAmount,
+                    Description = description
+                },
+                new JournalVoucherLine
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationId = application.OrganizationId,
+                    JournalVoucherId = voucherId,
+                    ChartOfAccountId = account.InterestIncomeAccountId.Value,
+                    Side = JournalEntrySide.Credit,
+                    Amount = installment.InterestAmount,
+                    Description = description
+                }
+            };
+            var voucher = new JournalVoucher
+            {
+                Id = voucherId,
+                OrganizationId = application.OrganizationId,
+                BranchId = account.BranchId,
+                TransactionDate = installment.DueDate,
+                Description = description,
+                Reference = $"LNA-{account.Id:N}".ToUpperInvariant(),
+                CurrencyCode = account.CurrencyCode,
+                Status = JournalVoucherStatus.Posted,
+                CreatedById = actor.UserId.Value,
+                Lines = lines
+            };
+            var posting = new JournalPosting
+            {
+                Id = postingId,
+                OrganizationId = application.OrganizationId,
+                BranchId = account.BranchId,
+                JournalVoucherId = voucherId,
+                PostingDate = installment.DueDate,
+                PostedAt = DateTimeOffset.UtcNow,
+                PostedById = actor.UserId.Value,
+                IdempotencyKey = installment.Id,
+                Entries = lines.Select(line => new JournalLedgerEntry
+                {
+                    OrganizationId = application.OrganizationId,
+                    BranchId = account.BranchId,
+                    JournalPostingId = postingId,
+                    JournalVoucherLineId = line.Id,
+                    ChartOfAccountId = line.ChartOfAccountId,
+                    Side = line.Side,
+                    Amount = line.Amount,
+                    Description = line.Description
+                }).ToList()
+            };
+            voucher.Posting = posting;
+            var entry = account.AccrueScheduledInterest(
+                installment,
+                installment.Id,
+                posting.Id,
+                actor.UserId.Value,
+                posting.PostedAt);
+            db.JournalVouchers.Add(voucher);
+            db.LoanAccountSubledgerEntries.Add(entry);
+            await db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+            return Ok(ToResponse(application));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(exception.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The loan changed while interest was being accrued. Reload and try again.");
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation
+            })
+        {
+            return Conflict("This installment interest has already been accrued.");
+        }
+        catch (Exception exception) when (IsSerializationFailure(exception))
+        {
+            return Conflict("The loan changed concurrently. Refresh and try again.");
+        }
+    }
+
     [HttpPost("{id:guid}/repayment-entries")]
     [Authorize(Policy = PermissionCodes.LoanApplicationRepaymentAccess)]
     public async Task<ActionResult<LoanApplicationResponse>> RecordRepaymentEntry(
@@ -906,6 +1279,20 @@ public sealed class LoanApplicationsController(
         if (string.IsNullOrWhiteSpace(request.Notes) || request.Notes.Trim().Length > 1000)
         {
             return BadRequest("Repayment notes are required and cannot exceed 1000 characters.");
+        }
+        if (!request.FundingAccountId.HasValue)
+        {
+            return BadRequest("A repayment funding account is required.");
+        }
+        if (request.Channel == LoanRepaymentChannel.TellerCash && !request.TellerSessionId.HasValue)
+        {
+            return BadRequest("A teller session is required for teller-cash repayments.");
+        }
+        if (request.Channel == LoanRepaymentChannel.BankTransfer &&
+            (string.IsNullOrWhiteSpace(request.BankTransferReference) ||
+             request.BankTransferReference.Trim().Length > 200))
+        {
+            return BadRequest("A bank transfer reference is required and cannot exceed 200 characters.");
         }
 
         var application = await db.LoanApplications.AsSplitQuery()
@@ -937,7 +1324,11 @@ public sealed class LoanApplicationsController(
                 request.IdempotencyKey,
                 actor.UserId.Value,
                 DateTimeOffset.UtcNow,
-                request.Notes);
+                request.Notes,
+                request.Channel,
+                request.FundingAccountId,
+                request.TellerSessionId,
+                request.BankTransferReference);
         }
         catch (InvalidOperationException exception)
         {
@@ -971,49 +1362,183 @@ public sealed class LoanApplicationsController(
             return BadRequest("Receipt evidence notes are required and cannot exceed 1000 characters.");
         }
 
-        var application = await db.LoanApplications.AsSplitQuery()
-            .Include(x => x.EligibilityAssessments)
-            .Include(x => x.LoanProductPolicyVersion)
-            .Include(x => x.Approvals)
-            .Include(x => x.Guarantors)
-            .Include(x => x.Collateral)
-            .Include(x => x.Sanction)
-            .Include(x => x.DisbursementRecord)
-            .Include(x => x.LoanAccount)
-                .ThenInclude(account => account!.SubledgerEntries)
-            .Include(x => x.DisbursementRequests)
-            .Include(x => x.RepaymentSchedule)
-                .ThenInclude(x => x!.Installments)
-                    .ThenInclude(x => x.RepaymentEntries)
-                        .ThenInclude(x => x.ReceiptConfirmation)
-            .Include(x => x.RestructuringRequests)
-                .ThenInclude(x => x.Assessment)
-            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (application is null) return NotFound();
-
+        await using var transaction = await BeginSerializableTransactionAsync(cancellationToken);
         try
         {
+            var application = await LoadApplicationForDisbursement(id, cancellationToken);
+            if (application is null) return NotFound();
+            var account = application.LoanAccount;
+            var entry = application.RepaymentSchedule?.Installments
+                .SelectMany(x => x.RepaymentEntries)
+                .SingleOrDefault(x => x.Id == entryId);
+            var installment = application.RepaymentSchedule?.Installments
+                .SingleOrDefault(x => x.RepaymentEntries.Any(y => y.Id == entryId));
+            if (account is null || entry is null || installment is null)
+            {
+                return NotFound("The loan account or repayment entry was not found.");
+            }
+            if (entry.ReceiptConfirmation is not null)
+            {
+                return Ok(ToResponse(application));
+            }
+            if (!entry.FundingAccountId.HasValue ||
+                !account.LoanReceivableAccountId.HasValue)
+            {
+                return Conflict("The repayment and loan account require valid funding and receivable accounts.");
+            }
+            if (!await db.AccountingPeriods.AnyAsync(
+                    period => !period.IsClosed &&
+                              period.StartDate <= entry.PaymentDate &&
+                              period.EndDate >= entry.PaymentDate,
+                    cancellationToken))
+            {
+                return Conflict("The repayment date must fall within an open accounting period.");
+            }
+            if (entry.Channel == LoanRepaymentChannel.TellerCash)
+            {
+                if (!entry.TellerSessionId.HasValue)
+                {
+                    return Conflict("A teller session is required for teller-cash repayment.");
+                }
+                var session = await db.TellerSessions
+                    .Include(x => x.BranchBusinessDay)
+                        .ThenInclude(x => x!.Branch)
+                    .SingleOrDefaultAsync(x => x.Id == entry.TellerSessionId.Value, cancellationToken);
+                if (session is null ||
+                    session.IsClosed ||
+                    session.BranchBusinessDay?.IsClosed != false ||
+                    session.BranchBusinessDay.Branch?.IsActive != true ||
+                    session.BranchBusinessDay.Branch.CashAccountId != entry.FundingAccountId ||
+                    !string.Equals(session.CurrencyCode, account.CurrencyCode, StringComparison.Ordinal))
+                {
+                    return Conflict("The teller session, branch cash account, and repayment currency must remain active.");
+                }
+            }
+            var fundingAccount = await db.ChartOfAccounts.SingleOrDefaultAsync(
+                x => x.Id == entry.FundingAccountId.Value &&
+                     x.AccountType == ChartAccountType.Asset &&
+                     x.IsActive &&
+                     x.AllowDirectPosting,
+                cancellationToken);
+            var receivableAccount = await db.ChartOfAccounts.SingleOrDefaultAsync(
+                x => x.Id == account.LoanReceivableAccountId.Value &&
+                     x.AccountType == ChartAccountType.Asset &&
+                     x.IsActive &&
+                     x.AllowDirectPosting,
+                cancellationToken);
+            if (fundingAccount is null || receivableAccount is null)
+            {
+                return Conflict("The repayment funding and loan receivable accounts must be active posting-enabled assets.");
+            }
+            if (entry.Channel == LoanRepaymentChannel.BankTransfer &&
+                (string.IsNullOrWhiteSpace(entry.BankTransferReference) ||
+                 await db.Branches.AnyAsync(x => x.CashAccountId == entry.FundingAccountId.Value, cancellationToken)))
+            {
+                return Conflict("A bank repayment must use a bank asset account and transfer reference.");
+            }
+
             application.ConfirmRepaymentEntryReceipt(
                 entryId,
                 actor.UserId.Value,
                 DateTimeOffset.UtcNow,
                 request.EvidenceNotes);
+
+            var voucherId = Guid.NewGuid();
+            var postingId = Guid.NewGuid();
+            var description = $"Loan repayment {application.ApplicationNumber} installment {installment.InstallmentNumber}";
+            var lines = new[]
+            {
+                new JournalVoucherLine
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationId = application.OrganizationId,
+                    JournalVoucherId = voucherId,
+                    ChartOfAccountId = entry.FundingAccountId.Value,
+                    Side = JournalEntrySide.Debit,
+                    Amount = entry.Amount,
+                    Description = description
+                },
+                new JournalVoucherLine
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationId = application.OrganizationId,
+                    JournalVoucherId = voucherId,
+                    ChartOfAccountId = account.LoanReceivableAccountId.Value,
+                    Side = JournalEntrySide.Credit,
+                    Amount = entry.Amount,
+                    Description = description
+                }
+            };
+            var voucher = new JournalVoucher
+            {
+                Id = voucherId,
+                OrganizationId = application.OrganizationId,
+                BranchId = account.BranchId,
+                TransactionDate = entry.PaymentDate,
+                Description = description,
+                Reference = entry.Channel == LoanRepaymentChannel.BankTransfer
+                    ? entry.BankTransferReference
+                    : $"TELLER-{entry.TellerSessionId:N}".ToUpperInvariant(),
+                CurrencyCode = account.CurrencyCode,
+                Status = JournalVoucherStatus.Posted,
+                CreatedById = actor.UserId.Value,
+                Lines = lines
+            };
+            var posting = new JournalPosting
+            {
+                Id = postingId,
+                OrganizationId = application.OrganizationId,
+                BranchId = account.BranchId,
+                JournalVoucherId = voucherId,
+                PostingDate = entry.PaymentDate,
+                PostedAt = DateTimeOffset.UtcNow,
+                PostedById = actor.UserId.Value,
+                IdempotencyKey = entry.IdempotencyKey,
+                Entries = lines.Select(line => new JournalLedgerEntry
+                {
+                    OrganizationId = application.OrganizationId,
+                    BranchId = account.BranchId,
+                    JournalPostingId = postingId,
+                    JournalVoucherLineId = line.Id,
+                    ChartOfAccountId = line.ChartOfAccountId,
+                    Side = line.Side,
+                    Amount = line.Amount,
+                    Description = line.Description
+                }).ToList()
+            };
+            voucher.Posting = posting;
+            var subledgerEntry = account.ApplyConfirmedRepayment(
+                entry,
+                installment,
+                posting.Id,
+                actor.UserId.Value,
+                posting.PostedAt);
+            db.JournalVouchers.Add(voucher);
+            db.LoanAccountSubledgerEntries.Add(subledgerEntry);
+            await db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+            return Ok(ToResponse(application));
         }
         catch (InvalidOperationException exception)
         {
             return Conflict(exception.Message);
         }
-
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
         catch (DbUpdateConcurrencyException)
         {
-            return Conflict("The application changed while the receipt was being confirmed. Reload and try again.");
+            return Conflict("The repayment changed while receipt was being confirmed. Reload and try again.");
         }
-
-        return Ok(ToResponse(application));
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation
+            })
+        {
+            return Conflict("This repayment has already been posted.");
+        }
+        catch (Exception exception) when (IsSerializationFailure(exception))
+        {
+            return Conflict("The repayment changed concurrently. Refresh and try again.");
+        }
     }
 
     [HttpPost("{id:guid}/restructuring-requests")]
@@ -1133,6 +1658,273 @@ public sealed class LoanApplicationsController(
         }
 
         return Ok(ToResponse(application));
+    }
+
+    [HttpPost("{id:guid}/restructuring-requests/{requestId:guid}/approve")]
+    [Authorize(Policy = PermissionCodes.LoanApplicationRestructuringApprovalAccess)]
+    public async Task<ActionResult<LoanApplicationResponse>> ApproveRestructuringRequest(
+        Guid id,
+        Guid requestId,
+        LoanApplicationRestructuringApprovalRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!actor.UserId.HasValue) return Unauthorized();
+        if (request.ReplacementPrincipalAmount <= 0 ||
+            request.ReplacementTermMonths <= 0 ||
+            request.EffectiveDate == default ||
+            string.IsNullOrWhiteSpace(request.ApprovalNotes) ||
+            request.ApprovalNotes.Trim().Length > 1000)
+        {
+            return BadRequest("Replacement principal, positive term, effective date, and approval notes are required.");
+        }
+
+        await using var transaction = await BeginSerializableTransactionAsync(cancellationToken);
+        try
+        {
+            var application = await LoadApplicationForDisbursement(id, cancellationToken);
+            if (application is null) return NotFound();
+            application.ApproveRestructuringRequest(
+                requestId,
+                request.ReplacementPrincipalAmount,
+                request.ReplacementTermMonths,
+                request.EffectiveDate,
+                actor.UserId.Value,
+                DateTimeOffset.UtcNow,
+                request.ApprovalNotes);
+            await db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+            return Ok(ToResponse(application));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(exception.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The restructuring request changed while it was being approved. Reload and try again.");
+        }
+        catch (Exception exception) when (IsSerializationFailure(exception))
+        {
+            return Conflict("The restructuring request changed concurrently. Refresh and try again.");
+        }
+    }
+
+    [HttpPost("{id:guid}/lifecycle-actions")]
+    [Authorize(Policy = PermissionCodes.LoanApplicationLifecycleAccess)]
+    public async Task<ActionResult<LoanApplicationResponse>> RecordLifecycleAction(
+        Guid id,
+        LoanAccountLifecycleActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!actor.UserId.HasValue) return Unauthorized();
+        if (request.IdempotencyKey == Guid.Empty ||
+            request.Amount <= 0 ||
+            request.EffectiveDate == default ||
+            string.IsNullOrWhiteSpace(request.Notes) ||
+            request.Notes.Trim().Length > 1000)
+        {
+            return BadRequest("A lifecycle key, positive amount, effective date, and notes are required.");
+        }
+
+        var application = await LoadApplicationForDisbursement(id, cancellationToken);
+        if (application is null) return NotFound();
+        try
+        {
+            application.RecordLifecycleAction(
+                request.Type,
+                request.Amount,
+                request.EffectiveDate,
+                request.FundingAccountId,
+                request.IdempotencyKey,
+                actor.UserId.Value,
+                DateTimeOffset.UtcNow,
+                request.Notes);
+            await db.SaveChangesAsync(cancellationToken);
+            return Ok(ToResponse(application));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(exception.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The loan changed while the lifecycle action was being recorded.");
+        }
+    }
+
+    [HttpPost("{id:guid}/lifecycle-actions/{actionId:guid}/approve")]
+    [Authorize(Policy = PermissionCodes.LoanApplicationLifecycleAccess)]
+    public async Task<ActionResult<LoanApplicationResponse>> ApproveLifecycleAction(
+        Guid id,
+        Guid actionId,
+        LoanAccountLifecycleActionApprovalRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!actor.UserId.HasValue) return Unauthorized();
+        if (string.IsNullOrWhiteSpace(request.ApprovalNotes) ||
+            request.ApprovalNotes.Trim().Length > 1000)
+        {
+            return BadRequest("Lifecycle approval notes are required.");
+        }
+
+        await using var transaction = await BeginSerializableTransactionAsync(cancellationToken);
+        try
+        {
+            var application = await LoadApplicationForDisbursement(id, cancellationToken);
+            if (application is null) return NotFound();
+            var account = application.LoanAccount;
+            var action = application.LifecycleActions.SingleOrDefault(x => x.Id == actionId);
+            if (account is null || action is null)
+            {
+                return NotFound("The loan account or lifecycle action was not found.");
+            }
+            if (!await db.AccountingPeriods.AnyAsync(
+                    period => !period.IsClosed &&
+                              period.StartDate <= action.EffectiveDate &&
+                              period.EndDate >= action.EffectiveDate,
+                    cancellationToken))
+            {
+                return Conflict("The lifecycle effective date must fall within an open accounting period.");
+            }
+            if (!account.LoanReceivableAccountId.HasValue)
+            {
+                return Conflict("The loan receivable account is required.");
+            }
+
+            Guid postingAccountId;
+            if (action.Type == LoanAccountLifecycleActionType.WriteOff)
+            {
+                if (!account.WriteOffExpenseAccountId.HasValue)
+                {
+                    return Conflict("The write-off expense account is required.");
+                }
+                postingAccountId = account.WriteOffExpenseAccountId.Value;
+            }
+            else
+            {
+                if (!action.FundingAccountId.HasValue)
+                {
+                    return Conflict("A funding account is required.");
+                }
+                postingAccountId = action.FundingAccountId.Value;
+            }
+            var postingAccount = await db.ChartOfAccounts.SingleOrDefaultAsync(
+                account => account.Id == postingAccountId &&
+                           account.IsActive &&
+                           account.AllowDirectPosting,
+                cancellationToken);
+            var receivableAccount = await db.ChartOfAccounts.SingleOrDefaultAsync(
+                receivable => receivable.Id == account.LoanReceivableAccountId!.Value &&
+                              receivable.AccountType == ChartAccountType.Asset &&
+                              receivable.IsActive &&
+                              receivable.AllowDirectPosting,
+                cancellationToken);
+            if (postingAccount is null || receivableAccount is null)
+            {
+                return Conflict("The lifecycle posting accounts must be active and posting-enabled.");
+            }
+
+            application.ApproveLifecycleAction(
+                actionId,
+                actor.UserId.Value,
+                DateTimeOffset.UtcNow,
+                request.ApprovalNotes);
+
+            var voucherId = Guid.NewGuid();
+            var postingId = Guid.NewGuid();
+            var debitAccountId = action.Type == LoanAccountLifecycleActionType.WriteOff
+                ? account.WriteOffExpenseAccountId!.Value
+                : action.FundingAccountId!.Value;
+            var description = $"Loan {action.Type} {application.ApplicationNumber}";
+            var lines = new[]
+            {
+                new JournalVoucherLine
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationId = application.OrganizationId,
+                    JournalVoucherId = voucherId,
+                    ChartOfAccountId = debitAccountId,
+                    Side = JournalEntrySide.Debit,
+                    Amount = action.Amount,
+                    Description = description
+                },
+                new JournalVoucherLine
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationId = application.OrganizationId,
+                    JournalVoucherId = voucherId,
+                    ChartOfAccountId = account.LoanReceivableAccountId.Value,
+                    Side = JournalEntrySide.Credit,
+                    Amount = action.Amount,
+                    Description = description
+                }
+            };
+            var voucher = new JournalVoucher
+            {
+                Id = voucherId,
+                OrganizationId = application.OrganizationId,
+                BranchId = account.BranchId,
+                TransactionDate = action.EffectiveDate,
+                Description = description,
+                Reference = $"LN-{action.Id:N}".ToUpperInvariant(),
+                CurrencyCode = account.CurrencyCode,
+                Status = JournalVoucherStatus.Posted,
+                CreatedById = actor.UserId.Value,
+                Lines = lines
+            };
+            var posting = new JournalPosting
+            {
+                Id = postingId,
+                OrganizationId = application.OrganizationId,
+                BranchId = account.BranchId,
+                JournalVoucherId = voucherId,
+                PostingDate = action.EffectiveDate,
+                PostedAt = DateTimeOffset.UtcNow,
+                PostedById = actor.UserId.Value,
+                IdempotencyKey = action.IdempotencyKey,
+                Entries = lines.Select(line => new JournalLedgerEntry
+                {
+                    OrganizationId = application.OrganizationId,
+                    BranchId = account.BranchId,
+                    JournalPostingId = postingId,
+                    JournalVoucherLineId = line.Id,
+                    ChartOfAccountId = line.ChartOfAccountId,
+                    Side = line.Side,
+                    Amount = line.Amount,
+                    Description = line.Description
+                }).ToList()
+            };
+            voucher.Posting = posting;
+            var subledgerEntry = account.ApplyLifecycleAction(
+                action,
+                posting.Id,
+                actor.UserId.Value,
+                posting.PostedAt);
+            db.JournalVouchers.Add(voucher);
+            db.LoanAccountSubledgerEntries.Add(subledgerEntry);
+            await db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+            return Ok(ToResponse(application));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(exception.Message);
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation
+            })
+        {
+            return Conflict("This lifecycle action has already been posted.");
+        }
+        catch (Exception exception) when (IsSerializationFailure(exception))
+        {
+            return Conflict("The loan changed concurrently. Refresh and try again.");
+        }
     }
 
     [HttpPost("{id:guid}/submit")]
@@ -1507,15 +2299,22 @@ public sealed class LoanApplicationsController(
                         (!excludedDisbursementRequestId.HasValue ||
                          x.Id != excludedDisbursementRequestId.Value))
             .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+        var confirmedTellerRepayments = await db.LoanApplicationRepaymentEntries
+            .Where(x => x.TellerSessionId == session.Id &&
+                        x.Channel == LoanRepaymentChannel.TellerCash)
+            .Where(x => db.LoanApplicationRepaymentReceiptConfirmations
+                .Any(confirmation => confirmation.RepaymentEntryId == x.Id))
+            .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
 
         return session.OpeningCash +
                incomingTransfers -
                acceptedOutgoingTransfers +
-               postedDepositCash -
-               postedLoanDisbursements -
-               pendingOutgoingTransfers -
-               pendingWithdrawals -
-               pendingLoanDisbursements;
+               postedDepositCash
+               - postedLoanDisbursements
+               + confirmedTellerRepayments
+               - pendingOutgoingTransfers
+               - pendingWithdrawals
+               - pendingLoanDisbursements;
     }
 
     private static bool MatchesDisbursementRequest(
@@ -1679,9 +2478,20 @@ public sealed class LoanApplicationsController(
                                         entry.ReceiptConfirmation.Id,
                                         entry.ReceiptConfirmation.ConfirmedByUserId,
                                         entry.ReceiptConfirmation.ConfirmedAt,
-                                        entry.ReceiptConfirmation.EvidenceNotes)))
-                            .ToList()))
-                    .ToList()),
+                                        entry.ReceiptConfirmation.EvidenceNotes),
+                                entry.Channel,
+                                entry.FundingAccountId,
+                                entry.TellerSessionId,
+                                entry.BankTransferReference))
+                            .ToList(),
+                        x.InterestAmount,
+                        x.LateFeeAmount))
+                    .ToList(),
+                application.RepaymentSchedule.TotalInterest,
+                application.RepaymentSchedule.TermMonths,
+                application.RepaymentSchedule.GracePeriodDays,
+                application.RepaymentSchedule.PolicyGenerated,
+                application.RepaymentSchedule.LateFeePercent),
         application.RestructuringRequests
             .OrderBy(x => x.RequestedAt)
             .Select(request => new LoanApplicationRestructuringRequestResponse(
@@ -1696,7 +2506,14 @@ public sealed class LoanApplicationsController(
                         request.Assessment.Id,
                         request.Assessment.AssessmentNotes,
                         request.Assessment.AssessedByUserId,
-                        request.Assessment.AssessedAt)))
+                        request.Assessment.AssessedAt),
+                    request.Status,
+                    request.ReplacementPrincipalAmount,
+                    request.ReplacementTermMonths,
+                    request.EffectiveDate,
+                    request.ApprovedByUserId,
+                    request.ApprovedAt,
+                    request.ApprovalNotes))
             .ToList(),
         application.CreatedAt,
         application.BranchId,
@@ -1752,7 +2569,30 @@ public sealed class LoanApplicationsController(
                 x.JournalPostingId,
                 x.PostedByUserId,
                 x.PostedAt,
-                x.Notes))
+                x.Notes,
+                x.RepaymentInstallmentId))
+            .ToList(),
+        account.LoanReceivableAccountId,
+        account.InterestIncomeAccountId,
+        account.ProcessingFeeIncomeAccountId,
+        account.LateFeeIncomeAccountId,
+        account.WriteOffExpenseAccountId,
+        account.LifecycleActions
+            .OrderBy(x => x.RequestedAt)
+            .Select(x => new LoanAccountLifecycleActionResponse(
+                x.Id,
+                x.Type,
+                x.Amount,
+                x.EffectiveDate,
+                x.FundingAccountId,
+                x.Status,
+                x.Notes,
+                x.RequestedByUserId,
+                x.RequestedAt,
+                x.ApprovedByUserId,
+                x.ApprovedAt,
+                x.ApprovalNotes,
+                x.JournalPostingId))
             .ToList());
 
     private Task<LoanProductPolicyVersion?> GetEffectivePolicyVersionAsync(

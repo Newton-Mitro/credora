@@ -189,6 +189,18 @@ builder.Services.AddAuthorization(options =>
             .RequireClaim("permission", PermissionCodes.CustomerRead)
             .RequireAssertion(context => context.User.FindAll("permission")
                 .Any(claim => claim.Value is PermissionCodes.LoanProductRead or PermissionCodes.LoanProductManage)));
+    options.AddPolicy(PermissionCodes.LoanApplicationRestructuringApprovalAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.LoanApplicationApproveRestructuring)
+            .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead));
+    options.AddPolicy(PermissionCodes.LoanApplicationLifecycleAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.LoanApplicationManageLifecycle)
+            .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead));
     options.AddPolicy(PermissionCodes.LoanApplicationSubmitAccess, policy =>
         policy.RequireAuthenticatedUser()
             .RequireClaim("organization_id")
@@ -253,6 +265,18 @@ builder.Services.AddAuthorization(options =>
             .RequireClaim("permission", PermissionCodes.CustomerRead)
             .RequireAssertion(context => context.User.FindAll("permission")
                 .Any(claim => claim.Value is PermissionCodes.LoanProductRead or PermissionCodes.LoanProductManage)));
+    options.AddPolicy(PermissionCodes.LoanApplicationInterestAccrualAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.LoanApplicationAccrueInterest)
+            .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead));
+    options.AddPolicy(PermissionCodes.LoanApplicationLateFeeAssessmentAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.LoanApplicationAssessLateFee)
+            .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead));
     options.AddPolicy(PermissionCodes.LoanApplicationRepaymentConfirmationAccess, policy =>
         policy.RequireAuthenticatedUser()
             .RequireClaim("organization_id")

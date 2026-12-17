@@ -23,6 +23,7 @@ import {
   LoanAccountSubledgerEntryType,
   LoanDisbursementChannel,
   LoanDisbursementRequestStatus,
+  LoanRepaymentChannel,
   LoanApplicationGuarantorPayload,
   LoanApplicationPayload,
   LoanApplicationRepaymentEntryPayload,
@@ -30,6 +31,8 @@ import {
   LoanApplicationRepaymentReceiptConfirmationPayload,
   LoanApplicationRepaymentSchedulePayload,
   LoanApplicationRestructuringAssessmentPayload,
+  LoanApplicationRestructuringStatus,
+  LoanApplicationRestructuringApprovalPayload,
   LoanApplicationRestructuringRequestPayload,
   LoanApplicationSanctionPayload,
   LoanApplicationStatus,
@@ -150,6 +153,9 @@ export class LoanApplicationsPageComponent {
   protected readonly canAssessRestructuringRequestPermission = computed(() =>
     this.auth.hasActiveOrganizationPermission('loan-applications.assess-restructuring-request'),
   );
+  protected readonly canApproveRestructuringPermission = computed(() =>
+    this.auth.hasActiveOrganizationPermission('loan-applications.approve-restructuring'),
+  );
   protected readonly canReadCustomers = computed(() =>
     this.auth.hasActiveOrganizationPermission('customers.read'),
   );
@@ -205,6 +211,10 @@ export class LoanApplicationsPageComponent {
     this.canAssessRestructuringRequestPermission() && this.canReadApplications() &&
       this.canReadCustomers() && this.canAccessLoanProducts(),
   );
+  protected readonly canApproveRestructuring = computed(() =>
+    this.canApproveRestructuringPermission() && this.canReadApplications() &&
+      this.canReadCustomers() && this.canAccessLoanProducts(),
+  );
   protected readonly applications = signal<LoanApplication[]>([]);
   protected readonly customers = signal<CustomerSummary[]>([]);
   protected readonly loanProducts = signal<LoanProduct[]>([]);
@@ -233,6 +243,7 @@ export class LoanApplicationsPageComponent {
       businessDate: string;
       currencyCode: string;
       availableCash: number;
+      cashAccountId: string | null;
     }[];
     bankAccounts: { id: string; code: string; name: string }[];
   } | null>(null);
@@ -246,10 +257,13 @@ export class LoanApplicationsPageComponent {
   protected readonly recordingRepaymentApplicationId = signal<string | null>(null);
   protected readonly receiptConfirmationEntryId = signal<string | null>(null);
   protected readonly confirmingReceiptApplicationId = signal<string | null>(null);
+  protected readonly assessingLateFeeApplicationId = signal<string | null>(null);
   protected readonly restructuringRequestFormApplicationId = signal<string | null>(null);
   protected readonly recordingRestructuringRequestApplicationId = signal<string | null>(null);
   protected readonly restructuringAssessmentFormRequestId = signal<string | null>(null);
   protected readonly assessingRestructuringRequestApplicationId = signal<string | null>(null);
+  protected readonly restructuringApprovalFormRequestId = signal<string | null>(null);
+  protected readonly approvingRestructuringRequestApplicationId = signal<string | null>(null);
   protected readonly editingApplicationId = signal<string | null>(null);
   protected readonly pageError = signal<string | null>(null);
   protected readonly customerError = signal<string | null>(null);
@@ -278,6 +292,10 @@ export class LoanApplicationsPageComponent {
       label: `${account.code} — ${account.name}`,
     })),
   );
+  protected readonly repaymentChannelOptions: SelectFieldOption[] = [
+    { value: LoanRepaymentChannel.TellerCash, label: 'Teller cash' },
+    { value: LoanRepaymentChannel.BankTransfer, label: 'Bank transfer' },
+  ];
   protected repaymentScheduleDraft = this.emptyRepaymentScheduleDraft();
   protected repaymentDraft = this.emptyRepaymentDraft();
   protected receiptConfirmationDraft: LoanApplicationRepaymentReceiptConfirmationPayload = {
@@ -287,6 +305,8 @@ export class LoanApplicationsPageComponent {
     this.emptyRestructuringRequestDraft();
   protected restructuringAssessmentDraft: LoanApplicationRestructuringAssessmentPayload =
     this.emptyRestructuringAssessmentDraft();
+  protected restructuringApprovalDraft: LoanApplicationRestructuringApprovalPayload =
+    this.emptyRestructuringApprovalDraft();
   protected assessmentDraft: {
     decision: LoanEligibilityDecision | null;
     notes: string;
@@ -356,6 +376,7 @@ export class LoanApplicationsPageComponent {
       this.repaymentDraft = this.emptyRepaymentDraft();
       this.receiptConfirmationEntryId.set(null);
       this.confirmingReceiptApplicationId.set(null);
+      this.assessingLateFeeApplicationId.set(null);
       this.receiptConfirmationDraft = { evidenceNotes: '' };
       this.restructuringRequestFormApplicationId.set(null);
       this.recordingRestructuringRequestApplicationId.set(null);
@@ -692,8 +713,14 @@ export class LoanApplicationsPageComponent {
       amount: this.outstandingPrincipal(firstInstallment),
       paymentDate: this.localDateToday(),
       notes: '',
+      channel: LoanRepaymentChannel.BankTransfer,
+      fundingAccountId: null,
+      tellerSessionId: null,
+      bankTransferReference: '',
       idempotencyKey: crypto.randomUUID(),
     };
+    this.disbursementOptions.set(null);
+    this.loadDisbursementOptions(application.id);
     this.clearMessages();
   }
 
@@ -707,10 +734,20 @@ export class LoanApplicationsPageComponent {
     };
   }
 
+  protected selectRepaymentTellerSession(sessionId: string): void {
+    const session = (this.disbursementOptions()?.tellerSessions ?? [])
+      .find((item) => item.id === sessionId);
+    this.repaymentDraft = {
+      ...this.repaymentDraft,
+      tellerSessionId: sessionId,
+      fundingAccountId: session?.cashAccountId ?? null,
+    };
+  }
+
   protected outstandingPrincipal(installment: LoanApplicationRepaymentInstallment): number {
     return Math.max(
       0,
-      installment.principalAmount -
+      installment.principalAmount + (installment.interestAmount ?? 0) -
         installment.repaymentEntries.reduce((total, entry) => total + entry.amount, 0),
     );
   }
@@ -728,13 +765,17 @@ export class LoanApplicationsPageComponent {
 
   protected installmentDueStatus(
     installment: LoanApplicationRepaymentInstallment,
+    application: LoanApplication,
   ): 'receipt-confirmed' | 'overdue' | 'due-today' | 'upcoming' {
     if (this.remainingConfirmedPrincipal(installment).toFixed(4) === '0.0000') {
       return 'receipt-confirmed';
     }
 
     const today = this.localDateToday();
-    if (installment.dueDate < today) return 'overdue';
+    const overdueDate = new Date(`${installment.dueDate}T00:00:00Z`);
+    overdueDate.setUTCDate(overdueDate.getUTCDate() + (application.repaymentSchedule?.gracePeriodDays ?? 0) + 1);
+    const overdueDateText = overdueDate.toISOString().slice(0, 10);
+    if (today >= overdueDateText) return 'overdue';
     if (installment.dueDate === today) return 'due-today';
     return 'upcoming';
   }
@@ -797,6 +838,20 @@ export class LoanApplicationsPageComponent {
       this.actionError.set('A payment date and repayment notes are required.');
       return;
     }
+    if (!this.repaymentDraft.fundingAccountId) {
+      this.actionError.set('Select a funding account for this repayment.');
+      return;
+    }
+    if (this.repaymentDraft.channel === LoanRepaymentChannel.TellerCash &&
+        !this.repaymentDraft.tellerSessionId) {
+      this.actionError.set('Select the receiving teller session.');
+      return;
+    }
+    if (this.repaymentDraft.channel === LoanRepaymentChannel.BankTransfer &&
+        !this.repaymentDraft.bankTransferReference.trim()) {
+      this.actionError.set('Enter the bank transfer reference.');
+      return;
+    }
 
     const generation = this.organizationGeneration;
     const payload: LoanApplicationRepaymentEntryPayload = {
@@ -805,6 +860,10 @@ export class LoanApplicationsPageComponent {
       amount,
       paymentDate: this.repaymentDraft.paymentDate,
       notes: this.repaymentDraft.notes.trim(),
+      channel: this.repaymentDraft.channel,
+      fundingAccountId: this.repaymentDraft.fundingAccountId,
+      tellerSessionId: this.repaymentDraft.tellerSessionId,
+      bankTransferReference: this.repaymentDraft.bankTransferReference.trim() || null,
     };
     this.actionError.set(null);
     this.successMessage.set(null);
@@ -821,7 +880,7 @@ export class LoanApplicationsPageComponent {
         this.applications.update((applications) =>
           applications.map((item) => item.id === recorded.id ? recorded : item));
         this.closeRepaymentForm();
-        this.successMessage.set('Repayment entry recorded for tracking only. This does not confirm receipt or process funds.');
+        this.successMessage.set('Repayment entry recorded. Confirm receipt separately to post funds and reduce the loan account.');
       },
       error: (error: unknown) => {
         if (generation === this.organizationGeneration) this.actionError.set(this.describeError(error));
@@ -845,6 +904,31 @@ export class LoanApplicationsPageComponent {
     this.receiptConfirmationEntryId.set(entryId);
     this.receiptConfirmationDraft = { evidenceNotes: '' };
     this.clearMessages();
+  }
+
+  protected assessLateFee(application: LoanApplication, installment: LoanApplicationRepaymentInstallment): void {
+    if (this.assessingLateFeeApplicationId()) return;
+    const generation = this.organizationGeneration;
+    this.actionError.set(null);
+    this.successMessage.set(null);
+    this.assessingLateFeeApplicationId.set(application.id);
+    this.api.assessLateFee(application.id, installment.id).pipe(
+      finalize(() => {
+        if (generation === this.organizationGeneration) {
+          this.assessingLateFeeApplicationId.set(null);
+        }
+      }),
+    ).subscribe({
+      next: (updated) => {
+        if (generation !== this.organizationGeneration) return;
+        this.applications.update((items) =>
+          items.map((item) => item.id === updated.id ? updated : item));
+        this.successMessage.set('Late fee assessed and posted.');
+      },
+      error: (error: unknown) => {
+        if (generation === this.organizationGeneration) this.actionError.set(this.describeError(error));
+      },
+    });
   }
 
   protected confirmRepaymentReceipt(
@@ -1036,6 +1120,73 @@ export class LoanApplicationsPageComponent {
   ): boolean {
     return application.restructuringRequests
       .some((request) => request.id === requestId && request.assessment === null);
+  }
+
+  protected toggleRestructuringApprovalForm(application: LoanApplication, requestId: string): void {
+    if (!this.canApproveRestructuring() || this.approvingRestructuringRequestApplicationId()) return;
+    if (this.restructuringApprovalFormRequestId() === requestId) {
+      this.restructuringApprovalFormRequestId.set(null);
+      return;
+    }
+    const request = application.restructuringRequests.find((item) => item.id === requestId);
+    if (!request?.assessment || request.status !== LoanApplicationRestructuringStatus.Pending) return;
+    this.restructuringApprovalFormRequestId.set(requestId);
+    this.restructuringApprovalDraft = {
+      replacementPrincipalAmount: application.loanAccount?.principalOutstanding ?? 0,
+      replacementTermMonths: application.repaymentSchedule?.termMonths ?? 0,
+      effectiveDate: this.localDateToday(),
+      approvalNotes: '',
+    };
+    this.clearMessages();
+  }
+
+  protected approveRestructuringRequest(
+    form: NgForm,
+    application: LoanApplication,
+    requestId: string,
+  ): void {
+    if (form.invalid || !this.canApproveRestructuring() ||
+        this.approvingRestructuringRequestApplicationId()) {
+      form.control.markAllAsTouched();
+      return;
+    }
+    const amount = Number(this.restructuringApprovalDraft.replacementPrincipalAmount);
+    const term = Number(this.restructuringApprovalDraft.replacementTermMonths);
+    if (!Number.isFinite(amount) || amount <= 0 ||
+        !Number.isInteger(term) || term <= 0 ||
+        !this.restructuringApprovalDraft.effectiveDate ||
+        !this.restructuringApprovalDraft.approvalNotes.trim()) {
+      this.actionError.set('Replacement principal, positive term, effective date, and approval notes are required.');
+      return;
+    }
+    const payload: LoanApplicationRestructuringApprovalPayload = {
+      replacementPrincipalAmount: amount,
+      replacementTermMonths: term,
+      effectiveDate: this.restructuringApprovalDraft.effectiveDate,
+      approvalNotes: this.restructuringApprovalDraft.approvalNotes.trim(),
+    };
+    const generation = this.organizationGeneration;
+    this.actionError.set(null);
+    this.successMessage.set(null);
+    this.approvingRestructuringRequestApplicationId.set(application.id);
+    this.api.approveRestructuringRequest(application.id, requestId, payload).pipe(
+      finalize(() => {
+        if (generation === this.organizationGeneration) {
+          this.approvingRestructuringRequestApplicationId.set(null);
+        }
+      }),
+    ).subscribe({
+      next: (updated) => {
+        if (generation !== this.organizationGeneration) return;
+        this.applications.update((items) =>
+          items.map((item) => item.id === updated.id ? updated : item));
+        this.restructuringApprovalFormRequestId.set(null);
+        this.successMessage.set('Restructuring approved; the replacement schedule and balance were applied.');
+      },
+      error: (error: unknown) => {
+        if (generation === this.organizationGeneration) this.actionError.set(this.describeError(error));
+      },
+    });
   }
 
   protected hasRestructuringForm(application: LoanApplication): boolean {
@@ -1751,8 +1902,22 @@ export class LoanApplicationsPageComponent {
     paymentDate: string;
     notes: string;
     idempotencyKey: string;
+    channel: LoanRepaymentChannel;
+    fundingAccountId: string | null;
+    tellerSessionId: string | null;
+    bankTransferReference: string;
   } {
-    return { installmentId: '', amount: null, paymentDate: '', notes: '', idempotencyKey: '' };
+    return {
+      installmentId: '',
+      amount: null,
+      paymentDate: '',
+      notes: '',
+      idempotencyKey: '',
+      channel: LoanRepaymentChannel.BankTransfer,
+      fundingAccountId: null,
+      tellerSessionId: null,
+      bankTransferReference: '',
+    };
   }
 
   private closeSecurityForm(): void {
@@ -1796,6 +1961,15 @@ export class LoanApplicationsPageComponent {
 
   private emptyRestructuringAssessmentDraft(): LoanApplicationRestructuringAssessmentPayload {
     return { assessmentNotes: '' };
+  }
+
+  private emptyRestructuringApprovalDraft(): LoanApplicationRestructuringApprovalPayload {
+    return {
+      replacementPrincipalAmount: 0,
+      replacementTermMonths: 0,
+      effectiveDate: '',
+      approvalNotes: '',
+    };
   }
 
   private closeRestructuringRequestForm(): void {

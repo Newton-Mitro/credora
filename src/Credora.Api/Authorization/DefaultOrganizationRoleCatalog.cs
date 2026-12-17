@@ -19,6 +19,8 @@ public static class DefaultOrganizationRoleCatalog
             PermissionCodes.TellerSessionsOpen,
             PermissionCodes.TellerSessionsClose,
             PermissionCodes.TellerSessionsTransfer,
+            PermissionCodes.LoanApplicationApproveRestructuring,
+            PermissionCodes.LoanApplicationManageLifecycle,
             PermissionCodes.ReportRead
         ]),
         new("TELLER_CASHIER", "Teller / Cashier",
@@ -48,6 +50,8 @@ public static class DefaultOrganizationRoleCatalog
             PermissionCodes.LoanApplicationSecurityCapture,
             PermissionCodes.LoanApplicationRecordDisbursement,
             PermissionCodes.LoanApplicationRecordRepaymentSchedule,
+            PermissionCodes.LoanApplicationAccrueInterest,
+            PermissionCodes.LoanApplicationAssessLateFee,
             PermissionCodes.LoanApplicationRecordRestructuringRequest
         ]),
         new("MEMBERSHIP_OFFICER", "Membership Officer",
@@ -94,6 +98,7 @@ public static class DefaultOrganizationRoleCatalog
             PermissionCodes.PaymentsRead,
             PermissionCodes.PaymentsRecord,
             PermissionCodes.PaymentsReconcile,
+            PermissionCodes.LoanApplicationApproveRestructuring,
             PermissionCodes.ReportRead,
             PermissionCodes.ReportExport
         ]),

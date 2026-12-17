@@ -531,18 +531,25 @@
                           <p class="m-0 text-sm font-semibold">{{ application.repaymentSchedule.currencyCode }} {{ application.repaymentSchedule.totalPrincipal.toFixed(4) }}</p>
                           <p class="mb-0 mt-1 text-xs text-muted">Recorded {{ application.repaymentSchedule.recordedAt | date:'medium' }} by {{ application.repaymentSchedule.recordedByUserId }}</p>
                           <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ application.repaymentSchedule.notes }}</p>
-                          <p class="mb-0 mt-3 text-xs text-muted">Overdue means the installment date has passed and its scheduled principal is not fully covered by separate staff-confirmed receipt records. Unconfirmed tracking entries do not reduce this balance. Confirmation is manual; no external payment source is connected. Zero-day grace period; no penalties.</p>
+                          <p class="mb-0 mt-3 text-xs text-muted">Overdue status applies after the scheduled due date plus the policy grace period, when confirmed receipts do not cover the scheduled principal and interest. Unconfirmed entries do not reduce the balance.</p>
                           <ol class="mt-3 grid gap-2">
                             @for (installment of application.repaymentSchedule.installments; track installment.id) {
                               <li class="rounded-lg border border-border p-3 text-xs">
                                 <span class="font-semibold">Installment {{ installment.installmentNumber }}</span>
                                 <span class="ml-2">{{ installment.dueDate | date:'mediumDate':'UTC' }}</span>
-                                @switch (installmentDueStatus(installment)) {
+                                @switch (installmentDueStatus(installment, application)) {
                                   @case ('receipt-confirmed') {
                                     <span class="ml-2 rounded-full bg-surface px-2 py-1 font-medium text-muted">Receipt confirmed in full</span>
                                   }
                                   @case ('overdue') {
                                     <span class="ml-2 rounded-full bg-amber-100 px-2 py-1 font-medium text-amber-900">Overdue</span>
+                                    @if (installment.lateFeeAmount === 0) {
+                                      <button type="button" (click)="assessLateFee(application, installment)" [disabled]="assessingLateFeeApplicationId() !== null" class="ml-2 rounded-lg border border-amber-700 px-2 py-1 text-xs font-medium text-amber-900 disabled:opacity-50">
+                                        {{ assessingLateFeeApplicationId() === application.id ? 'Assessing…' : 'Assess late fee' }}
+                                      </button>
+                                    } @else {
+                                      <span class="ml-2 font-medium text-amber-900">Late fee {{ installment.lateFeeAmount.toFixed(4) }}</span>
+                                    }
                                   }
                                   @case ('due-today') {
                                     <span class="ml-2 rounded-full bg-surface px-2 py-1 font-medium text-foreground">Due today</span>
@@ -594,8 +601,8 @@
                     }
                     @if (application.restructuringRequests.length > 0) {
                       <section class="mb-4">
-                        <h3 class="m-0 text-sm font-semibold">Restructuring request history (record only)</h3>
-                        <p class="mb-0 mt-1 text-xs text-muted">Requests and staff notes only. They do not replace the schedule, change balances or application status, or apply fees or interest.</p>
+                        <h3 class="m-0 text-sm font-semibold">Restructuring request history</h3>
+                        <p class="mb-0 mt-1 text-xs text-muted">Approved requests replace the repayment schedule and servicing principal. Assessment and approval remain separate staff actions.</p>
                         <ol class="mt-3 grid gap-3">
                           @for (request of application.restructuringRequests; track request.id) {
                             <li class="rounded-xl border border-border bg-surface p-3">
@@ -619,6 +626,29 @@
                                     </div>
                                   </form>
                                 }
+                              }
+                              @if (request.assessment && request.status === 0 && canApproveRestructuring()) {
+                                <button type="button" (click)="toggleRestructuringApprovalForm(application, request.id)" [disabled]="approvingRestructuringRequestApplicationId() !== null" class="mt-3 rounded-lg border border-primary px-3 py-1.5 text-xs font-medium text-primary disabled:opacity-50">
+                                  {{ restructuringApprovalFormRequestId() === request.id ? 'Close approval' : 'Approve restructuring' }}
+                                </button>
+                                @if (restructuringApprovalFormRequestId() === request.id) {
+                                  <form #restructuringApprovalForm="ngForm" class="mt-3 grid grid-cols-1 gap-3 rounded-lg border border-border p-3 sm:grid-cols-2" (ngSubmit)="approveRestructuringRequest(restructuringApprovalForm, application, request.id)">
+                                    <app-text-field [id]="'restructure-principal-' + application.id + '-' + request.id" name="replacementPrincipalAmount" label="Replacement principal" type="number" [(ngModel)]="restructuringApprovalDraft.replacementPrincipalAmount" required min="0.0001" step="0.0001" class="min-w-0" />
+                                    <app-text-field [id]="'restructure-term-' + application.id + '-' + request.id" name="replacementTermMonths" label="Replacement term (months)" type="number" [(ngModel)]="restructuringApprovalDraft.replacementTermMonths" required min="1" step="1" class="min-w-0" />
+                                    <app-text-field [id]="'restructure-effective-' + application.id + '-' + request.id" name="effectiveDate" label="Effective date" type="date" [(ngModel)]="restructuringApprovalDraft.effectiveDate" required class="min-w-0 sm:col-span-2" />
+                                    <app-textarea-field [id]="'restructure-approval-' + application.id + '-' + request.id" name="approvalNotes" label="Approval notes" [(ngModel)]="restructuringApprovalDraft.approvalNotes" required minlength="1" maxlength="1000" [rows]="3" class="col-span-full min-w-0" />
+                                    <div class="col-span-full flex flex-wrap gap-3">
+                                      <button type="submit" [disabled]="approvingRestructuringRequestApplicationId() !== null" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">{{ approvingRestructuringRequestApplicationId() === application.id ? 'Approving…' : 'Approve and replace schedule' }}</button>
+                                      <button type="button" (click)="toggleRestructuringApprovalForm(application, request.id)" [disabled]="approvingRestructuringRequestApplicationId() !== null" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground disabled:opacity-60">Cancel</button>
+                                    </div>
+                                  </form>
+                                }
+                              } @else if (request.status === 1) {
+                                <div class="mt-3 rounded-lg border border-primary p-3">
+                                  <p class="m-0 text-xs font-medium">Approved {{ request.approvedAt | date:'medium' }} by {{ request.approvedByUserId }}</p>
+                                  <p class="mb-0 mt-1 text-sm">Replacement principal {{ request.replacementPrincipalAmount?.toFixed(4) }} · {{ request.replacementTermMonths }} months · effective {{ request.effectiveDate | date:'mediumDate':'UTC' }}</p>
+                                  <p class="mb-0 mt-1 whitespace-pre-wrap text-sm">{{ request.approvalNotes }}</p>
+                                </div>
                               }
                             </li>
                           }
@@ -658,8 +688,18 @@
                     @if (repaymentFormApplicationId() === application.id && canRecordRepayment()) {
                       <form #repaymentForm="ngForm" class="grid max-w-3xl grid-cols-1 gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2" (ngSubmit)="recordRepayment(repaymentForm, application)">
                         <h3 class="col-span-full m-0 text-sm font-semibold">Record a repayment entry</h3>
-                        <p class="col-span-full m-0 text-xs text-muted">Manual tracking only. Partial entries are allowed up to the installment’s remaining scheduled principal. This does not confirm receipt, process funds, or post to the ledger.</p>
+                        <p class="col-span-full m-0 text-xs text-muted">Partial entries are allowed up to the installment’s remaining principal and interest. Receipt confirmation posts the payment and reduces the loan account.</p>
                         <app-select-field [id]="'repayment-installment-' + application.id" name="repaymentInstallmentId" label="Scheduled installment" [options]="repaymentInstallmentOptions(application)" [(ngModel)]="repaymentDraft.installmentId" (ngModelChange)="selectRepaymentInstallment($event, application)" required class="col-span-full min-w-0" />
+                        <app-select-field [id]="'repayment-channel-' + application.id" name="repaymentChannel" label="Payment channel" [options]="repaymentChannelOptions" [(ngModel)]="repaymentDraft.channel" required class="col-span-full min-w-0" />
+                        @if (repaymentDraft.channel === 0) {
+                          <app-select-field [id]="'repayment-teller-' + application.id" name="repaymentTellerSessionId" label="Receiving teller session" [options]="tellerSessionOptions()" [(ngModel)]="repaymentDraft.tellerSessionId" (ngModelChange)="selectRepaymentTellerSession($event)" required class="col-span-full min-w-0" />
+                          @if (repaymentDraft.tellerSessionId) {
+                            <input type="hidden" name="repaymentFundingAccountId" [(ngModel)]="repaymentDraft.fundingAccountId" />
+                          }
+                        } @else {
+                          <app-select-field [id]="'repayment-bank-' + application.id" name="repaymentFundingAccountId" label="Receiving bank account" [options]="bankAccountOptions()" [(ngModel)]="repaymentDraft.fundingAccountId" required class="col-span-full min-w-0" />
+                          <app-text-field [id]="'repayment-bank-reference-' + application.id" name="repaymentBankReference" label="Bank transfer reference" [(ngModel)]="repaymentDraft.bankTransferReference" required maxlength="200" class="col-span-full min-w-0" />
+                        }
                         <div class="col-span-full grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-3 max-[600px]:grid-cols-1">
                           <app-text-field [id]="'repayment-amount-' + application.id" name="repaymentAmount" [label]="'Amount (' + application.repaymentSchedule?.currencyCode + ')'" type="number" [(ngModel)]="repaymentDraft.amount" required min="0.0001" [max]="selectedInstallmentOutstanding(application)" step="0.0001" />
                           <app-text-field [id]="'repayment-date-' + application.id" name="repaymentPaymentDate" label="Payment date" type="date" [(ngModel)]="repaymentDraft.paymentDate" required />

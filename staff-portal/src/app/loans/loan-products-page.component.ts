@@ -82,9 +82,25 @@ export class LoanProductsPageComponent {
   protected readonly successMessage = signal<string | null>(null);
   protected readonly policyHistoryEntries = signal<PolicyHistoryEntry[]>([]);
   protected readonly receivableAccounts = signal<ChartOfAccount[]>([]);
+  protected readonly incomeAccounts = signal<ChartOfAccount[]>([]);
+  protected readonly expenseAccounts = signal<ChartOfAccount[]>([]);
   protected readonly receivableAccountOptions = computed(() => [
     { value: '', label: 'Not configured' },
     ...this.receivableAccounts().map((account) => ({
+      value: account.id,
+      label: `${account.code} — ${account.name}`,
+    })),
+  ]);
+  protected readonly incomeAccountOptions = computed(() => [
+    { value: '', label: 'Not configured' },
+    ...this.incomeAccounts().map((account) => ({
+      value: account.id,
+      label: `${account.code} — ${account.name}`,
+    })),
+  ]);
+  protected readonly expenseAccountOptions = computed(() => [
+    { value: '', label: 'Not configured' },
+    ...this.expenseAccounts().map((account) => ({
       value: account.id,
       label: `${account.code} — ${account.name}`,
     })),
@@ -114,6 +130,8 @@ export class LoanProductsPageComponent {
       this.actionError.set(null);
       this.successMessage.set(null);
       this.policyHistoryEntries.set([]);
+      this.receivableAccounts.set([]);
+      this.incomeAccounts.set([]);
       this.editingProductId.set(null);
       this.draft = this.emptyDraft();
       this.isLoading.set(false);
@@ -164,6 +182,10 @@ export class LoanProductsPageComponent {
       name: this.draft.name.trim(),
       type: this.draft.type,
       loanReceivableAccountId: this.draft.loanReceivableAccountId || null,
+      interestIncomeAccountId: this.draft.interestIncomeAccountId || null,
+      processingFeeIncomeAccountId: this.draft.processingFeeIncomeAccountId || null,
+      lateFeeIncomeAccountId: this.draft.lateFeeIncomeAccountId || null,
+      writeOffExpenseAccountId: this.draft.writeOffExpenseAccountId || null,
       annualRatePercent: this.draft.annualRatePercent,
       interestCalculationMethod: this.draft.interestCalculationMethod,
       minimumTermMonths: this.draft.minimumTermMonths,
@@ -265,6 +287,10 @@ export class LoanProductsPageComponent {
             name: product.name,
             type: product.type,
             loanReceivableAccountId: product.loanReceivableAccountId ?? '',
+            interestIncomeAccountId: product.interestIncomeAccountId ?? '',
+            processingFeeIncomeAccountId: product.processingFeeIncomeAccountId ?? '',
+            lateFeeIncomeAccountId: product.lateFeeIncomeAccountId ?? '',
+            writeOffExpenseAccountId: product.writeOffExpenseAccountId ?? '',
             annualRatePercent: product.annualRatePercent,
             interestCalculationMethod: product.interestCalculationMethod,
             minimumTermMonths: product.minimumTermMonths,
@@ -328,6 +354,10 @@ export class LoanProductsPageComponent {
       name: '',
       type: LoanProductType.GeneralLoan,
       loanReceivableAccountId: '',
+      interestIncomeAccountId: '',
+      processingFeeIncomeAccountId: '',
+      lateFeeIncomeAccountId: '',
+      writeOffExpenseAccountId: '',
       annualRatePercent: null,
       interestCalculationMethod: null,
       minimumTermMonths: null,
@@ -348,6 +378,14 @@ export class LoanProductsPageComponent {
         if (generation !== this.organizationGeneration) return;
         this.receivableAccounts.set(accounts.filter((account) =>
           account.accountType === ChartAccountType.Asset &&
+          account.allowDirectPosting &&
+          account.isActive));
+        this.incomeAccounts.set(accounts.filter((account) =>
+          account.accountType === ChartAccountType.Income &&
+          account.allowDirectPosting &&
+          account.isActive));
+        this.expenseAccounts.set(accounts.filter((account) =>
+          account.accountType === ChartAccountType.Expense &&
           account.allowDirectPosting &&
           account.isActive));
       },

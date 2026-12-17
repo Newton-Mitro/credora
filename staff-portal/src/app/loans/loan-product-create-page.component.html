@@ -27,6 +27,10 @@
       <app-select-field id="loan-product-type" name="type" label="Loan category" [options]="productTypes" [(ngModel)]="draft.type" required class="min-w-0 sm:col-span-2" />
       @if (canConfigureLedger()) {
         <app-select-field id="loan-receivable-account" name="loanReceivableAccountId" label="Loan receivable account (required before payouts)" [options]="receivableAccountOptions()" [(ngModel)]="draft.loanReceivableAccountId" class="col-span-full min-w-0" />
+        <app-select-field id="loan-interest-income-account" name="interestIncomeAccountId" label="Interest income account (required when interest is charged)" [options]="incomeAccountOptions()" [(ngModel)]="draft.interestIncomeAccountId" class="min-w-0 sm:col-span-2" />
+        <app-select-field id="loan-processing-fee-income-account" name="processingFeeIncomeAccountId" label="Processing fee income account (required when fee is charged)" [options]="incomeAccountOptions()" [(ngModel)]="draft.processingFeeIncomeAccountId" class="min-w-0 sm:col-span-2" />
+        <app-select-field id="loan-late-fee-income-account" name="lateFeeIncomeAccountId" label="Late fee income account (required when late fees are charged)" [options]="incomeAccountOptions()" [(ngModel)]="draft.lateFeeIncomeAccountId" class="min-w-0 sm:col-span-2" />
+        <app-select-field id="loan-writeoff-expense-account" name="writeOffExpenseAccountId" label="Write-off expense account (required for write-offs)" [options]="expenseAccountOptions()" [(ngModel)]="draft.writeOffExpenseAccountId" class="min-w-0 sm:col-span-2" />
       }
       <p class="col-span-full mb-0 text-sm font-semibold text-foreground">Optional policy terms</p>
       <app-text-field id="loan-policy-effective-from" name="policyEffectiveFrom" label="Policy effective from (local time; blank means now)" type="datetime-local" [(ngModel)]="draft.policyEffectiveFrom" class="min-w-0 sm:col-span-2" />

@@ -11,7 +11,8 @@ public sealed record LoanDisbursementTellerSessionOption(
     string BranchName,
     DateOnly BusinessDate,
     string CurrencyCode,
-    decimal AvailableCash);
+    decimal AvailableCash,
+    Guid? CashAccountId = null);
 
 public sealed record LoanDisbursementBankAccountOption(
     Guid Id,

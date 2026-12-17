@@ -10,6 +10,10 @@ public sealed class LoanProduct : OrganizationScopedEntity
     public LoanProductType Type { get; set; }
     public string CurrencyCode { get; set; } = string.Empty;
     public Guid? LoanReceivableAccountId { get; set; }
+    public Guid? InterestIncomeAccountId { get; set; }
+    public Guid? ProcessingFeeIncomeAccountId { get; set; }
+    public Guid? LateFeeIncomeAccountId { get; set; }
+    public Guid? WriteOffExpenseAccountId { get; set; }
     public bool IsActive { get; set; } = true;
     public decimal? AnnualRatePercent { get; set; }
     public LoanInterestCalculationMethod? InterestCalculationMethod { get; set; }
@@ -45,4 +49,10 @@ public enum LoanRepaymentFrequency
     Weekly,
     Fortnightly,
     Monthly
+}
+
+public enum LoanRepaymentChannel
+{
+    TellerCash,
+    BankTransfer
 }

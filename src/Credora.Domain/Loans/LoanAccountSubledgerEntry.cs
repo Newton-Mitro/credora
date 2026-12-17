@@ -6,6 +6,8 @@ public sealed class LoanAccountSubledgerEntry : OrganizationScopedEntity
 {
     public Guid LoanAccountId { get; set; }
     public Guid? LoanApplicationDisbursementRequestId { get; set; }
+    public Guid? RepaymentInstallmentId { get; set; }
+    public Guid? RepaymentEntryId { get; set; }
     public Guid IdempotencyKey { get; set; }
     public LoanAccountSubledgerEntryType Type { get; set; }
     public decimal Amount { get; set; }
@@ -26,5 +28,8 @@ public enum LoanAccountSubledgerEntryType
     PrincipalRepayment,
     InterestAccrual,
     ChargeAssessment,
+    Recovery,
+    Closure,
+    WriteOff,
     Reversal
 }

@@ -48,9 +48,26 @@ export enum LoanDisbursementRequestStatus {
   Rejected = 2,
 }
 
+export enum LoanRepaymentChannel {
+  TellerCash = 0,
+  BankTransfer = 1,
+}
+
 export enum LoanAccountStatus {
   Active = 0,
   Closed = 1,
+}
+
+export enum LoanAccountLifecycleActionType {
+  Recovery = 0,
+  Payoff = 1,
+  WriteOff = 2,
+}
+
+export enum LoanAccountLifecycleActionStatus {
+  Pending = 0,
+  Approved = 1,
+  Rejected = 2,
 }
 
 export enum LoanAccountSubledgerEntryType {
@@ -138,6 +155,22 @@ export interface LoanApplicationDisbursementRequest {
   journalPostingId: string | null;
 }
 
+export interface LoanAccountLifecycleAction {
+  id: string;
+  type: LoanAccountLifecycleActionType;
+  amount: number;
+  effectiveDate: string;
+  fundingAccountId: string | null;
+  status: LoanAccountLifecycleActionStatus;
+  notes: string;
+  requestedByUserId: string;
+  requestedAt: string;
+  approvedByUserId: string | null;
+  approvedAt: string | null;
+  approvalNotes: string | null;
+  journalPostingId: string | null;
+}
+
 export interface LoanAccountSubledgerEntry {
   id: string;
   type: LoanAccountSubledgerEntryType;
@@ -168,6 +201,9 @@ export interface LoanAccount {
   openedAt: string;
   openedByUserId: string;
   subledgerEntries: LoanAccountSubledgerEntry[];
+  writeOffExpenseAccountId: string | null;
+  lifecycleActions: LoanAccountLifecycleAction[];
+  lateFeeIncomeAccountId: string | null;
 }
 
 export interface LoanApplicationDisbursementOptions {
@@ -179,6 +215,7 @@ export interface LoanApplicationDisbursementOptions {
     businessDate: string;
     currencyCode: string;
     availableCash: number;
+    cashAccountId: string | null;
   }[];
   bankAccounts: {
     id: string;
@@ -192,6 +229,8 @@ export interface LoanApplicationRepaymentInstallment {
   installmentNumber: number;
   dueDate: string;
   principalAmount: number;
+  interestAmount: number;
+  lateFeeAmount: number;
   repaymentEntries: LoanApplicationRepaymentEntry[];
 }
 
@@ -203,6 +242,10 @@ export interface LoanApplicationRepaymentEntry {
   recordedByUserId: string;
   recordedAt: string;
   notes: string;
+  channel: LoanRepaymentChannel;
+  fundingAccountId: string | null;
+  tellerSessionId: string | null;
+  bankTransferReference: string | null;
   receiptConfirmation: LoanApplicationRepaymentReceiptConfirmation | null;
 }
 
@@ -220,6 +263,11 @@ export interface LoanApplicationRepaymentSchedule {
   recordedByUserId: string;
   recordedAt: string;
   notes: string;
+  totalInterest: number;
+  termMonths: number | null;
+  gracePeriodDays: number;
+  policyGenerated: boolean;
+  lateFeePercent: number | null;
   installments: LoanApplicationRepaymentInstallment[];
 }
 
@@ -230,6 +278,19 @@ export interface LoanApplicationRestructuringRequest {
   requestedByUserId: string;
   requestedAt: string;
   assessment: LoanApplicationRestructuringAssessment | null;
+  status: LoanApplicationRestructuringStatus;
+  replacementPrincipalAmount: number | null;
+  replacementTermMonths: number | null;
+  effectiveDate: string | null;
+  approvedByUserId: string | null;
+  approvedAt: string | null;
+  approvalNotes: string | null;
+}
+
+export enum LoanApplicationRestructuringStatus {
+  Pending = 0,
+  Approved = 1,
+  Declined = 2,
 }
 
 export interface LoanApplicationRestructuringAssessment {
@@ -323,6 +384,10 @@ export interface LoanApplicationRepaymentEntryPayload {
   amount: number;
   paymentDate: string;
   notes: string;
+  channel: LoanRepaymentChannel;
+  fundingAccountId: string | null;
+  tellerSessionId: string | null;
+  bankTransferReference: string | null;
 }
 
 export interface LoanApplicationRepaymentReceiptConfirmationPayload {
@@ -336,6 +401,26 @@ export interface LoanApplicationRestructuringRequestPayload {
 
 export interface LoanApplicationRestructuringAssessmentPayload {
   assessmentNotes: string;
+}
+
+export interface LoanApplicationRestructuringApprovalPayload {
+  replacementPrincipalAmount: number;
+  replacementTermMonths: number;
+  effectiveDate: string;
+  approvalNotes: string;
+}
+
+export interface LoanAccountLifecycleActionPayload {
+  type: LoanAccountLifecycleActionType;
+  amount: number;
+  effectiveDate: string;
+  fundingAccountId: string | null;
+  idempotencyKey: string;
+  notes: string;
+}
+
+export interface LoanAccountLifecycleActionApprovalPayload {
+  approvalNotes: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -453,6 +538,13 @@ export class LoanApplicationsApiService {
     );
   }
 
+  assessLateFee(id: string, installmentId: string): Observable<LoanApplication> {
+    return this.http.post<LoanApplication>(
+      `${this.baseUrl}/${id}/repayment-schedules/installments/${installmentId}/assess-late-fee`,
+      {},
+    );
+  }
+
   recordRestructuringRequest(
     id: string,
     payload: LoanApplicationRestructuringRequestPayload,
@@ -467,6 +559,38 @@ export class LoanApplicationsApiService {
   ): Observable<LoanApplication> {
     return this.http.post<LoanApplication>(
       `${this.baseUrl}/${id}/restructuring-requests/${requestId}/assessments`,
+      payload,
+    );
+  }
+
+  approveRestructuringRequest(
+    id: string,
+    requestId: string,
+    payload: LoanApplicationRestructuringApprovalPayload,
+  ): Observable<LoanApplication> {
+    return this.http.post<LoanApplication>(
+      `${this.baseUrl}/${id}/restructuring-requests/${requestId}/approve`,
+      payload,
+    );
+  }
+
+  recordLifecycleAction(
+    id: string,
+    payload: LoanAccountLifecycleActionPayload,
+  ): Observable<LoanApplication> {
+    return this.http.post<LoanApplication>(
+      `${this.baseUrl}/${id}/lifecycle-actions`,
+      payload,
+    );
+  }
+
+  approveLifecycleAction(
+    id: string,
+    actionId: string,
+    payload: LoanAccountLifecycleActionApprovalPayload,
+  ): Observable<LoanApplication> {
+    return this.http.post<LoanApplication>(
+      `${this.baseUrl}/${id}/lifecycle-actions/${actionId}/approve`,
       payload,
     );
   }

@@ -100,6 +100,26 @@ public sealed class LoanProductsController(CredoraDbContext db, IOrganizationCon
         {
             return BadRequest("The loan receivable account must be an active, posting-enabled asset account in this organization.");
         }
+        if (request.InterestIncomeAccountId.HasValue &&
+            !await HasEligibleIncomeAccountAsync(request.InterestIncomeAccountId.Value, cancellationToken))
+        {
+            return BadRequest("The interest income account must be an active, posting-enabled income account in this organization.");
+        }
+        if (request.ProcessingFeeIncomeAccountId.HasValue &&
+            !await HasEligibleIncomeAccountAsync(request.ProcessingFeeIncomeAccountId.Value, cancellationToken))
+        {
+            return BadRequest("The processing fee income account must be an active, posting-enabled income account in this organization.");
+        }
+        if (request.LateFeeIncomeAccountId.HasValue &&
+            !await HasEligibleIncomeAccountAsync(request.LateFeeIncomeAccountId.Value, cancellationToken))
+        {
+            return BadRequest("The late fee income account must be an active, posting-enabled income account in this organization.");
+        }
+        if (request.WriteOffExpenseAccountId.HasValue &&
+            !await HasEligibleExpenseAccountAsync(request.WriteOffExpenseAccountId.Value, cancellationToken))
+        {
+            return BadRequest("The write-off expense account must be an active, posting-enabled expense account in this organization.");
+        }
         var now = DateTimeOffset.UtcNow;
         var effectiveFrom = request.PolicyEffectiveFrom ?? now;
         if (effectiveFrom < now)
@@ -134,6 +154,10 @@ public sealed class LoanProductsController(CredoraDbContext db, IOrganizationCon
             Type = request.Type,
             CurrencyCode = currencyCode.ToUpperInvariant(),
             LoanReceivableAccountId = request.LoanReceivableAccountId,
+            InterestIncomeAccountId = request.InterestIncomeAccountId,
+            ProcessingFeeIncomeAccountId = request.ProcessingFeeIncomeAccountId,
+            LateFeeIncomeAccountId = request.LateFeeIncomeAccountId,
+            WriteOffExpenseAccountId = request.WriteOffExpenseAccountId,
             AnnualRatePercent = request.AnnualRatePercent,
             InterestCalculationMethod = request.InterestCalculationMethod,
             MinimumTermMonths = request.MinimumTermMonths,
@@ -187,6 +211,26 @@ public sealed class LoanProductsController(CredoraDbContext db, IOrganizationCon
         {
             return BadRequest("The loan receivable account must be an active, posting-enabled asset account in this organization.");
         }
+        if (request.InterestIncomeAccountId.HasValue &&
+            !await HasEligibleIncomeAccountAsync(request.InterestIncomeAccountId.Value, cancellationToken))
+        {
+            return BadRequest("The interest income account must be an active, posting-enabled income account in this organization.");
+        }
+        if (request.ProcessingFeeIncomeAccountId.HasValue &&
+            !await HasEligibleIncomeAccountAsync(request.ProcessingFeeIncomeAccountId.Value, cancellationToken))
+        {
+            return BadRequest("The processing fee income account must be an active, posting-enabled income account in this organization.");
+        }
+        if (request.LateFeeIncomeAccountId.HasValue &&
+            !await HasEligibleIncomeAccountAsync(request.LateFeeIncomeAccountId.Value, cancellationToken))
+        {
+            return BadRequest("The late fee income account must be an active, posting-enabled income account in this organization.");
+        }
+        if (request.WriteOffExpenseAccountId.HasValue &&
+            !await HasEligibleExpenseAccountAsync(request.WriteOffExpenseAccountId.Value, cancellationToken))
+        {
+            return BadRequest("The write-off expense account must be an active, posting-enabled expense account in this organization.");
+        }
         if (request.Name.Trim().Length is < 2 or > 120)
         {
             return BadRequest("Product name must be between 2 and 120 characters.");
@@ -203,6 +247,10 @@ public sealed class LoanProductsController(CredoraDbContext db, IOrganizationCon
         product.Name = request.Name.Trim();
         product.Type = request.Type;
         product.LoanReceivableAccountId = request.LoanReceivableAccountId;
+        product.InterestIncomeAccountId = request.InterestIncomeAccountId;
+        product.ProcessingFeeIncomeAccountId = request.ProcessingFeeIncomeAccountId;
+        product.LateFeeIncomeAccountId = request.LateFeeIncomeAccountId;
+        product.WriteOffExpenseAccountId = request.WriteOffExpenseAccountId;
         product.AnnualRatePercent = request.AnnualRatePercent;
         product.InterestCalculationMethod = request.InterestCalculationMethod;
         product.MinimumTermMonths = request.MinimumTermMonths;
@@ -266,6 +314,26 @@ public sealed class LoanProductsController(CredoraDbContext db, IOrganizationCon
                        account.AllowDirectPosting,
             cancellationToken);
 
+    private async Task<bool> HasEligibleIncomeAccountAsync(
+        Guid accountId,
+        CancellationToken cancellationToken) =>
+        await db.ChartOfAccounts.AnyAsync(
+            account => account.Id == accountId &&
+                       account.AccountType == ChartAccountType.Income &&
+                       account.IsActive &&
+                       account.AllowDirectPosting,
+            cancellationToken);
+
+    private async Task<bool> HasEligibleExpenseAccountAsync(
+        Guid accountId,
+        CancellationToken cancellationToken) =>
+        await db.ChartOfAccounts.AnyAsync(
+            account => account.Id == accountId &&
+                       account.AccountType == ChartAccountType.Expense &&
+                       account.IsActive &&
+                       account.AllowDirectPosting,
+            cancellationToken);
+
     private static LoanProductResponse ToResponse(LoanProduct product) => new(
         product.Id,
         product.Code,
@@ -273,6 +341,10 @@ public sealed class LoanProductsController(CredoraDbContext db, IOrganizationCon
         product.Type,
         product.CurrencyCode,
         product.LoanReceivableAccountId,
+        product.InterestIncomeAccountId,
+        product.ProcessingFeeIncomeAccountId,
+        product.LateFeeIncomeAccountId,
+        product.WriteOffExpenseAccountId,
         product.IsActive,
         product.AnnualRatePercent,
         product.InterestCalculationMethod,

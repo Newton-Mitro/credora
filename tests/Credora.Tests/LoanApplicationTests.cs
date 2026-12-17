@@ -562,8 +562,17 @@ public sealed class LoanApplicationTests
             transactionDate,
             journalPostingId);
 
+        var product = new LoanProduct
+        {
+            Id = application.LoanProductId,
+            OrganizationId = application.OrganizationId,
+            InterestIncomeAccountId = Guid.NewGuid(),
+            ProcessingFeeIncomeAccountId = Guid.NewGuid()
+        };
         var account = LoanAccount.OpenFromPostedDisbursement(
             application,
+            product,
+            0m,
             branchId,
             openedByUserId,
             openedAt);

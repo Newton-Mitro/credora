@@ -18,7 +18,11 @@ public sealed record CreateLoanProductRequest(
     bool? RequiresGuarantor,
     bool? RequiresCollateral,
     DateTimeOffset? PolicyEffectiveFrom,
-    Guid? LoanReceivableAccountId = null);
+    Guid? LoanReceivableAccountId = null,
+    Guid? InterestIncomeAccountId = null,
+    Guid? ProcessingFeeIncomeAccountId = null,
+    Guid? LateFeeIncomeAccountId = null,
+    Guid? WriteOffExpenseAccountId = null);
 
 public sealed record UpdateLoanProductRequest(
     [param: Required, StringLength(120, MinimumLength = 2)] string Name,
@@ -34,6 +38,10 @@ public sealed record UpdateLoanProductRequest(
     bool? RequiresGuarantor,
     bool? RequiresCollateral,
     DateTimeOffset? PolicyEffectiveFrom,
-    Guid? LoanReceivableAccountId = null);
+    Guid? LoanReceivableAccountId = null,
+    Guid? InterestIncomeAccountId = null,
+    Guid? ProcessingFeeIncomeAccountId = null,
+    Guid? LateFeeIncomeAccountId = null,
+    Guid? WriteOffExpenseAccountId = null);
 
 public sealed record SetLoanProductActiveRequest(bool IsActive);

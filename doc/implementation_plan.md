@@ -405,8 +405,9 @@ eligibility reviewers, and approver cannot sanction. The sanctioner now
 records an approved term alongside the amount, bounded by the application's
 immutable effective loan-product policy version. Sanctioning is blocked until
 every policy field required for sanctioning is explicitly configured; missing
-values are not treated as defaults. Interest and fees are not yet calculated or
-accrued. After sanction, a staff member can request
+values are not treated as defaults. Policy-based processing fees and
+amortization schedules are generated atomically after payout approval. After
+sanction, a staff member can request
 payout through their own open teller session or a manually executed bank
 transfer with a reference and date. Teller cash is reserved while the request
 is pending. Another authorized staff member must approve or reject it; approval
@@ -416,8 +417,13 @@ The requesting staff member cannot resolve their own request. Payout history
 and journal posting are retained on the application. Successful posting also
 opens an active, organization-scoped servicing account and records an immutable
 opening subledger entry linked to that journal posting. Principal outstanding
-starts at the disbursed amount; interest and charges remain zero until
-policy-based accrual and charge processing are implemented. Legacy
+starts at the disbursed amount; policy processing fees are charged at
+disbursement without reducing proceeds or interest-bearing principal. The
+approved policy generates flat or reducing-balance installments at weekly,
+fortnightly, or monthly frequency, with scheduled interest and a final
+installment balance adjustment. Staff can trigger interest accrual on or after
+a due date; the action is idempotent and posts debit receivable/credit
+interest-income journal lines in an open accounting period. Legacy
 tracking-only disbursement entries are not backfilled to the ledger or
 subledger. The schema migrations for payout, account creation, and sanction
 terms are applied to the local database. After a posted disbursement, a separate staff member can record
@@ -441,30 +447,38 @@ linked to other organization customers and descriptive collateral details
 eligible and before its approval decision. Capture is information-only and
 does not verify guarantees, valuations, ownership, eligibility, enforceability,
 or security rights.
-Restructuring requests can also be recorded after a repayment schedule exists,
-and a separate staff member can append an assessment. These are notes-only
-records: even an assessment does not change loan terms, balances, application
-status, or the repayment schedule.
+Restructuring requests can be recorded after a repayment schedule exists,
+and a separate staff member can append an assessment. Assessed requests can
+then be approved independently with a replacement principal, term, effective
+date, and notes. Approval updates the sanction and servicing principal and
+replaces the schedule with a policy-generated schedule while retaining request,
+assessment, and approval history.
 
 **Loan lifecycle still outstanding:**
 
-- Calculate amortization schedules from the sanctioned amount and term using
-  the application's effective product-policy rates, methods, frequencies,
-  grace periods, and fees; accrue interest and calculate charges and balances.
-  The sanction now captures a policy-bounded term, but schedules, interest, and
-  fees are not yet calculated.
-- Collect repayments through supported payment channels, reconcile actual
-  receipts, and post payments atomically to the loan subledger and general
-  ledger. Current repayment entries and receipt confirmations do not move
-  funds or post accounting entries.
-- Implement policy-based overdue aging, grace periods, late fees/penalties, and
-  arrears collection workflows. Current overdue display uses a zero-day grace
-  period and applies no penalties.
-- Turn restructuring into an approved servicing action that updates terms and
-  balances and produces a replacement schedule; retain the existing request
-  and independent assessment history.
-- Add loan recovery, payoff/settlement, closure, and write-off workflows with
-  appropriate approvals, audit history, and accounting treatment.
+- Maintain principal, interest, and charge balances. Interest accrual and
+  grace-period late-fee assessment are staff-triggered and atomic; automatic
+  workers, arrears aging reports, and charge reversals are not yet implemented.
+- Reconcile repayments against external bank or teller evidence and add
+  exceptions/reversals. Teller-cash and bank-transfer repayments can now be
+  recorded with a funding account and confirmed atomically, posting debit
+  funding/credit receivable entries and reducing principal and interest balances
+  exactly once. Unconfirmed entries remain tracking-only.
+- Complete arrears collection workflows and policy exceptions. Overdue status
+  now uses the schedule grace period, and authorized staff can assess a
+  one-time late fee once an installment has passed its grace period. Late fees
+  are calculated from the remaining scheduled principal and interest, posted
+  with debit receivable/credit late-fee-income journal lines, and recorded in
+  the charge subledger. Collections and payment reversals remain outstanding.
+- Add payoff/settlement accounting and revaluation of restructuring changes.
+  Restructuring requests and assessments are retained, and assessed requests
+  now require an independent approver before the replacement principal and term
+  update the sanction, servicing principal, and repayment schedule.
+- Add settlement waivers and reject/reversal workflows for lifecycle actions.
+  Recovery, payoff, and full write-off actions now have request/approval
+  separation, idempotency, audit history, open-period validation, and atomic
+  journal/subledger posting. Approved payoff/write-off actions close the
+  servicing account; recovery reduces outstanding balances.
 - Define and enforce organization-approved eligibility/affordability checks,
   and verify guarantor and collateral eligibility, ownership, valuation, and
   enforceability. Current eligibility decisions and security capture are

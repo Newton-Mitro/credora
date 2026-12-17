@@ -14,7 +14,8 @@ public sealed record LoanAccountSubledgerEntryResponse(
     Guid JournalPostingId,
     Guid PostedByUserId,
     DateTimeOffset PostedAt,
-    string Notes);
+    string Notes,
+    Guid? RepaymentInstallmentId = null);
 
 public sealed record LoanAccountResponse(
     Guid Id,
@@ -30,4 +31,10 @@ public sealed record LoanAccountResponse(
     Guid? BranchId,
     DateTimeOffset OpenedAt,
     Guid OpenedByUserId,
-    IReadOnlyList<LoanAccountSubledgerEntryResponse> SubledgerEntries);
+    IReadOnlyList<LoanAccountSubledgerEntryResponse> SubledgerEntries,
+    Guid? LoanReceivableAccountId = null,
+    Guid? InterestIncomeAccountId = null,
+    Guid? ProcessingFeeIncomeAccountId = null,
+    Guid? LateFeeIncomeAccountId = null,
+    Guid? WriteOffExpenseAccountId = null,
+    IReadOnlyList<LoanAccountLifecycleActionResponse>? LifecycleActions = null);

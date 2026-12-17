@@ -63,6 +63,7 @@ public sealed class CredoraDbContext(
     public DbSet<LoanApplicationDisbursementRecord> LoanApplicationDisbursementRecords => Set<LoanApplicationDisbursementRecord>();
     public DbSet<LoanAccount> LoanAccounts => Set<LoanAccount>();
     public DbSet<LoanAccountSubledgerEntry> LoanAccountSubledgerEntries => Set<LoanAccountSubledgerEntry>();
+    public DbSet<LoanAccountLifecycleAction> LoanAccountLifecycleActions => Set<LoanAccountLifecycleAction>();
     public DbSet<LoanApplicationRepaymentSchedule> LoanApplicationRepaymentSchedules => Set<LoanApplicationRepaymentSchedule>();
     public DbSet<LoanApplicationRepaymentInstallment> LoanApplicationRepaymentInstallments => Set<LoanApplicationRepaymentInstallment>();
     public DbSet<LoanApplicationRepaymentEntry> LoanApplicationRepaymentEntries => Set<LoanApplicationRepaymentEntry>();
@@ -172,6 +173,8 @@ public sealed class CredoraDbContext(
         modelBuilder.Entity<LoanAccount>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<LoanAccountSubledgerEntry>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanAccountLifecycleAction>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<LoanApplicationRepaymentSchedule>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);

@@ -30,6 +30,10 @@ export interface LoanProduct {
   type: LoanProductType;
   currencyCode: string;
   loanReceivableAccountId: string | null;
+  interestIncomeAccountId: string | null;
+  processingFeeIncomeAccountId: string | null;
+  lateFeeIncomeAccountId: string | null;
+  writeOffExpenseAccountId: string | null;
   isActive: boolean;
   annualRatePercent: number | null;
   interestCalculationMethod: LoanInterestCalculationMethod | null;
@@ -67,6 +71,10 @@ export interface LoanProductPayload {
   name: string;
   type: LoanProductType;
   loanReceivableAccountId: string | null;
+  interestIncomeAccountId: string | null;
+  processingFeeIncomeAccountId: string | null;
+  lateFeeIncomeAccountId: string | null;
+  writeOffExpenseAccountId: string | null;
   annualRatePercent: number | null;
   interestCalculationMethod: LoanInterestCalculationMethod | null;
   minimumTermMonths: number | null;

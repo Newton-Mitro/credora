@@ -1,3 +1,4 @@
+using Credora.Domain.Accounting;
 using Credora.Domain.Customers;
 using Credora.Domain.Loans;
 using Credora.Domain.Organizations;
@@ -40,11 +41,35 @@ public sealed class LoanAccountConfiguration : IEntityTypeConfiguration<LoanAcco
             .HasForeignKey(x => new { x.LoanProductPolicyVersionId, x.OrganizationId, x.LoanProductId })
             .HasPrincipalKey(x => new { x.Id, x.OrganizationId, x.LoanProductId })
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ChartOfAccount>().WithMany()
+            .HasForeignKey(x => new { x.LoanReceivableAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ChartOfAccount>().WithMany()
+            .HasForeignKey(x => new { x.InterestIncomeAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ChartOfAccount>().WithMany()
+            .HasForeignKey(x => new { x.ProcessingFeeIncomeAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ChartOfAccount>().WithMany()
+            .HasForeignKey(x => new { x.LateFeeIncomeAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ChartOfAccount>().WithMany()
+            .HasForeignKey(x => new { x.WriteOffExpenseAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Branch>().WithMany()
             .HasForeignKey(x => new { x.BranchId, x.OrganizationId })
             .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(x => x.SubledgerEntries).WithOne()
+            .HasForeignKey(x => new { x.LoanAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(x => x.LifecycleActions).WithOne()
             .HasForeignKey(x => new { x.LoanAccountId, x.OrganizationId })
             .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
             .OnDelete(DeleteBehavior.Restrict);

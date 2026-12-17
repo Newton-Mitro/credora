@@ -28,6 +28,22 @@ public sealed class LoanProductConfiguration : IEntityTypeConfiguration<LoanProd
             .HasForeignKey(x => new { x.LoanReceivableAccountId, x.OrganizationId })
             .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ChartOfAccount>().WithMany()
+            .HasForeignKey(x => new { x.InterestIncomeAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ChartOfAccount>().WithMany()
+            .HasForeignKey(x => new { x.ProcessingFeeIncomeAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ChartOfAccount>().WithMany()
+            .HasForeignKey(x => new { x.LateFeeIncomeAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ChartOfAccount>().WithMany()
+            .HasForeignKey(x => new { x.WriteOffExpenseAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<OrganizationEntity>().WithMany()
             .HasForeignKey(x => x.OrganizationId)
             .OnDelete(DeleteBehavior.Restrict);

@@ -12,6 +12,10 @@ public sealed class LoanApplicationRepaymentScheduleConfiguration : IEntityTypeC
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.Id, x.OrganizationId });
         builder.Property(x => x.TotalPrincipal).HasPrecision(18, 4).IsRequired();
+        builder.Property(x => x.TotalInterest).HasPrecision(18, 4).IsRequired();
+        builder.Property(x => x.LateFeePercent).HasPrecision(7, 4);
+        builder.Property(x => x.InterestCalculationMethod).HasConversion<string>().HasMaxLength(30);
+        builder.Property(x => x.RepaymentFrequency).HasConversion<string>().HasMaxLength(30);
         builder.Property(x => x.CurrencyCode).HasMaxLength(3).IsRequired();
         builder.Property(x => x.Notes).HasMaxLength(1000).IsRequired();
         builder.HasOne<LoanApplication>().WithOne(x => x.RepaymentSchedule)

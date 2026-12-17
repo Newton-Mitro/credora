@@ -93,6 +93,8 @@ public sealed class LoanAccountActivationTests
             .Options;
         var receivableAccountId = Guid.NewGuid();
         var fundingAccountId = Guid.NewGuid();
+        var interestIncomeAccountId = Guid.NewGuid();
+        var feeIncomeAccountId = Guid.NewGuid();
         var application = CreatePendingPayoutApplication(
             organizationId,
             receivableAccountId,
@@ -104,7 +106,30 @@ public sealed class LoanAccountActivationTests
             seedDb.LoanApplications.Add(application);
             seedDb.ChartOfAccounts.AddRange(
                 CreateAssetAccount(organizationId, receivableAccountId, "1200", "Loans receivable"),
-                CreateAssetAccount(organizationId, fundingAccountId, "1000", "Bank account"));
+                CreateAssetAccount(organizationId, fundingAccountId, "1000", "Bank account"),
+                CreateIncomeAccount(organizationId, interestIncomeAccountId, "4100", "Interest income"),
+                CreateIncomeAccount(organizationId, feeIncomeAccountId, "4200", "Processing fee income"));
+            seedDb.LoanProducts.Add(new LoanProduct
+            {
+                Id = application.LoanProductId,
+                OrganizationId = organizationId,
+                Code = "GL-TEST",
+                Name = "General loan",
+                CurrencyCode = "BDT",
+                LoanReceivableAccountId = receivableAccountId,
+                InterestIncomeAccountId = interestIncomeAccountId,
+                ProcessingFeeIncomeAccountId = feeIncomeAccountId,
+                AnnualRatePercent = 12m,
+                InterestCalculationMethod = LoanInterestCalculationMethod.ReducingBalance,
+                MinimumTermMonths = 6,
+                MaximumTermMonths = 60,
+                RepaymentFrequency = LoanRepaymentFrequency.Monthly,
+                GracePeriodDays = 7,
+                ProcessingFeePercent = 0m,
+                LateFeePercent = 0m,
+                RequiresGuarantor = false,
+                RequiresCollateral = false
+            });
             seedDb.AccountingPeriods.Add(new AccountingPeriod
             {
                 OrganizationId = organizationId,
@@ -133,9 +158,16 @@ public sealed class LoanAccountActivationTests
         Assert.Equal(0m, account.OutstandingCharges);
         Assert.Equal(150m, account.TotalOutstanding);
         Assert.Equal(LoanAccountStatus.Active, account.Status);
+        Assert.Equal(receivableAccountId, account.LoanReceivableAccountId);
+        Assert.Equal(interestIncomeAccountId, account.InterestIncomeAccountId);
+        Assert.Equal(feeIncomeAccountId, account.ProcessingFeeIncomeAccountId);
         var entry = Assert.Single(account.SubledgerEntries);
         Assert.Equal(LoanAccountSubledgerEntryType.Disbursement, entry.Type);
         Assert.Equal(response.DisbursementRecord!.JournalPostingId, entry.JournalPostingId);
+        Assert.NotNull(response.RepaymentSchedule);
+        Assert.True(response.RepaymentSchedule!.PolicyGenerated);
+        Assert.Equal(24, response.RepaymentSchedule.TermMonths);
+        Assert.Equal(24, response.RepaymentSchedule.Installments.Count);
 
         var retry = await controller.ApproveDisbursementRequest(
             application.Id,
@@ -222,6 +254,23 @@ public sealed class LoanAccountActivationTests
             Name = name,
             AccountType = ChartAccountType.Asset,
             NormalBalance = NormalBalance.Debit,
+            AllowDirectPosting = true,
+            IsActive = true
+        };
+
+    private static ChartOfAccount CreateIncomeAccount(
+        Guid organizationId,
+        Guid id,
+        string code,
+        string name) =>
+        new()
+        {
+            Id = id,
+            OrganizationId = organizationId,
+            Code = code,
+            Name = name,
+            AccountType = ChartAccountType.Income,
+            NormalBalance = NormalBalance.Credit,
             AllowDirectPosting = true,
             IsActive = true
         };

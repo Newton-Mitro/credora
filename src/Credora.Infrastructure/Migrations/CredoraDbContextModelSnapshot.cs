@@ -2029,6 +2029,12 @@ namespace Credora.Infrastructure.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
 
+                    b.Property<Guid?>("InterestIncomeAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LateFeeIncomeAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("LoanApplicationId")
                         .HasColumnType("uuid");
 
@@ -2036,6 +2042,9 @@ namespace Credora.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("LoanProductPolicyVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LoanReceivableAccountId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("OpenedAt")
@@ -2055,6 +2064,9 @@ namespace Credora.Infrastructure.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
 
+                    b.Property<Guid?>("ProcessingFeeIncomeAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Revision")
                         .IsConcurrencyToken()
                         .HasColumnType("integer");
@@ -2070,16 +2082,25 @@ namespace Credora.Infrastructure.Migrations
                     b.Property<Guid?>("UpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("WriteOffExpenseAccountId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BranchId", "OrganizationId");
 
                     b.HasIndex("CustomerId", "OrganizationId");
 
+                    b.HasIndex("InterestIncomeAccountId", "OrganizationId");
+
+                    b.HasIndex("LateFeeIncomeAccountId", "OrganizationId");
+
                     b.HasIndex("LoanApplicationId", "OrganizationId")
                         .IsUnique();
 
                     b.HasIndex("LoanProductId", "OrganizationId");
+
+                    b.HasIndex("LoanReceivableAccountId", "OrganizationId");
 
                     b.HasIndex("OrganizationId", "AccountReference")
                         .IsUnique();
@@ -2087,11 +2108,105 @@ namespace Credora.Infrastructure.Migrations
                     b.HasIndex("OrganizationId", "LoanApplicationId")
                         .IsUnique();
 
+                    b.HasIndex("ProcessingFeeIncomeAccountId", "OrganizationId");
+
+                    b.HasIndex("WriteOffExpenseAccountId", "OrganizationId");
+
                     b.HasIndex("LoanProductPolicyVersionId", "OrganizationId", "LoanProductId");
 
                     b.HasIndex("OrganizationId", "CustomerId", "OpenedAt");
 
                     b.ToTable("loan_accounts", (string)null);
+                });
+
+            modelBuilder.Entity("Credora.Domain.Loans.LoanAccountLifecycleAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("ApprovalNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("FundingAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("JournalPostingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LoanAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LoanApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "OrganizationId");
+
+                    b.HasIndex("LoanAccountId", "OrganizationId");
+
+                    b.HasIndex("LoanApplicationId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "LoanAccountId", "Status");
+
+                    b.HasIndex("OrganizationId", "LoanApplicationId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.ToTable("loan_account_lifecycle_actions", (string)null);
                 });
 
             modelBuilder.Entity("Credora.Domain.Loans.LoanAccountSubledgerEntry", b =>
@@ -2153,6 +2268,12 @@ namespace Credora.Infrastructure.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
 
+                    b.Property<Guid?>("RepaymentEntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RepaymentInstallmentId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateOnly>("TransactionDate")
                         .HasColumnType("date");
 
@@ -2186,6 +2307,18 @@ namespace Credora.Infrastructure.Migrations
                     b.HasIndex("OrganizationId", "LoanApplicationDisbursementRequestId")
                         .IsUnique()
                         .HasFilter("\"LoanApplicationDisbursementRequestId\" IS NOT NULL");
+
+                    b.HasIndex("OrganizationId", "RepaymentEntryId")
+                        .IsUnique()
+                        .HasFilter("\"RepaymentEntryId\" IS NOT NULL");
+
+                    b.HasIndex("OrganizationId", "RepaymentInstallmentId")
+                        .IsUnique()
+                        .HasFilter("\"RepaymentInstallmentId\" IS NOT NULL");
+
+                    b.HasIndex("RepaymentEntryId", "OrganizationId");
+
+                    b.HasIndex("RepaymentInstallmentId", "OrganizationId");
 
                     b.ToTable("loan_account_subledger_entries", (string)null);
                 });
@@ -2642,10 +2775,19 @@ namespace Credora.Infrastructure.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
 
+                    b.Property<string>("BankTransferReference")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Channel")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("FundingAccountId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("IdempotencyKey")
@@ -2672,6 +2814,9 @@ namespace Credora.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("RecordedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TellerSessionId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
@@ -2709,6 +2854,14 @@ namespace Credora.Infrastructure.Migrations
 
                     b.Property<int>("InstallmentNumber")
                         .HasColumnType("integer");
+
+                    b.Property<decimal>("InterestAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("LateFeeAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
 
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
@@ -2798,6 +2951,17 @@ namespace Credora.Infrastructure.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
+                    b.Property<int>("GracePeriodDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("InterestCalculationMethod")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal?>("LateFeePercent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)");
+
                     b.Property<Guid>("LoanApplicationId")
                         .HasColumnType("uuid");
 
@@ -2809,11 +2973,25 @@ namespace Credora.Infrastructure.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("PolicyGenerated")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset>("RecordedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("RecordedByUserId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("RepaymentFrequency")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int?>("TermMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("TotalInterest")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
 
                     b.Property<decimal>("TotalPrincipal")
                         .HasPrecision(18, 4)
@@ -2884,11 +3062,24 @@ namespace Credora.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ApprovalNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("CreatedById")
                         .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("EffectiveDate")
+                        .HasColumnType("date");
 
                     b.Property<Guid>("IdempotencyKey")
                         .HasColumnType("uuid");
@@ -2898,6 +3089,13 @@ namespace Credora.Infrastructure.Migrations
 
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal?>("ReplacementPrincipalAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<int?>("ReplacementTermMonths")
+                        .HasColumnType("integer");
 
                     b.Property<string>("RequestNotes")
                         .IsRequired()
@@ -2909,6 +3107,11 @@ namespace Credora.Infrastructure.Migrations
 
                     b.Property<Guid>("RequestedByUserId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -3066,8 +3269,14 @@ namespace Credora.Infrastructure.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<Guid?>("InterestIncomeAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
+                    b.Property<Guid?>("LateFeeIncomeAccountId")
+                        .HasColumnType("uuid");
 
                     b.Property<decimal?>("LateFeePercent")
                         .HasPrecision(7, 4)
@@ -3088,6 +3297,9 @@ namespace Credora.Infrastructure.Migrations
                         .HasColumnType("character varying(120)");
 
                     b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ProcessingFeeIncomeAccountId")
                         .HasColumnType("uuid");
 
                     b.Property<decimal?>("ProcessingFeePercent")
@@ -3115,12 +3327,23 @@ namespace Credora.Infrastructure.Migrations
                     b.Property<Guid?>("UpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("WriteOffExpenseAccountId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("InterestIncomeAccountId", "OrganizationId");
+
+                    b.HasIndex("LateFeeIncomeAccountId", "OrganizationId");
 
                     b.HasIndex("LoanReceivableAccountId", "OrganizationId");
 
                     b.HasIndex("OrganizationId", "Code")
                         .IsUnique();
+
+                    b.HasIndex("ProcessingFeeIncomeAccountId", "OrganizationId");
+
+                    b.HasIndex("WriteOffExpenseAccountId", "OrganizationId");
 
                     b.ToTable("loan_products", (string)null);
                 });
@@ -5352,6 +5575,18 @@ namespace Credora.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Credora.Domain.Accounting.ChartOfAccount", null)
+                        .WithMany()
+                        .HasForeignKey("InterestIncomeAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Credora.Domain.Accounting.ChartOfAccount", null)
+                        .WithMany()
+                        .HasForeignKey("LateFeeIncomeAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Credora.Domain.Loans.LoanApplication", "LoanApplication")
                         .WithOne("LoanAccount")
                         .HasForeignKey("Credora.Domain.Loans.LoanAccount", "LoanApplicationId", "OrganizationId")
@@ -5366,6 +5601,24 @@ namespace Credora.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Credora.Domain.Accounting.ChartOfAccount", null)
+                        .WithMany()
+                        .HasForeignKey("LoanReceivableAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Credora.Domain.Accounting.ChartOfAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ProcessingFeeIncomeAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Credora.Domain.Accounting.ChartOfAccount", null)
+                        .WithMany()
+                        .HasForeignKey("WriteOffExpenseAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Credora.Domain.Loans.LoanProductPolicyVersion", null)
                         .WithMany()
                         .HasForeignKey("LoanProductPolicyVersionId", "OrganizationId", "LoanProductId")
@@ -5373,6 +5626,23 @@ namespace Credora.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("LoanApplication");
+                });
+
+            modelBuilder.Entity("Credora.Domain.Loans.LoanAccountLifecycleAction", b =>
+                {
+                    b.HasOne("Credora.Domain.Loans.LoanAccount", null)
+                        .WithMany("LifecycleActions")
+                        .HasForeignKey("LoanAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Credora.Domain.Loans.LoanApplication", null)
+                        .WithMany("LifecycleActions")
+                        .HasForeignKey("LoanApplicationId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Credora.Domain.Loans.LoanAccountSubledgerEntry", b =>
@@ -5394,6 +5664,18 @@ namespace Credora.Infrastructure.Migrations
                     b.HasOne("Credora.Domain.Loans.LoanApplicationDisbursementRequest", null)
                         .WithMany()
                         .HasForeignKey("LoanApplicationDisbursementRequestId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Credora.Domain.Loans.LoanApplicationRepaymentEntry", null)
+                        .WithMany()
+                        .HasForeignKey("RepaymentEntryId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Credora.Domain.Loans.LoanApplicationRepaymentInstallment", null)
+                        .WithMany()
+                        .HasForeignKey("RepaymentInstallmentId", "OrganizationId")
                         .HasPrincipalKey("Id", "OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
@@ -5643,9 +5925,33 @@ namespace Credora.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Credora.Domain.Accounting.ChartOfAccount", null)
+                        .WithMany()
+                        .HasForeignKey("InterestIncomeAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Credora.Domain.Accounting.ChartOfAccount", null)
+                        .WithMany()
+                        .HasForeignKey("LateFeeIncomeAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Credora.Domain.Accounting.ChartOfAccount", "LoanReceivableAccount")
                         .WithMany()
                         .HasForeignKey("LoanReceivableAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Credora.Domain.Accounting.ChartOfAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ProcessingFeeIncomeAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Credora.Domain.Accounting.ChartOfAccount", null)
+                        .WithMany()
+                        .HasForeignKey("WriteOffExpenseAccountId", "OrganizationId")
                         .HasPrincipalKey("Id", "OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict);
 
@@ -6067,6 +6373,8 @@ namespace Credora.Infrastructure.Migrations
 
             modelBuilder.Entity("Credora.Domain.Loans.LoanAccount", b =>
                 {
+                    b.Navigation("LifecycleActions");
+
                     b.Navigation("SubledgerEntries");
                 });
 
@@ -6083,6 +6391,8 @@ namespace Credora.Infrastructure.Migrations
                     b.Navigation("EligibilityAssessments");
 
                     b.Navigation("Guarantors");
+
+                    b.Navigation("LifecycleActions");
 
                     b.Navigation("LoanAccount");
 
