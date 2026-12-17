@@ -1,8 +1,10 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import {
   NotificationChannel,
+  NotificationDeliveryAttempt,
   NotificationMessage,
   NotificationsApiService,
   NotificationTemplate,
@@ -19,6 +21,12 @@ export class NotificationsPageComponent {
   private readonly route = inject(ActivatedRoute);
   protected readonly templates = signal<NotificationTemplate[]>([]);
   protected readonly messages = signal<NotificationMessage[]>([]);
+  protected readonly attemptsByMessage = signal<Record<string, NotificationDeliveryAttempt[]>>({});
+  protected readonly expandedMessageId = signal<string | null>(null);
+  protected readonly loadingAttemptIds = signal<Set<string>>(new Set());
+  protected readonly attemptErrors = signal<Record<string, string>>({});
+  protected readonly retryingMessageId = signal<string | null>(null);
+  protected readonly resolvingMessageId = signal<string | null>(null);
   protected readonly activeSection = signal<'templates' | 'messages'>('templates');
   protected readonly pageTitle = computed(() =>
     this.activeSection() === 'templates' ? 'Notification templates' : 'Delivery log',
@@ -52,18 +60,63 @@ export class NotificationsPageComponent {
     });
   }
 
-  protected markSent(message: NotificationMessage): void {
-    this.api.markSent(message.id, '').subscribe({
-      next: (updated) => this.replaceMessage(updated),
+  protected toggleAttempts(messageId: string): void {
+    if (this.expandedMessageId() === messageId) {
+      this.expandedMessageId.set(null);
+      return;
+    }
+    this.expandedMessageId.set(messageId);
+    this.loadAttempts(messageId);
+  }
+
+  protected retry(message: NotificationMessage): void {
+    if (!this.canRetry(message) || this.retryingMessageId()) return;
+    this.retryingMessageId.set(message.id);
+    this.api.retry(message.id).pipe(
+      finalize(() => this.retryingMessageId.set(null)),
+    ).subscribe({
+      next: (updated) => {
+        this.replaceMessage(updated);
+        this.success.set('Notification queued for another delivery attempt.');
+      },
       error: (error) => this.error.set(this.describeError(error)),
     });
   }
 
-  protected markFailed(message: NotificationMessage): void {
-    this.api.markFailed(message.id, 'Delivery provider reported a failure').subscribe({
-      next: (updated) => this.replaceMessage(updated),
+  protected canRetry(message: NotificationMessage): boolean {
+    return message.status === 'Failed' &&
+      !message.deliveryOutcomeUnknown &&
+      message.attemptCount < 5;
+  }
+
+  protected retryLabel(message: NotificationMessage): string {
+    return this.retryingMessageId() === message.id ? 'Retrying…' : 'Retry now';
+  }
+
+  protected resolveOutcome(message: NotificationMessage, delivered: boolean): void {
+    if (!this.canManage() || !message.deliveryOutcomeUnknown || this.resolvingMessageId()) return;
+    this.resolvingMessageId.set(message.id);
+    this.api.resolveOutcome(message.id, delivered, null).pipe(
+      finalize(() => this.resolvingMessageId.set(null)),
+    ).subscribe({
+      next: (updated) => {
+        this.replaceMessage(updated);
+        this.success.set(delivered
+          ? 'Delivery confirmed with the provider.'
+          : 'Non-delivery confirmed. You can retry this message if attempts remain.');
+        this.retryAttempts(message.id);
+      },
       error: (error) => this.error.set(this.describeError(error)),
     });
+  }
+
+  protected retryAttempts(messageId: string): void {
+    this.attemptsByMessage.update((items) => {
+      const next = { ...items };
+      delete next[messageId];
+      return next;
+    });
+    this.loadAttempts(messageId);
   }
 
   protected channelLabel(channel: NotificationChannel): string {
@@ -86,6 +139,32 @@ export class NotificationsPageComponent {
 
   private replaceMessage(updated: NotificationMessage): void {
     this.messages.update((items) => items.map((item) => item.id === updated.id ? updated : item));
+  }
+
+  private loadAttempts(messageId: string): void {
+    if (this.attemptsByMessage()[messageId] || this.loadingAttemptIds().has(messageId)) return;
+    this.loadingAttemptIds.update((ids) => new Set(ids).add(messageId));
+    this.attemptErrors.update((errors) => {
+      const next = { ...errors };
+      delete next[messageId];
+      return next;
+    });
+    this.api.attempts(messageId).pipe(
+      finalize(() => this.loadingAttemptIds.update((ids) => {
+        const next = new Set(ids);
+        next.delete(messageId);
+        return next;
+      })),
+    ).subscribe({
+      next: (attempts) => this.attemptsByMessage.update((items) => ({
+        ...items,
+        [messageId]: attempts,
+      })),
+      error: (error) => this.attemptErrors.update((errors) => ({
+        ...errors,
+        [messageId]: this.describeError(error),
+      })),
+    });
   }
 
   private describeError(error: unknown): string {

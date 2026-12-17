@@ -40,4 +40,6 @@ public sealed record MemberLoanSummaryResponse(
     string? SanctionedAmount,
     string? DisbursedAmount);
 
+public sealed record MemberPortalAccountSummary(Guid MemberId, Guid UserId, bool IsActive);
+
 public sealed record ProvisionMemberPortalRequest(Guid UserId);

@@ -7,6 +7,18 @@
 @if (errorMessage()) {
   <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
 }
+@if (portalAccountActionError()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ portalAccountActionError() }}</div>
+}
+@if (portalAccountSuccess()) {
+  <div class="mb-5 rounded-xl border border-primary/30 bg-accent px-4 py-3 text-sm" role="status">{{ portalAccountSuccess() }}</div>
+}
+@if (canManagePortalAccounts() && portalAccountsError()) {
+  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">
+    {{ portalAccountsError() }}
+    <button type="button" class="ml-2 underline" (click)="loadPortalAccounts()">Retry</button>
+  </div>
+}
 
 <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
   @if (loading()) {
@@ -16,10 +28,58 @@
   } @else {
     <div class="table-responsive relative w-full min-w-0 max-w-full">
       <table class="w-full border-collapse text-left text-sm">
-        <thead class="bg-background/70 text-xs text-muted"><tr><th class="px-5 py-3 font-medium">Member number</th><th class="px-5 py-3 font-medium">Status</th><th class="px-5 py-3 font-medium">Activated</th><th class="px-5 py-3 font-medium">Customer</th><th class="px-5 py-3 text-right font-medium">Certificate</th></tr></thead>
+      <thead class="bg-background/70 text-xs text-muted"><tr><th class="px-5 py-3 font-medium">Member number</th><th class="px-5 py-3 font-medium">Status</th><th class="px-5 py-3 font-medium">Activated</th><th class="px-5 py-3 font-medium">Customer</th><th class="px-5 py-3 text-right font-medium">Certificate</th>@if (canManagePortalAccounts()) { <th class="min-w-72 px-5 py-3 font-medium">Member portal</th> }</tr></thead>
         <tbody>
           @for (member of members(); track member.id) {
-            <tr class="border-t border-border"><td class="px-5 py-4 font-mono text-xs font-semibold">{{ member.memberNumber }}</td><td class="px-5 py-4"><span class="rounded-full border border-border px-2 py-1 text-[11px]" [class.text-success]="member.status === 1">{{ statuses[member.status] || 'Unknown' }}</span></td><td class="px-5 py-4 text-muted">{{ member.activatedAt ? (member.activatedAt | date:'mediumDate') : '—' }}</td><td class="px-5 py-4 font-mono text-xs text-muted">{{ member.customerId }}</td><td class="px-5 py-4 text-right">@if (member.status === 1 && canReadCertificate()) { <a [routerLink]="['/members', member.id, 'certificate']" class="rounded-lg border border-primary/30 bg-accent px-3 py-2 text-xs font-semibold text-primary">View / print</a> } @else if (member.status !== 1) { <span class="text-xs text-muted">Active members only</span> } @else { <span class="text-xs text-muted">Customer read permission required</span> }</td></tr>
+          <tr class="border-t border-border">
+            <td class="px-5 py-4 font-mono text-xs font-semibold">{{ member.memberNumber }}</td>
+            <td class="px-5 py-4"><span class="rounded-full border border-border px-2 py-1 text-[11px]" [class.text-success]="member.status === 1">{{ statuses[member.status] || 'Unknown' }}</span></td>
+            <td class="px-5 py-4 text-muted">{{ member.activatedAt ? (member.activatedAt | date:'mediumDate') : '—' }}</td>
+            <td class="px-5 py-4 font-mono text-xs text-muted">{{ member.customerId }}</td>
+            <td class="px-5 py-4 text-right">
+              @if (member.status === 1 && canReadCertificate()) {
+                <a [routerLink]="['/members', member.id, 'certificate']" class="rounded-lg border border-primary/30 bg-accent px-3 py-2 text-xs font-semibold text-primary">View / print</a>
+              } @else if (member.status !== 1) {
+                <span class="text-xs text-muted">Active members only</span>
+              } @else {
+                <span class="text-xs text-muted">Customer read permission required</span>
+              }
+            </td>
+            @if (canManagePortalAccounts()) {
+              <td class="min-w-72 px-5 py-4">
+                @if (member.status !== 1) {
+                  <span class="text-xs text-muted">Active members only</span>
+                } @else if (portalAccountsLoading()) {
+                  <span class="text-xs text-muted">Loading link status…</span>
+                } @else if (portalAccountsError()) {
+                  <span class="text-xs text-muted">Retry loading links before provisioning.</span>
+                } @else if (portalAccountFor(member.id); as portalAccount) {
+                  <span class="text-xs font-medium">{{ portalAccount.isActive ? 'Linked' : 'Link inactive' }}</span>
+                  <p class="mb-0 mt-1 break-all font-mono text-[10px] text-muted">{{ portalAccount.userId }}</p>
+                } @else {
+                  <div class="grid gap-2">
+                    <label class="text-xs font-medium" [for]="'portal-user-' + member.id">User ID</label>
+                    <input
+                      [id]="'portal-user-' + member.id"
+                      type="text"
+                      inputmode="text"
+                      autocomplete="off"
+                      placeholder="UUID of active, confirmed user"
+                      [value]="portalUserIds()[member.id] ?? ''"
+                      (input)="setPortalUserId(member.id, $event)"
+                      class="min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground"
+                    />
+                    <button
+                      type="button"
+                      class="justify-self-start rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-50"
+                      [disabled]="provisioningMemberId() !== null || !portalUserIds()[member.id]?.trim()"
+                      (click)="provisionPortalAccount(member)"
+                    >{{ provisioningMemberId() === member.id ? 'Linking…' : 'Link portal account' }}</button>
+                  </div>
+                }
+              </td>
+            }
+          </tr>
           }
         </tbody>
       </table>

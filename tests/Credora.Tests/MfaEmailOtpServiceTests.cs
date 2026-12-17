@@ -156,6 +156,13 @@ public sealed class MfaEmailOtpServiceTests
             }
             return Task.CompletedTask;
         }
+
+        public Task<string?> SendNotificationAsync(
+            string recipient,
+            string subject,
+            string body,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class ManualTimeProvider(DateTimeOffset now) : TimeProvider

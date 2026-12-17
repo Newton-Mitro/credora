@@ -5,6 +5,7 @@ using Credora.Api.Authorization;
 using Credora.Api.Documents;
 using Credora.Api.Audit;
 using Credora.Api.Email;
+using Credora.Api.Notifications;
 using Credora.Application.Abstractions;
 using Credora.Infrastructure.Data;
 using Credora.Infrastructure.Audit;
@@ -64,6 +65,8 @@ builder.Services.AddSingleton<ICustomerDocumentStorage, LocalCustomerDocumentSto
 builder.Services.AddSingleton<IDocumentMalwareScanner, ClamAvMalwareScanner>();
 builder.Services.AddDbContext<CredoraDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Credora")));
+builder.Services.AddScoped<NotificationDispatchService>();
+builder.Services.AddHostedService<NotificationDeliveryWorker>();
 builder.Services.AddIdentityCore<CredoraUser>(options =>
     {
         options.User.RequireUniqueEmail = true;

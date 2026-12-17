@@ -155,6 +155,44 @@ public sealed class HRController(
             .ToListAsync(cancellationToken));
     }
 
+    [HttpGet("payroll-runs/{id:guid}/calculation-basis")]
+    [Authorize(Policy = PermissionCodes.HRAccess)]
+    public async Task<ActionResult<PayrollRunCalculationBasisResponse>> PayrollRunCalculationBasis(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        var run = await db.PayrollRuns.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (run is null) return NotFound();
+
+        var lines = await db.PayrollRunSalaryLines.AsNoTracking()
+            .Where(x => x.PayrollRunId == id)
+            .OrderBy(x => x.EmployeeNumber)
+            .Select(x => new PayrollRunSalaryLineResponse(
+                x.Id,
+                x.EmployeeId,
+                x.EmployeeNumber,
+                x.EmployeeName,
+                x.SalaryEffectiveFrom,
+                x.BasicPay,
+                x.Allowances,
+                x.Deductions,
+                x.BasicPay + x.Allowances,
+                x.BasicPay + x.Allowances - x.Deductions,
+                x.CurrencyCode))
+            .ToListAsync(cancellationToken);
+
+        var snapshotAvailable = run.CalculationBasisVersion == "latest-effective-salary-structure-v1";
+        return Ok(new PayrollRunCalculationBasisResponse(
+            run.Id,
+            snapshotAvailable,
+            snapshotAvailable
+                ? "Uses each employee's latest salary structure effective on the period end. Full basic pay and allowances are included, with deductions subtracted; attendance-based proration and tax withholding are not applied."
+                : null,
+            lines));
+    }
+
     [HttpPost("payroll-runs")]
     [Authorize(Policy = PermissionCodes.HRPayrollManage)]
     public async Task<ActionResult<PayrollRun>> CreatePayrollRun(
@@ -176,31 +214,69 @@ public sealed class HRController(
         var existing = await db.PayrollRuns.SingleOrDefaultAsync(x => x.IdempotencyKey == request.IdempotencyKey, cancellationToken);
         if (existing is not null) return Ok(existing);
 
-        var activeStructures = await db.SalaryStructures
+        var salaryStructureQuery = db.SalaryStructures
+            .Include(x => x.Employee)
             .Where(x => x.EffectiveFrom <= request.PeriodEnd)
+            .AsQueryable();
+        if (branchId.HasValue)
+            salaryStructureQuery = salaryStructureQuery.Where(x => x.Employee!.BranchId == branchId);
+        var activeStructures = await salaryStructureQuery
             .OrderByDescending(x => x.EffectiveFrom)
+            .ThenByDescending(x => x.Id)
             .ToListAsync(cancellationToken);
         var latestByEmployee = activeStructures
             .GroupBy(x => x.EmployeeId)
             .ToDictionary(x => x.Key, x => x.First());
-        var gross = latestByEmployee.Values.Sum(x => x.BasicPay + x.Allowances);
-        var deductions = latestByEmployee.Values.Sum(x => x.Deductions);
+        var currencies = latestByEmployee.Values
+            .Select(x => x.CurrencyCode)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (currencies.Length > 1)
+            return Conflict("Payroll cannot combine salary structures in different currencies.");
+
+        var currencyCode = currencies.SingleOrDefault() ??
+            await db.Organizations
+                .Where(x => x.Id == organization.OrganizationId.Value)
+                .Select(x => x.CurrencyCode)
+                .SingleAsync(cancellationToken);
         var run = new PayrollRun
         {
             OrganizationId = organization.OrganizationId.Value,
             BranchId = branchId,
+            CurrencyCode = currencyCode,
             Reference = $"PAYRUN-{Guid.NewGuid():N}".ToUpperInvariant(),
             PeriodStart = request.PeriodStart,
             PeriodEnd = request.PeriodEnd,
             Status = PayrollRunStatus.Draft,
-            GrossPay = gross,
-            Deductions = deductions,
-            NetPay = gross - deductions,
+            CalculationBasisVersion = "latest-effective-salary-structure-v1",
             CreatedById = actor.UserId.Value,
             IdempotencyKey = request.IdempotencyKey,
             ResolutionNotes = Normalize(request.Notes)
         };
+        var salaryLines = latestByEmployee.Values.Select(structure =>
+        {
+            var employee = structure.Employee ??
+                throw new InvalidOperationException("A salary structure must have an employee.");
+            return new PayrollRunSalaryLine
+            {
+                OrganizationId = organization.OrganizationId.Value,
+                PayrollRunId = run.Id,
+                SalaryStructureId = structure.Id,
+                EmployeeId = employee.Id,
+                EmployeeNumber = employee.EmployeeNumber,
+                EmployeeName = employee.DisplayName,
+                SalaryEffectiveFrom = structure.EffectiveFrom,
+                BasicPay = structure.BasicPay,
+                Allowances = structure.Allowances,
+                Deductions = structure.Deductions,
+                CurrencyCode = currencyCode
+            };
+        }).ToList();
+        run.GrossPay = salaryLines.Sum(x => x.BasicPay + x.Allowances);
+        run.Deductions = salaryLines.Sum(x => x.Deductions);
+        run.NetPay = run.GrossPay - run.Deductions;
         db.PayrollRuns.Add(run);
+        db.PayrollRunSalaryLines.AddRange(salaryLines);
         await db.SaveChangesAsync(cancellationToken);
         return Ok(run);
     }

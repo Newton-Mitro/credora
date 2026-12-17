@@ -13,15 +13,18 @@ public sealed class SmtpEmailOptions
     public string FromName { get; set; } = "Credora";
     public string VerificationBaseUrl { get; set; } = string.Empty;
 
-    public bool IsConfigured()
+    public bool IsSmtpConfigured()
     {
         var hasUsername = !string.IsNullOrWhiteSpace(Username);
         var hasPassword = !string.IsNullOrWhiteSpace(Password);
         return !string.IsNullOrWhiteSpace(Host) &&
             Port is > 0 and <= 65535 &&
             hasUsername == hasPassword &&
-            MailAddress.TryCreate(FromAddress, out _) &&
-            Uri.TryCreate(VerificationBaseUrl, UriKind.Absolute, out var baseUri) &&
-            (baseUri.Scheme == Uri.UriSchemeHttp || baseUri.Scheme == Uri.UriSchemeHttps);
+            MailAddress.TryCreate(FromAddress, out _);
     }
+
+    public bool IsConfigured() =>
+        IsSmtpConfigured() &&
+        Uri.TryCreate(VerificationBaseUrl, UriKind.Absolute, out var baseUri) &&
+        (baseUri.Scheme == Uri.UriSchemeHttp || baseUri.Scheme == Uri.UriSchemeHttps);
 }

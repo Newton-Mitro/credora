@@ -128,6 +128,8 @@
       <div class="space-y-0.5">
         @if (access.hasHREmployeeAccess()) {
           <app-sidebar-nav-link route="/hr/employees" icon="peopleGroup" [active]="active('hr-employees')" title="Employees">Employees</app-sidebar-nav-link>
+          <app-sidebar-nav-link route="/hr/attendance" icon="calendar" [active]="active('hr-attendance')" title="Attendance">Attendance</app-sidebar-nav-link>
+          <app-sidebar-nav-link route="/hr/salary-structures" icon="moneyTransfer" [active]="active('hr-salary-structures')" title="Salary structures">Salary structures</app-sidebar-nav-link>
         }
         @if (access.hasPayrollAccess()) {
           <app-sidebar-nav-link route="/hr/payroll" icon="moneyTransfer" [active]="active('hr-payroll')" title="Payroll">Payroll</app-sidebar-nav-link>

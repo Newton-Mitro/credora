@@ -15,9 +15,11 @@ public sealed class PayrollRun : OrganizationScopedEntity
 {
     public Guid? BranchId { get; set; }
     public string Reference { get; set; } = string.Empty;
+    public string? CurrencyCode { get; set; }
     public DateOnly PeriodStart { get; set; }
     public DateOnly PeriodEnd { get; set; }
     public PayrollRunStatus Status { get; set; } = PayrollRunStatus.Draft;
+    public string CalculationBasisVersion { get; set; } = "legacy";
     public decimal GrossPay { get; set; }
     public decimal Deductions { get; set; }
     public decimal NetPay { get; set; }

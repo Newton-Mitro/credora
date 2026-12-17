@@ -20,7 +20,10 @@ export interface PolicyHistoryEntry {
         <p class="mb-0 mt-1 text-xs text-muted">Each entry preserves the product terms for its effective period.</p>
       </div>
       @if (entries.length) {
-        <ol class="m-0 grid list-none gap-3 p-0">
+        <ol
+          class="m-0 grid list-none gap-3 p-0"
+          [ngClass]="scrollItems ? 'xl:h-[min(24rem,calc(100vh-10rem))] xl:overflow-y-auto xl:overscroll-contain' : ''"
+        >
           @for (entry of entries; track entry.id) {
             <li class="rounded-xl border border-border bg-background/50 p-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -46,6 +49,7 @@ export interface PolicyHistoryEntry {
 })
 export class PolicyHistoryComponent {
   @Input() entries: readonly PolicyHistoryEntry[] = [];
+  @Input() scrollItems = false;
 
   protected status(entry: PolicyHistoryEntry): string {
     const now = Date.now();

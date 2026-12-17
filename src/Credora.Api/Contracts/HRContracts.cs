@@ -31,4 +31,23 @@ public sealed record CreatePayrollRunRequest(
     string? Notes,
     Guid? BranchId = null);
 
+public sealed record PayrollRunSalaryLineResponse(
+    Guid Id,
+    Guid EmployeeId,
+    string EmployeeNumber,
+    string EmployeeName,
+    DateOnly SalaryEffectiveFrom,
+    decimal BasicPay,
+    decimal Allowances,
+    decimal Deductions,
+    decimal GrossPay,
+    decimal NetPay,
+    string CurrencyCode);
+
+public sealed record PayrollRunCalculationBasisResponse(
+    Guid PayrollRunId,
+    bool SnapshotAvailable,
+    string? Description,
+    IReadOnlyList<PayrollRunSalaryLineResponse> Lines);
+
 public sealed record ResolvePayrollRunRequest(string Notes);

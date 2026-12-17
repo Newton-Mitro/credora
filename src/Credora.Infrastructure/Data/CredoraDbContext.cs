@@ -89,9 +89,11 @@ public sealed class CredoraDbContext(
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
     public DbSet<SalaryStructure> SalaryStructures => Set<SalaryStructure>();
     public DbSet<PayrollRun> PayrollRuns => Set<PayrollRun>();
+    public DbSet<PayrollRunSalaryLine> PayrollRunSalaryLines => Set<PayrollRunSalaryLine>();
     public DbSet<MemberPortalAccount> MemberPortalAccounts => Set<MemberPortalAccount>();
     public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();
     public DbSet<NotificationMessage> NotificationMessages => Set<NotificationMessage>();
+    public DbSet<NotificationDeliveryAttempt> NotificationDeliveryAttempts => Set<NotificationDeliveryAttempt>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -213,9 +215,13 @@ public sealed class CredoraDbContext(
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<PayrollRun>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<PayrollRunSalaryLine>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<NotificationTemplate>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<NotificationMessage>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<NotificationDeliveryAttempt>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<MemberPortalAccount>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);

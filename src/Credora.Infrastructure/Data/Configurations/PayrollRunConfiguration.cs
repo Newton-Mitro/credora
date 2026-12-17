@@ -12,8 +12,11 @@ public sealed class PayrollRunConfiguration : IEntityTypeConfiguration<PayrollRu
     {
         builder.ToTable("payroll_runs");
         builder.HasKey(x => x.Id);
+        builder.HasAlternateKey(x => new { x.Id, x.OrganizationId });
         builder.Property(x => x.Reference).HasMaxLength(50).IsRequired();
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+        builder.Property(x => x.CurrencyCode).HasMaxLength(3);
+        builder.Property(x => x.CalculationBasisVersion).HasMaxLength(50).HasDefaultValue("legacy").IsRequired();
         builder.Property(x => x.GrossPay).HasPrecision(18, 4);
         builder.Property(x => x.Deductions).HasPrecision(18, 4);
         builder.Property(x => x.NetPay).HasPrecision(18, 4);

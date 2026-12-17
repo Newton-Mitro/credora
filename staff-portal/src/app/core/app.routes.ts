@@ -11,7 +11,6 @@ import { MembershipApplicationCreatePageComponent } from '../memberships/members
 import { MembershipApplicationsPageComponent } from '../memberships/membership-applications-page.component';
 import { BranchCreatePageComponent } from '../branches/branch-create-page.component';
 import { BranchesPageComponent } from '../branches/branches-page.component';
-import { MembersPageComponent } from '../memberships/members-page.component';
 import { OrganizationCreatePageComponent } from '../administration/organization-create-page.component';
 import { OrganizationsPageComponent } from '../administration/organizations-page.component';
 import { RoleCreatePageComponent } from '../administration/role-create-page.component';
@@ -70,15 +69,31 @@ export const routes: Routes = [
         path: 'members',
         children: [
           { path: '', redirectTo: 'index', pathMatch: 'full' },
-          { path: 'index', component: MembersPageComponent },
-          { path: 'create', component: MembersPageComponent },
+          {
+            path: 'index',
+            loadComponent: () => import('../memberships/members-page.component')
+              .then((component) => component.MembersPageComponent),
+          },
+          {
+            path: 'create',
+            loadComponent: () => import('../memberships/members-page.component')
+              .then((component) => component.MembersPageComponent),
+          },
           {
             path: ':id/certificate',
             loadComponent: () => import('../memberships/member-certificate-page.component')
               .then((component) => component.MemberCertificatePageComponent),
           },
-          { path: ':id', component: MembersPageComponent },
-          { path: ':id/edit', component: MembersPageComponent },
+          {
+            path: ':id',
+            loadComponent: () => import('../memberships/members-page.component')
+              .then((component) => component.MembersPageComponent),
+          },
+          {
+            path: ':id/edit',
+            loadComponent: () => import('../memberships/members-page.component')
+              .then((component) => component.MembersPageComponent),
+          },
         ],
       },
       {
@@ -420,6 +435,18 @@ export const routes: Routes = [
                   .then((component) => component.EmployeeCreatePageComponent),
               },
             ],
+          },
+          {
+            path: 'attendance',
+            loadComponent: () => import('../hr/hr-page.component')
+              .then((component) => component.HrPageComponent),
+            data: { section: 'attendance' },
+          },
+          {
+            path: 'salary-structures',
+            loadComponent: () => import('../hr/hr-page.component')
+              .then((component) => component.HrPageComponent),
+            data: { section: 'salary-structures' },
           },
           {
             path: 'payroll',

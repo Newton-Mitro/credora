@@ -29,6 +29,8 @@ export type SidebarRouteItem =
   | 'inventory-items'
   | 'hr'
   | 'hr-employees'
+  | 'hr-attendance'
+  | 'hr-salary-structures'
   | 'hr-payroll'
   | 'notification-templates'
   | 'notification-delivery'
@@ -49,6 +51,8 @@ const exactRoutes: Partial<Record<SidebarRouteItem, string>> = {
   'account-balances': '/accounting/account-balances',
   inventory: '/inventory',
   hr: '/hr',
+  'hr-attendance': '/hr/attendance',
+  'hr-salary-structures': '/hr/salary-structures',
   'hr-payroll': '/hr/payroll',
   profile: '/account/profile',
   security: '/account/security',

@@ -18,7 +18,18 @@ public interface IEmailDelivery
         string code,
         DateTimeOffset expiresAt,
         CancellationToken cancellationToken);
+
+    Task<string?> SendNotificationAsync(
+        string recipient,
+        string subject,
+        string body,
+        CancellationToken cancellationToken);
 }
 
-public sealed class EmailDeliveryException(string message, Exception innerException)
-    : Exception(message, innerException);
+public sealed class EmailDeliveryException(
+    string message,
+    Exception innerException,
+    bool isTransient = false) : Exception(message, innerException)
+{
+    public bool IsTransient { get; } = isTransient;
+}

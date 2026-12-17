@@ -13,7 +13,11 @@
     <div>
       <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Membership &amp; savings</p>
       <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Deposit accounts</h1>
-      <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">Opening creates a zero-balance account record. Funding, withdrawals, interest, and ledger posting are not available yet.</p>
+      <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">
+        Opening creates a zero-balance account record. Deposits and withdrawals are available through
+        <a routerLink="/branches/teller-cash-transactions" class="font-medium text-primary underline">teller cash transactions</a>,
+        with approval and ledger posting. Interest and maturity processing are not available yet.
+      </p>
     </div>
     @if (canOpenAccounts()) {
       <a routerLink="/deposit-accounts/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">

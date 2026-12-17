@@ -49,13 +49,23 @@ public sealed class SmtpEmailDelivery(IOptions<SmtpEmailOptions> options) : IEma
                 """,
             cancellationToken);
 
+    public async Task<string?> SendNotificationAsync(
+        string recipient,
+        string subject,
+        string body,
+        CancellationToken cancellationToken)
+    {
+        await SendAsync(recipient, subject, body, cancellationToken);
+        return null;
+    }
+
     private async Task SendAsync(
         string recipient,
         string subject,
         string body,
         CancellationToken cancellationToken)
     {
-        if (!IsConfigured)
+        if (!settings.IsSmtpConfigured())
         {
             throw new EmailDeliveryException("SMTP email delivery is not configured.", new InvalidOperationException());
         }
@@ -85,7 +95,9 @@ public sealed class SmtpEmailDelivery(IOptions<SmtpEmailOptions> options) : IEma
         }
         catch (SmtpException exception)
         {
-            throw new EmailDeliveryException("The email could not be delivered.", exception);
+            var statusCode = (int)exception.StatusCode;
+            var isTransient = statusCode is >= 400 and < 500;
+            throw new EmailDeliveryException("The email could not be delivered.", exception, isTransient);
         }
     }
 }

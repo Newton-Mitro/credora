@@ -99,6 +99,22 @@ public sealed class MembersController(
             DateTimeOffset.UtcNow));
     }
 
+    [HttpGet("portal-accounts")]
+    [Authorize(Policy = PermissionCodes.MemberManage)]
+    public async Task<ActionResult<IReadOnlyList<MemberPortalAccountSummary>>> GetPortalAccounts(
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue)
+            return BadRequest("X-Organization-Id is required.");
+
+        var accounts = await db.MemberPortalAccounts.AsNoTracking()
+            .Where(x => x.OrganizationId == organization.OrganizationId.Value)
+            .OrderBy(x => x.MemberId)
+            .Select(x => new MemberPortalAccountSummary(x.MemberId, x.UserId, x.IsActive))
+            .ToListAsync(cancellationToken);
+        return Ok(accounts);
+    }
+
     [HttpPost("{id:guid}/portal-account")]
     [Authorize(Policy = PermissionCodes.MemberManage)]
     public async Task<IActionResult> ProvisionPortalAccount(

@@ -11,6 +11,7 @@ public sealed class NotificationMessageConfiguration : IEntityTypeConfiguration<
     {
         builder.ToTable("notification_messages");
         builder.HasKey(x => x.Id);
+        builder.HasAlternateKey(x => new { x.Id, x.OrganizationId });
         builder.Property(x => x.Channel).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(x => x.Recipient).HasMaxLength(320).IsRequired();
         builder.Property(x => x.Subject).HasMaxLength(200).IsRequired();

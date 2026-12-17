@@ -2,9 +2,23 @@
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
       <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">People operations</p>
-      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">{{ activeSection() === 'employees' ? 'Employees' : 'Payroll runs' }}</h1>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">
+        {{ activeSection() === 'employees'
+          ? 'Employees'
+          : activeSection() === 'attendance'
+            ? 'Attendance'
+            : activeSection() === 'salary-structures'
+              ? 'Salary structures'
+              : 'Payroll runs' }}
+      </h1>
       <p class="mb-0 mt-2 text-sm leading-6 text-muted">
-        {{ activeSection() === 'employees' ? 'Manage employee records for this organization.' : 'Manage payroll activity for this organization.' }}
+        {{ activeSection() === 'employees'
+          ? 'Manage employee records for this organization.'
+          : activeSection() === 'attendance'
+            ? 'Record and review employee attendance.'
+            : activeSection() === 'salary-structures'
+              ? 'Maintain effective-dated salary components used for payroll.'
+              : 'Manage payroll activity for this organization.' }}
       </p>
     </div>
     @if (activeSection() === 'employees' && canManage()) {
@@ -13,6 +27,17 @@
       </a>
     }
   </div>
+
+  <nav class="flex flex-wrap gap-2" aria-label="Human resources sections">
+    @if (canReadEmployees()) {
+      <a routerLink="/hr/employees" [attr.aria-current]="activeSection() === 'employees' ? 'page' : null" class="rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground" [class.bg-accent]="activeSection() === 'employees'">Employees</a>
+      <a routerLink="/hr/attendance" [attr.aria-current]="activeSection() === 'attendance' ? 'page' : null" class="rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground" [class.bg-accent]="activeSection() === 'attendance'">Attendance</a>
+      <a routerLink="/hr/salary-structures" [attr.aria-current]="activeSection() === 'salary-structures' ? 'page' : null" class="rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground" [class.bg-accent]="activeSection() === 'salary-structures'">Salary structures</a>
+    }
+    @if (canReadPayroll()) {
+      <a routerLink="/hr/payroll" [attr.aria-current]="activeSection() === 'payroll' ? 'page' : null" class="rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground" [class.bg-accent]="activeSection() === 'payroll'">Payroll</a>
+    }
+  </nav>
 
   @if (error()) { <div class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{{ error() }}</div> }
   @if (success()) { <div class="rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">{{ success() }}</div> }
@@ -27,9 +52,70 @@
     <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
       <table class="w-full text-left text-sm">
         <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Number</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Status</th></tr></thead>
-        <tbody>@for (employee of employees(); track employee.id) { <tr class="border-b border-border/60"><td class="px-4 py-3 font-semibold">{{ employee.employeeNumber }}</td><td class="px-4 py-3">{{ employee.displayName }}</td><td class="px-4 py-3">{{ employee.email || '-' }}</td><td class="px-4 py-3">{{ employee.status }}</td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="4">No employees configured.</td></tr> }</tbody>
+        <tbody>@for (employee of employees(); track employee.id) { <tr class="border-b border-border/60"><td class="px-4 py-3 font-semibold">{{ employee.employeeNumber }}</td><td class="px-4 py-3">{{ employee.displayName }}</td><td class="px-4 py-3">{{ employee.email || '-' }}</td><td class="px-4 py-3">{{ employeeStatusLabel(employee.status) }}</td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="4">No employees configured.</td></tr> }</tbody>
       </table>
     </div>
+  }
+
+  @if (canRead() && activeSection() === 'attendance') {
+    @if (canManage()) {
+      <form #attendanceForm="ngForm" class="grid gap-3 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-2 lg:grid-cols-4" (ngSubmit)="saveAttendance(attendanceForm)">
+        <app-select-field id="attendance-employee" name="employeeId" label="Employee" [options]="attendanceEmployeeOptions()" [(ngModel)]="attendanceDraft.employeeId" required />
+        <app-text-field id="attendance-work-date" name="workDate" label="Work date" type="date" [(ngModel)]="attendanceDraft.workDate" required />
+        <app-select-field id="attendance-status" name="status" label="Status" [options]="attendanceStatuses" [(ngModel)]="attendanceDraft.status" required />
+        <app-text-field id="attendance-notes" name="notes" label="Notes (optional)" [(ngModel)]="attendanceDraft.notes" maxlength="500" />
+        <button type="submit" class="min-h-[2.625rem] self-end rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" [disabled]="isSaving() || attendanceEmployeeOptions().length === 0">
+          {{ isSaving() ? 'Saving…' : 'Record attendance' }}
+        </button>
+      </form>
+    }
+    @if (isLoading()) {
+      <div class="rounded-2xl border border-border bg-surface px-5 py-8 text-center text-sm text-muted">Loading attendance…</div>
+    } @else {
+      <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
+        <table class="w-full text-left text-sm">
+          <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Employee</th><th class="px-4 py-3">Work date</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Notes</th></tr></thead>
+          <tbody>
+            @for (record of attendanceRecords(); track record.id) {
+              <tr class="border-b border-border/60"><td class="px-4 py-3 font-medium">{{ employeeName(record.employeeId) }}</td><td class="px-4 py-3">{{ record.workDate }}</td><td class="px-4 py-3">{{ attendanceStatusLabel(record.status) }}</td><td class="px-4 py-3">{{ record.notes || '—' }}</td></tr>
+            } @empty {
+              <tr><td class="px-4 py-6 text-muted" colspan="4">No attendance records.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+  @if (canRead() && activeSection() === 'salary-structures') {
+    @if (canManage()) {
+      <form #salaryForm="ngForm" class="grid gap-3 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-2 lg:grid-cols-5" (ngSubmit)="saveSalaryStructure(salaryForm)">
+        <app-select-field id="salary-employee" name="employeeId" label="Employee" [options]="employeeOptions()" [(ngModel)]="salaryDraft.employeeId" required />
+        <app-text-field id="salary-effective-from" name="effectiveFrom" label="Effective from" type="date" [(ngModel)]="salaryDraft.effectiveFrom" required />
+        <app-text-field id="salary-basic-pay" name="basicPay" label="Basic pay" type="number" [(ngModel)]="salaryDraft.basicPay" required min="0" max="99999999999999.9999" step="0.0001" />
+        <app-text-field id="salary-allowances" name="allowances" label="Allowances" type="number" [(ngModel)]="salaryDraft.allowances" required min="0" max="99999999999999.9999" step="0.0001" />
+        <app-text-field id="salary-deductions" name="deductions" label="Deductions" type="number" [(ngModel)]="salaryDraft.deductions" required min="0" max="99999999999999.9999" step="0.0001" />
+        <button type="submit" class="min-h-[2.625rem] self-end rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" [disabled]="isSaving() || employees().length === 0">
+          {{ isSaving() ? 'Saving…' : 'Save salary structure' }}
+        </button>
+      </form>
+    }
+    @if (isLoading()) {
+      <div class="rounded-2xl border border-border bg-surface px-5 py-8 text-center text-sm text-muted">Loading salary structures…</div>
+    } @else {
+      <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
+        <table class="w-full text-left text-sm">
+          <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Employee</th><th class="px-4 py-3">Effective from</th><th class="px-4 py-3 text-right">Basic pay</th><th class="px-4 py-3 text-right">Allowances</th><th class="px-4 py-3 text-right">Deductions</th><th class="px-4 py-3">Currency</th></tr></thead>
+          <tbody>
+            @for (structure of salaryStructures(); track structure.id) {
+              <tr class="border-b border-border/60"><td class="px-4 py-3 font-medium">{{ employeeName(structure.employeeId) }}</td><td class="px-4 py-3">{{ structure.effectiveFrom }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.basicPay }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.allowances }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.deductions }}</td><td class="px-4 py-3">{{ structure.currencyCode }}</td></tr>
+            } @empty {
+              <tr><td class="px-4 py-6 text-muted" colspan="6">No salary structures recorded.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
   }
 
   @if (canRead() && activeSection() === 'payroll') {
@@ -59,8 +145,78 @@
     }
     <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
       <table class="w-full text-left text-sm">
-        <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Reference</th><th class="px-4 py-3">Period</th><th class="px-4 py-3 text-right">Gross</th><th class="px-4 py-3 text-right">Deductions</th><th class="px-4 py-3 text-right">Net</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Actions</th></tr></thead>
-        <tbody>@for (run of payrollRuns(); track run.id) { <tr class="border-b border-border/60"><td class="px-4 py-3 font-semibold">{{ run.reference }}</td><td class="px-4 py-3">{{ run.periodStart }} to {{ run.periodEnd }}</td><td class="px-4 py-3 text-right tabular-nums">{{ run.grossPay }}</td><td class="px-4 py-3 text-right tabular-nums">{{ run.deductions }}</td><td class="px-4 py-3 text-right tabular-nums">{{ run.netPay }}</td><td class="px-4 py-3">{{ run.status }}</td><td class="px-4 py-3"><div class="flex flex-wrap gap-2">@if (run.status === 'Draft' && canPayrollManage()) { <button type="button" class="rounded-lg border px-2 py-1" (click)="submitPayroll(run)">Submit</button> } @if (run.status === 'Submitted' && canPayrollApprove()) { <button type="button" class="rounded-lg border px-2 py-1" (click)="approvePayroll(run)">Approve</button><button type="button" class="rounded-lg border px-2 py-1" (click)="rejectPayroll(run)">Reject</button> }</div></td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="7">No payroll runs.</td></tr> }</tbody>
+        <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Reference</th><th class="px-4 py-3">Period</th><th class="px-4 py-3 text-right">Gross</th><th class="px-4 py-3 text-right">Deductions</th><th class="px-4 py-3 text-right">Net</th><th class="px-4 py-3">Currency</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Actions</th></tr></thead>
+        <tbody>
+          @for (run of payrollRuns(); track run.id) {
+            <tr class="border-b border-border/60">
+              <td class="px-4 py-3 font-semibold">{{ run.reference }}</td>
+              <td class="px-4 py-3">{{ run.periodStart }} to {{ run.periodEnd }}</td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ run.grossPay }}</td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ run.deductions }}</td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ run.netPay }}</td>
+              <td class="px-4 py-3">{{ run.currencyCode || 'Not captured' }}</td>
+              <td class="px-4 py-3">{{ run.status }}</td>
+              <td class="px-4 py-3">
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" class="rounded-lg border px-2 py-1" [attr.aria-expanded]="expandedPayrollRunId() === run.id" (click)="togglePayrollBasis(run.id)">
+                    {{ expandedPayrollRunId() === run.id ? 'Hide basis' : 'Review basis' }}
+                  </button>
+                  @if (run.status === 'Draft' && canPayrollManage()) {
+                    <button type="button" class="rounded-lg border px-2 py-1" (click)="submitPayroll(run)">Submit</button>
+                  }
+                  @if (run.status === 'Submitted' && canPayrollApprove()) {
+                    <button type="button" class="rounded-lg border px-2 py-1" (click)="approvePayroll(run)">Approve</button>
+                    <button type="button" class="rounded-lg border px-2 py-1" (click)="rejectPayroll(run)">Reject</button>
+                  }
+                </div>
+              </td>
+            </tr>
+            @if (expandedPayrollRunId() === run.id) {
+              <tr class="border-b border-border/60">
+                <td colspan="8" class="bg-background/50 px-4 py-4">
+                  @if (loadingPayrollBasisIds().has(run.id)) {
+                    <p class="m-0 text-sm text-muted">Loading calculation basis…</p>
+                  } @else if (payrollBasisErrors()[run.id]) {
+                    <div class="flex flex-wrap items-center gap-3 text-sm text-danger" role="alert">
+                      <span>{{ payrollBasisErrors()[run.id] }}</span>
+                      <button type="button" class="underline" (click)="retryPayrollBasis(run.id)">Retry</button>
+                    </div>
+                  } @else if (payrollCalculationBasis()[run.id]; as basis) {
+                    @if (basis.snapshotAvailable) {
+                      <p class="mb-3 mt-0 text-sm text-muted">{{ basis.description }}</p>
+                      @if (basis.lines.length === 0) {
+                        <p class="m-0 text-sm text-muted">No salary structures were eligible on the period end date.</p>
+                      } @else {
+                        <div class="table-responsive relative w-full min-w-0 max-w-full rounded-xl border border-border bg-surface">
+                          <table class="w-full text-left text-sm">
+                            <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-3 py-2">Employee</th><th class="px-3 py-2">Effective from</th><th class="px-3 py-2 text-right">Basic</th><th class="px-3 py-2 text-right">Allowances</th><th class="px-3 py-2 text-right">Deductions</th><th class="px-3 py-2 text-right">Gross</th><th class="px-3 py-2 text-right">Net</th></tr></thead>
+                            <tbody>
+                              @for (line of basis.lines; track line.id) {
+                                <tr class="border-b border-border/60 last:border-0">
+                                  <td class="px-3 py-2">{{ line.employeeNumber }} — {{ line.employeeName }}</td>
+                                  <td class="px-3 py-2">{{ line.salaryEffectiveFrom }}</td>
+                                  <td class="px-3 py-2 text-right tabular-nums">{{ line.basicPay }}</td>
+                                  <td class="px-3 py-2 text-right tabular-nums">{{ line.allowances }}</td>
+                                  <td class="px-3 py-2 text-right tabular-nums">{{ line.deductions }}</td>
+                                  <td class="px-3 py-2 text-right tabular-nums">{{ line.grossPay }}</td>
+                                  <td class="px-3 py-2 text-right tabular-nums">{{ line.netPay }}</td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                        </div>
+                      }
+                    } @else {
+                      <p class="m-0 text-sm text-muted">This legacy run has no saved salary-input snapshot.</p>
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          } @empty {
+            <tr><td class="px-4 py-6 text-muted" colspan="8">No payroll runs.</td></tr>
+          }
+        </tbody>
       </table>
     </div>
   }

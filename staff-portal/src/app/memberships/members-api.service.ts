@@ -22,6 +22,12 @@ export interface MemberCertificate {
   generatedAt: string;
 }
 
+export interface MemberPortalAccountSummary {
+  memberId: string;
+  userId: string;
+  isActive: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class MembersApiService {
   private readonly http = inject(HttpClient);
@@ -38,5 +44,16 @@ export class MembersApiService {
 
   getCertificate(memberId: string): Observable<MemberCertificate> {
     return this.http.get<MemberCertificate>(`/api/v1/members/${memberId}/certificate`);
+  }
+
+  portalAccounts(): Observable<MemberPortalAccountSummary[]> {
+    return this.http.get<MemberPortalAccountSummary[]>('/api/v1/members/portal-accounts');
+  }
+
+  provisionPortalAccount(memberId: string, userId: string): Observable<MemberPortalAccountSummary> {
+    return this.http.post<MemberPortalAccountSummary>(
+      `/api/v1/members/${memberId}/portal-account`,
+      { userId },
+    );
   }
 }

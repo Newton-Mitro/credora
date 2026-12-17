@@ -102,4 +102,45 @@ public sealed class DevelopmentLogEmailDelivery(
             FileLock.Release();
         }
     }
+
+    public async Task<string?> SendNotificationAsync(
+        string recipient,
+        string subject,
+        string body,
+        CancellationToken cancellationToken)
+    {
+        if (!IsConfigured)
+        {
+            throw new EmailDeliveryException(
+                "The development email verification URL is not configured.",
+                new InvalidOperationException());
+        }
+
+        var email = $"""
+            [{DateTimeOffset.UtcNow:O}]
+            To: {recipient}
+            Subject: {subject}
+
+            {body}
+            {"".PadLeft(72, '-')}
+
+            """;
+
+        await FileLock.WaitAsync(cancellationToken);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
+            await File.AppendAllTextAsync(logPath, email, cancellationToken);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new EmailDeliveryException("The development email could not be written to the log file.", exception, true);
+        }
+        finally
+        {
+            FileLock.Release();
+        }
+
+        return null;
+    }
 }

@@ -1358,11 +1358,22 @@ namespace Credora.Infrastructure.Migrations
                     b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CalculationBasisVersion")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("legacy");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("CreatedById")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("CurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
 
                     b.Property<decimal>("Deductions")
                         .HasPrecision(18, 4)
@@ -1433,6 +1444,83 @@ namespace Credora.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("payroll_runs", (string)null);
+                });
+
+            modelBuilder.Entity("Credora.Domain.HR.PayrollRunSalaryLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Allowances")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("BasicPay")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<decimal>("Deductions")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EmployeeName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("EmployeeNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PayrollRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("SalaryEffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("SalaryStructureId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PayrollRunId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "PayrollRunId", "EmployeeId")
+                        .IsUnique();
+
+                    b.ToTable("payroll_run_salary_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_payroll_line_allowances", "\"Allowances\" >= 0");
+
+                            t.HasCheckConstraint("CK_payroll_line_basic_pay", "\"BasicPay\" >= 0");
+
+                            t.HasCheckConstraint("CK_payroll_line_deductions", "\"Deductions\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Credora.Domain.HR.SalaryStructure", b =>
@@ -2823,6 +2911,61 @@ namespace Credora.Infrastructure.Migrations
                     b.ToTable("share_subscription_decision_records", (string)null);
                 });
 
+            modelBuilder.Entity("Credora.Domain.Notifications.NotificationDeliveryAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AttemptNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("NotificationMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("ProviderReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NotificationMessageId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "NotificationMessageId", "AttemptNumber");
+
+                    b.ToTable("notification_delivery_attempts", (string)null);
+                });
+
             modelBuilder.Entity("Credora.Domain.Notifications.NotificationMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2851,6 +2994,9 @@ namespace Credora.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("DeliveredAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("DeliveryOutcomeUnknown")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("IdempotencyKey")
                         .HasColumnType("uuid");
 
@@ -2863,6 +3009,9 @@ namespace Credora.Infrastructure.Migrations
 
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ProcessingStartedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("ProviderReference")
                         .HasMaxLength(200)
@@ -4432,6 +4581,24 @@ namespace Credora.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Credora.Domain.HR.PayrollRunSalaryLine", b =>
+                {
+                    b.HasOne("Credora.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Credora.Domain.HR.PayrollRun", "PayrollRun")
+                        .WithMany()
+                        .HasForeignKey("PayrollRunId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PayrollRun");
+                });
+
             modelBuilder.Entity("Credora.Domain.HR.SalaryStructure", b =>
                 {
                     b.HasOne("Credora.Domain.Organizations.Organization", null)
@@ -4748,6 +4915,22 @@ namespace Credora.Infrastructure.Migrations
                         .WithOne("DecisionRecord")
                         .HasForeignKey("Credora.Domain.Memberships.ShareSubscriptionDecisionRecord", "ShareSubscriptionId", "OrganizationId")
                         .HasPrincipalKey("Credora.Domain.Memberships.ShareSubscription", "Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Credora.Domain.Notifications.NotificationDeliveryAttempt", b =>
+                {
+                    b.HasOne("Credora.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Credora.Domain.Notifications.NotificationMessage", null)
+                        .WithMany()
+                        .HasForeignKey("NotificationMessageId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

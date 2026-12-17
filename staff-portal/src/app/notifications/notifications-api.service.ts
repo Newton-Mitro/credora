@@ -25,10 +25,23 @@ export interface NotificationMessage {
   subject: string;
   status: string;
   attemptCount: number;
+  nextAttemptAt: string | null;
+  processingStartedAt: string | null;
   deliveredAt: string | null;
   providerReference: string | null;
   lastError: string | null;
+  deliveryOutcomeUnknown: boolean;
   createdAt: string;
+}
+
+export interface NotificationDeliveryAttempt {
+  id: string;
+  attemptNumber: number;
+  outcome: string;
+  startedAt: string;
+  completedAt: string | null;
+  providerReference: string | null;
+  error: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -65,17 +78,18 @@ export class NotificationsApiService {
     return this.http.post<NotificationMessage>(`${this.baseUrl}/messages`, payload);
   }
 
-  markSent(id: string, providerReference: string): Observable<NotificationMessage> {
-    return this.http.post<NotificationMessage>(
-      `${this.baseUrl}/messages/${id}/sent`,
-      { providerReference: providerReference || null, error: null },
-    );
+  attempts(id: string): Observable<NotificationDeliveryAttempt[]> {
+    return this.http.get<NotificationDeliveryAttempt[]>(`${this.baseUrl}/messages/${id}/attempts`);
   }
 
-  markFailed(id: string, error: string): Observable<NotificationMessage> {
+  retry(id: string): Observable<NotificationMessage> {
+    return this.http.post<NotificationMessage>(`${this.baseUrl}/messages/${id}/retry`, {});
+  }
+
+  resolveOutcome(id: string, delivered: boolean, providerReference: string | null): Observable<NotificationMessage> {
     return this.http.post<NotificationMessage>(
-      `${this.baseUrl}/messages/${id}/failed`,
-      { providerReference: null, error },
+      `${this.baseUrl}/messages/${id}/resolve-outcome`,
+      { delivered, providerReference },
     );
   }
 }

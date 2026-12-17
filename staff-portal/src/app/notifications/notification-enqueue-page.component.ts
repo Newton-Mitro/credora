@@ -25,8 +25,6 @@ export class NotificationEnqueuePageComponent {
   );
   protected readonly channels: readonly SelectFieldOption[] = [
     { value: NotificationChannel.Email, label: 'Email' },
-    { value: NotificationChannel.Sms, label: 'SMS' },
-    { value: NotificationChannel.Push, label: 'Push' },
   ];
   protected draft = {
     channel: NotificationChannel.Email,

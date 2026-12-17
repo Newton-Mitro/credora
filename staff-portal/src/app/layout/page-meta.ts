@@ -33,6 +33,8 @@ const pageMeta: { path: string; meta: PageMeta }[] = [
   { path: '/inventory/items', meta: { title: 'Inventory items', icon: 'boxes', createTitle: 'Create inventory item' } },
   { path: '/inventory', meta: { title: 'Inventory & procurement', icon: 'boxes' } },
   { path: '/hr/employees', meta: { title: 'Employees', icon: 'peopleGroup', createTitle: 'Create employee' } },
+  { path: '/hr/attendance', meta: { title: 'Attendance', icon: 'calendar' } },
+  { path: '/hr/salary-structures', meta: { title: 'Salary structures', icon: 'moneyTransfer' } },
   { path: '/hr/payroll', meta: { title: 'Payroll', icon: 'moneyTransfer' } },
   { path: '/hr', meta: { title: 'HR & payroll', icon: 'peopleGroup' } },
   { path: '/notifications/templates', meta: { title: 'Notification templates', icon: 'bell', createTitle: 'Create notification template' } },

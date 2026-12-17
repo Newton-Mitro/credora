@@ -34,8 +34,85 @@
   @if (activeSection() === 'messages') {
     <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
       <table class="w-full text-left text-sm">
-        <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Recipient</th><th class="px-4 py-3">Channel</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Attempts</th><th class="px-4 py-3">Actions</th></tr></thead>
-        <tbody>@for (message of messages(); track message.id) { <tr class="border-b border-border/60"><td class="px-4 py-3">{{ message.recipient }}</td><td class="px-4 py-3">{{ channelLabel(message.channel) }}</td><td class="px-4 py-3">{{ message.status }}</td><td class="px-4 py-3 text-right tabular-nums">{{ message.attemptCount }}</td><td class="px-4 py-3">@if (canManage() && message.status === 'Pending') { <div class="flex flex-wrap gap-2"><button type="button" class="rounded-lg border px-2 py-1" (click)="markSent(message)">Sent</button><button type="button" class="rounded-lg border px-2 py-1" (click)="markFailed(message)">Failed</button></div> } @else { {{ message.providerReference || message.lastError || '-' }} }</td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="5">No notifications queued.</td></tr> }</tbody>
+        <thead class="border-b border-border text-xs uppercase text-muted">
+          <tr><th class="px-4 py-3">Recipient</th><th class="px-4 py-3">Channel</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Attempts</th><th class="px-4 py-3">Next attempt</th><th class="px-4 py-3">Delivery result</th><th class="px-4 py-3">Actions</th></tr>
+        </thead>
+        <tbody>
+          @for (message of messages(); track message.id) {
+            <tr class="border-b border-border/60">
+              <td class="px-4 py-3">{{ message.recipient }}</td>
+              <td class="px-4 py-3">{{ channelLabel(message.channel) }}</td>
+              <td class="px-4 py-3">{{ message.status }}</td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ message.attemptCount }}</td>
+              <td class="px-4 py-3">{{ message.nextAttemptAt || '—' }}</td>
+              <td class="px-4 py-3">
+                @if (message.deliveryOutcomeUnknown) {
+                  Outcome unknown; verify with provider
+                } @else {
+                  {{ message.providerReference || message.lastError || (message.deliveredAt || '—') }}
+                }
+              </td>
+              <td class="px-4 py-3">
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" class="rounded-lg border px-2 py-1" [attr.aria-expanded]="expandedMessageId() === message.id" (click)="toggleAttempts(message.id)">
+                    {{ expandedMessageId() === message.id ? 'Hide history' : 'Attempt history' }}
+                  </button>
+                  @if (canManage() && canRetry(message)) {
+                    <button type="button" class="rounded-lg border px-2 py-1" [disabled]="retryingMessageId() !== null" (click)="retry(message)">
+                      {{ retryLabel(message) }}
+                    </button>
+                  }
+                  @if (canManage() && message.deliveryOutcomeUnknown) {
+                    <button type="button" class="rounded-lg border px-2 py-1" [disabled]="resolvingMessageId() !== null" (click)="resolveOutcome(message, true)">
+                      {{ resolvingMessageId() === message.id ? 'Resolving…' : 'Confirm delivered' }}
+                    </button>
+                    <button type="button" class="rounded-lg border px-2 py-1" [disabled]="resolvingMessageId() !== null" (click)="resolveOutcome(message, false)">
+                      Confirm not delivered
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+            @if (expandedMessageId() === message.id) {
+              <tr class="border-b border-border/60">
+                <td colspan="7" class="bg-background/50 px-4 py-4">
+                  @if (loadingAttemptIds().has(message.id)) {
+                    <p class="m-0 text-sm text-muted">Loading delivery attempts…</p>
+                  } @else if (attemptErrors()[message.id]) {
+                    <div class="flex flex-wrap items-center gap-3 text-sm text-danger" role="alert">
+                      <span>{{ attemptErrors()[message.id] }}</span>
+                      <button type="button" class="underline" (click)="retryAttempts(message.id)">Retry</button>
+                    </div>
+                  } @else if (attemptsByMessage()[message.id]; as attempts) {
+                    @if (attempts.length === 0) {
+                      <p class="m-0 text-sm text-muted">No delivery attempts recorded.</p>
+                    } @else {
+                      <div class="table-responsive relative w-full min-w-0 max-w-full rounded-xl border border-border bg-surface">
+                        <table class="w-full text-left text-sm">
+                          <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-3 py-2">Attempt</th><th class="px-3 py-2">Outcome</th><th class="px-3 py-2">Started</th><th class="px-3 py-2">Completed</th><th class="px-3 py-2">Provider reference</th><th class="px-3 py-2">Error</th></tr></thead>
+                          <tbody>
+                            @for (attempt of attempts; track attempt.id) {
+                              <tr class="border-b border-border/60 last:border-0">
+                                <td class="px-3 py-2 tabular-nums">{{ attempt.attemptNumber }}</td>
+                                <td class="px-3 py-2">{{ attempt.outcome }}</td>
+                                <td class="px-3 py-2">{{ attempt.startedAt }}</td>
+                                <td class="px-3 py-2">{{ attempt.completedAt || '—' }}</td>
+                                <td class="px-3 py-2">{{ attempt.providerReference || '—' }}</td>
+                                <td class="px-3 py-2">{{ attempt.error || '—' }}</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          } @empty {
+            <tr><td class="px-4 py-6 text-muted" colspan="7">No notifications queued.</td></tr>
+          }
+        </tbody>
       </table>
     </div>
   }

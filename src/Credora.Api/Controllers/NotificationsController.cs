@@ -1,11 +1,13 @@
 using Credora.Api.Authorization;
 using Credora.Api.Contracts;
+using Credora.Api.Notifications;
 using Credora.Application.Abstractions;
 using Credora.Domain.Notifications;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Net.Mail;
 
 namespace Credora.Api.Controllers;
 
@@ -39,8 +41,8 @@ public sealed class NotificationsController(
         var body = request.Body.Trim();
         if (code.Length is < 2 or > 50 || name.Length is < 2 or > 200 ||
             subject.Length is < 1 or > 200 || body.Length is < 1 or > 4000 ||
-            !Enum.IsDefined(request.Channel))
-            return BadRequest("Enter valid template code, name, subject, body, and channel.");
+            request.Channel != NotificationChannel.Email)
+            return BadRequest("Enter valid template fields. Email is the only supported notification channel.");
         if (await db.NotificationTemplates.AnyAsync(x => x.Code == code, cancellationToken))
             return Conflict("A notification template with this code already exists in the organization.");
 
@@ -78,21 +80,27 @@ public sealed class NotificationsController(
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
         if (!actor.UserId.HasValue) return Unauthorized();
         if (request.IdempotencyKey == Guid.Empty ||
-            !Enum.IsDefined(request.Channel) ||
-            request.Recipient.Trim().Length is < 1 or > 320 ||
+            request.Channel != NotificationChannel.Email ||
+            request.Recipient?.Trim().Length is < 1 or > 320 ||
+            !MailAddress.TryCreate(request.Recipient?.Trim(), out _) ||
             request.Subject.Trim().Length is < 1 or > 200 ||
             request.Body.Trim().Length is < 1 or > 4000)
-            return BadRequest("Provide an idempotency key, recipient, subject, and body.");
+            return BadRequest("Provide an idempotency key, recipient, subject, and body. Email is the only supported notification channel.");
 
         var existing = await db.NotificationMessages
             .SingleOrDefaultAsync(x => x.IdempotencyKey == request.IdempotencyKey, cancellationToken);
         if (existing is not null) return Ok(existing);
 
-        if (request.TemplateId.HasValue &&
-            !await db.NotificationTemplates.AnyAsync(
-                x => x.Id == request.TemplateId.Value && x.IsActive,
-                cancellationToken))
-            return NotFound("The notification template was not found.");
+        if (request.TemplateId.HasValue)
+        {
+            var template = await db.NotificationTemplates.AsNoTracking()
+                .SingleOrDefaultAsync(
+                    x => x.Id == request.TemplateId.Value && x.IsActive,
+                    cancellationToken);
+            if (template is null) return NotFound("The notification template was not found.");
+            if (template.Channel != request.Channel)
+                return BadRequest("The template channel must match the notification channel.");
+        }
 
         var message = new NotificationMessage
         {
@@ -112,40 +120,99 @@ public sealed class NotificationsController(
         return Ok(message);
     }
 
-    [HttpPost("messages/{id:guid}/sent")]
-    [Authorize(Policy = PermissionCodes.NotificationsManage)]
-    public async Task<ActionResult<NotificationMessage>> MarkSent(
+    [HttpGet("messages/{id:guid}/attempts")]
+    [Authorize(Policy = PermissionCodes.NotificationsAccess)]
+    public async Task<ActionResult<IReadOnlyList<NotificationDeliveryAttemptResponse>>> GetAttempts(
         Guid id,
-        ResolveNotificationRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!await db.NotificationMessages.AnyAsync(x => x.Id == id, cancellationToken))
+            return NotFound();
+        var attempts = await db.NotificationDeliveryAttempts.AsNoTracking()
+            .Where(x => x.NotificationMessageId == id)
+            .OrderBy(x => x.AttemptNumber)
+            .ThenBy(x => x.CreatedAt)
+            .ToListAsync(cancellationToken);
+        return Ok(attempts.Select(x => new NotificationDeliveryAttemptResponse(
+                x.Id,
+                x.AttemptNumber,
+                x.Outcome.ToString(),
+                x.StartedAt,
+                x.CompletedAt,
+                x.ProviderReference,
+                x.Error)).ToArray());
+    }
+
+    [HttpPost("messages/{id:guid}/retry")]
+    [Authorize(Policy = PermissionCodes.NotificationsManage)]
+    public async Task<ActionResult<NotificationMessage>> Retry(
+        Guid id,
         CancellationToken cancellationToken)
     {
         var message = await db.NotificationMessages.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (message is null) return NotFound();
-        if (message.Status != NotificationDeliveryStatus.Pending) return Conflict("Only a pending message can be marked sent.");
-        message.Status = NotificationDeliveryStatus.Sent;
-        message.AttemptCount++;
-        message.DeliveredAt = DateTimeOffset.UtcNow;
-        message.ProviderReference = Normalize(request.ProviderReference);
+        if (message.Status != NotificationDeliveryStatus.Failed)
+            return Conflict("Only a failed message can be retried.");
+        if (message.DeliveryOutcomeUnknown)
+            return Conflict("Verify the provider outcome before retrying this message.");
+        if (message.AttemptCount >= NotificationRetrySchedule.MaximumAttempts)
+            return Conflict("The automatic attempt limit has been reached.");
+
+        message.Status = NotificationDeliveryStatus.Pending;
+        message.NextAttemptAt = DateTimeOffset.UtcNow;
         message.LastError = null;
         await db.SaveChangesAsync(cancellationToken);
         return Ok(message);
     }
 
-    [HttpPost("messages/{id:guid}/failed")]
+    [HttpPost("messages/{id:guid}/resolve-outcome")]
     [Authorize(Policy = PermissionCodes.NotificationsManage)]
-    public async Task<ActionResult<NotificationMessage>> MarkFailed(
+    public async Task<ActionResult<NotificationMessage>> ResolveOutcome(
         Guid id,
-        ResolveNotificationRequest request,
+        ResolveNotificationOutcomeRequest request,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Error)) return BadRequest("A delivery error is required.");
+        if (!actor.UserId.HasValue) return Unauthorized();
         var message = await db.NotificationMessages.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (message is null) return NotFound();
-        if (message.Status != NotificationDeliveryStatus.Pending) return Conflict("Only a pending message can be marked failed.");
-        message.Status = NotificationDeliveryStatus.Failed;
-        message.AttemptCount++;
-        message.LastError = request.Error.Trim();
+        if (message.Status != NotificationDeliveryStatus.Failed || !message.DeliveryOutcomeUnknown)
+            return Conflict("Only a failed message with an unknown delivery outcome can be resolved.");
+        if (request.ProviderReference is { } providerReference && providerReference.Trim().Length > 200)
+            return BadRequest("Provider references cannot exceed 200 characters.");
+
+        var now = DateTimeOffset.UtcNow;
+        var resolution = new NotificationDeliveryAttempt
+        {
+            OrganizationId = message.OrganizationId,
+            NotificationMessageId = message.Id,
+            AttemptNumber = message.AttemptCount,
+            Outcome = request.Delivered
+                ? NotificationAttemptOutcome.ConfirmedDelivered
+                : NotificationAttemptOutcome.ConfirmedNotDelivered,
+            StartedAt = now,
+            CompletedAt = now,
+            ProviderReference = request.Delivered ? Normalize(request.ProviderReference) : null,
+            Error = request.Delivered ? null : "Operator confirmed the provider did not deliver this message.",
+            CreatedById = actor.UserId.Value
+        };
+        db.NotificationDeliveryAttempts.Add(resolution);
+        message.DeliveryOutcomeUnknown = false;
+        message.ProcessingStartedAt = null;
         message.NextAttemptAt = null;
+        if (request.Delivered)
+        {
+            message.Status = NotificationDeliveryStatus.Sent;
+            message.DeliveredAt = now;
+            message.ProviderReference = resolution.ProviderReference;
+            message.LastError = null;
+        }
+        else
+        {
+            message.Status = NotificationDeliveryStatus.Failed;
+            message.LastError = resolution.Error;
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return Ok(message);
     }
