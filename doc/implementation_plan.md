@@ -456,12 +456,9 @@ assessment, and approval history.
 
 **Loan lifecycle still outstanding:**
 
-- Add arrears-aging trend reports and charge-reversal audit UI. Controlled retry
-  persistence is implemented for due-date interest and late-fee jobs, and the
-  worker now refreshes daily arrears snapshots for active accounts. Late-fee
-  reversals have separate requester/approver actors, open-period and account
-  validation, compensating ledger/subledger entries, and idempotent audit
-  history.
+- Charge-reversal audit and arrears-aging trend export are implemented. The
+  loan application response exposes charge-reversal request/approval history,
+  and the reports page exports daily arrears trend snapshots by date range.
 - Reconcile repayments against external bank or teller evidence and add
   exception/reversal workflows. Teller-cash and bank-transfer repayments support
   idempotent recording and separate receipt confirmation. Confirmed repayment
@@ -471,10 +468,12 @@ assessment, and approval history.
 - Complete arrears collection workflows and policy exceptions, including
   repayment reversals and lifecycle reject/reversal history. Overdue reporting
   uses policy grace periods and 1-30, 31-60, 61-90, and over-90-day buckets.
-- Add settlement waivers and lifecycle reject/reversal workflows. Recovery,
-  payoff, and write-off requests now support independent approval, idempotency,
-  audit history, open-period validation, and atomic journal/subledger posting;
-  payoff/write-off close the account and recovery reduces balances.
+- Settlement waivers and lifecycle reject/reversal history are implemented.
+  Recovery, payoff, settlement, and write-off requests support independent
+  approval or rejection, idempotency, audit history, open-period validation,
+  and atomic journal/subledger posting. Payoff/write-off close the account,
+  recovery reduces balances, and settlement credits the full balance with a
+  partial cash debit plus waiver expense debit.
 - Define and enforce organization-approved eligibility/affordability checks,
   and verify guarantor and collateral eligibility, ownership, valuation, and
   enforceability. Current eligibility decisions and security capture are
@@ -484,11 +483,10 @@ assessment, and approval history.
   disbursements, outstanding principal/interest/charges, confirmed collections,
   policy-grace-period arrears buckets, and receivable-ledger reconciliation.
 
-**Next loan implementation target:** add arrears-aging trend reports and
-charge-reversal audit UI. Worker retry persistence, daily arrears snapshots,
-and approved late-fee reversal posting are implemented. Remaining work includes
-trend visualization, lifecycle reject history, settlement waivers, and
-external payment reconciliation.
+**Next loan implementation target:** external payment reconciliation and
+refund/exceptions. Lifecycle rejects, settlement waivers, arrears snapshots,
+trend reporting/export, charge/repayment reversals, and retry automation are
+implemented. External gateway/bank reconciliation remains outstanding.
 
 **Policy configuration decision:** the initial regulatory profile targets
 Bangladesh co-operative societies. Financial product policies are configurable
@@ -599,10 +597,21 @@ references are possible.
 
 ### Phase 05 — Business operations (Months 8-9)
 
-- Integrate payment adapters and gateway/MFS callbacks with idempotent posting,
-  refunds, exceptions, and settlement reconciliation.
-- Add procurement, suppliers, stock locations, receiving, stock movement,
-  inventory valuation, fixed assets, and depreciation.
+- Payment reconciliation now posts confirmed deposit settlements atomically:
+  funding account debit and deposit liability credit, linked to a unique journal
+  posting. Gateway/MFS callbacks use a public callback-key route, optional
+  HMAC-SHA256 signing-secret verification, payload hashes, and idempotent
+  confirmed/rejected state. Partial/full refunds and refund idempotency keys
+  remain tracked and can produce exact settlement journal reversals with a
+  separate reversal idempotency key. Provider adapter calls and real webhook
+  delivery remain outstanding.
+- Procurement purchase-order unit prices and immutable receipt valuation lots
+  are implemented. Fixed assets and straight-line monthly depreciation are
+  implemented with asset/accumulated-depreciation/expense account mappings,
+  open-period validation, idempotency, and posted depreciation runs. Supplier
+  receipts now post debit inventory/credit accounts payable; issues, returns,
+  and decreases can post debit consumption expense/credit inventory. Remaining
+  work is weighted-average/FIFO consumption allocation and reconciliation.
 - Add employee records, attendance, leave, salary structures, payroll,
   benefits/deductions, and payroll accounting integration.
 - Add organization-scoped permissions and accounting controls for all modules.
@@ -613,12 +622,12 @@ enforces organization and currency scope, and supports maker-checker confirmatio
 rejection, idempotent retries, callback/provider references, and reconciliation
 references. Maker and checker roles are separated in application logic and
 payment permissions are included in organization role configuration. The
-additive payment-transactions migration is applied locally. External adapters,
-settlement posting, refunds, and gateway callback security are still outstanding.
+additive payment-transactions migration is applied locally. External adapters, provider settlement reversal/refund posting, and real
+webhook signature configuration are still outstanding.
 The inventory foundation now has organization-scoped suppliers, stock locations,
 and inventory items with units, weighted-average/FIFO valuation selection,
 unit cost, reorder level, active status, and scoped uniqueness. API/portal setup
-is available, but purchase requisitions/orders, receiving, stock movements,
+is available, but purchase-order unit prices, valuation lots/ledger,
 fixed assets, valuation posting, and reconciliation remain outstanding.
 The HR/payroll foundation now has organization-scoped employees, attendance
 records, dated salary structures, and idempotent payroll runs. Payroll runs

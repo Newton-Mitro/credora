@@ -18,7 +18,6 @@ public sealed class DepositAccountConfiguration : IEntityTypeConfiguration<Depos
         builder.Property(x => x.CurrencyCode).HasMaxLength(3).IsRequired();
         builder.Property(x => x.OpeningBalance).HasPrecision(18, 4);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
-        builder.Property(x => x.Revision).IsConcurrencyToken();
         builder.HasIndex(x => new { x.OrganizationId, x.AccountReference }).IsUnique();
         builder.HasIndex(x => new { x.OrganizationId, x.CustomerId, x.CreatedAt });
         builder.HasIndex(x => new { x.OrganizationId, x.Status, x.CreatedAt });

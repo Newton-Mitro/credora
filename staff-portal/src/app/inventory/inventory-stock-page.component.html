@@ -215,6 +215,8 @@
                     @if (movement.notes) { <span class="ml-3">{{ movement.notes }}</span> }
                     @if (movement.resolvedAt) { <span class="ml-3">Resolved {{ movement.resolvedAt | date:'medium' }} by {{ movement.resolvedById }}</span> }
                     @if (movement.rejectionReason) { <span class="ml-3">Reason: {{ movement.rejectionReason }}</span> }
+                    <span class="ml-3">Unit cost: {{ movement.unitCost }}</span>
+                    <span class="ml-3">Valuation: {{ movement.valuationAmount }}</span>
                   </td>
                 </tr>
               }

@@ -70,6 +70,31 @@ export interface LoanPortfolioReport {
   arrearsBuckets: LoanArrearsBucket[];
 }
 
+export interface LoanArrearsTrendBucket {
+  label: string;
+  accountCount: number;
+  amount: string;
+}
+
+export interface LoanArrearsTrendPoint {
+  snapshotDate: string;
+  accountCount: number;
+  principalOverdue: string;
+  interestOverdue: string;
+  chargesOverdue: string;
+  totalOverdue: string;
+  buckets: LoanArrearsTrendBucket[];
+}
+
+export interface LoanArrearsTrend {
+  branchId: string | null;
+  branchCode: string | null;
+  branchName: string;
+  fromDate: string;
+  toDate: string;
+  points: LoanArrearsTrendPoint[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class ReportsApiService {
   private readonly http = inject(HttpClient);
@@ -106,6 +131,38 @@ export class ReportsApiService {
     if (branchId) params = params.set('branchId', branchId);
     if (asOfDate) params = params.set('asOfDate', asOfDate);
     return this.http.get<LoanPortfolioReport>('/api/v1/reports/loans', { params });
+  }
+
+  getLoanArrearsTrend(
+    branchId = '',
+    includeAllBranches = false,
+    fromDate = '',
+    toDate = '',
+  ): Observable<LoanArrearsTrend> {
+    let params = new HttpParams();
+    if (includeAllBranches) params = params.set('includeAllBranches', true);
+    if (branchId) params = params.set('branchId', branchId);
+    if (fromDate) params = params.set('fromDate', fromDate);
+    if (toDate) params = params.set('toDate', toDate);
+    return this.http.get<LoanArrearsTrend>('/api/v1/reports/loans/arrears-trend', { params });
+  }
+
+  exportLoanArrearsTrend(
+    branchId = '',
+    includeAllBranches = false,
+    fromDate = '',
+    toDate = '',
+  ): Observable<HttpResponse<Blob>> {
+    let params = new HttpParams();
+    if (includeAllBranches) params = params.set('includeAllBranches', true);
+    if (branchId) params = params.set('branchId', branchId);
+    if (fromDate) params = params.set('fromDate', fromDate);
+    if (toDate) params = params.set('toDate', toDate);
+    return this.http.get('/api/v1/reports/exports/loan-arrears-trend.csv', {
+      params,
+      observe: 'response',
+      responseType: 'blob',
+    });
   }
 
   exportLoanPortfolio(

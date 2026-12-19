@@ -129,14 +129,17 @@ public sealed class InventoryPurchaseOrdersController(
         var notes = NormalizeOptional(request.Notes);
         if (notes?.Length > 500) return BadRequest("Purchase order notes cannot exceed 500 characters.");
 
-        var parsedLines = new List<(Guid ItemId, decimal Quantity)>(request.Lines.Count);
+        var parsedLines = new List<(Guid ItemId, decimal Quantity, decimal UnitPrice)>(request.Lines.Count);
         foreach (var line in request.Lines)
         {
             if (line.InventoryItemId == Guid.Empty ||
                 !InventoryQuantity.TryParse(line.Quantity, out var quantity) ||
                 quantity <= 0m)
                 return BadRequest("Each order line must have an active item and positive quantity with at most four decimal places.");
-            parsedLines.Add((line.InventoryItemId, quantity));
+            if (!InventoryQuantity.TryParse(line.UnitPrice, out var unitPrice) ||
+                unitPrice < 0m)
+                return BadRequest("Each order line must have a non-negative unit price with at most four decimal places.");
+            parsedLines.Add((line.InventoryItemId, quantity, unitPrice));
         }
         if (parsedLines.Select(x => x.ItemId).Distinct().Count() != parsedLines.Count)
             return BadRequest("An inventory item can appear only once in a purchase order.");
@@ -184,6 +187,8 @@ public sealed class InventoryPurchaseOrdersController(
                 OrganizationId = organization.OrganizationId.Value,
                 InventoryItemId = line.ItemId,
                 Quantity = line.Quantity,
+                UnitPrice = line.UnitPrice,
+                LineAmount = decimal.Round(line.Quantity * line.UnitPrice, 4),
                 Item = items[line.ItemId]
             }).ToList()
         };
@@ -327,6 +332,8 @@ public sealed class InventoryPurchaseOrdersController(
                         line.Item?.Name ?? string.Empty,
                         line.Item?.UnitCode ?? string.Empty,
                         InventoryQuantity.Format(line.Quantity),
+                        InventoryQuantity.Format(line.UnitPrice),
+                        InventoryQuantity.Format(line.LineAmount),
                         InventoryQuantity.Format(totals.Pending),
                         InventoryQuantity.Format(totals.Received),
                         InventoryQuantity.Format(Math.Max(0m, line.Quantity - totals.Pending - totals.Received)));
@@ -338,7 +345,7 @@ public sealed class InventoryPurchaseOrdersController(
         Guid supplierId,
         Guid requesterId,
         string? notes,
-        IReadOnlyCollection<(Guid ItemId, decimal Quantity)> lines) =>
+        IReadOnlyCollection<(Guid ItemId, decimal Quantity, decimal UnitPrice)> lines) =>
         existing.SupplierId == supplierId &&
         existing.RequestedById == requesterId &&
         existing.Notes == notes &&
@@ -346,7 +353,8 @@ public sealed class InventoryPurchaseOrdersController(
         existing.Lines.All(existingLine =>
             lines.Any(requestedLine =>
                 requestedLine.ItemId == existingLine.InventoryItemId &&
-                requestedLine.Quantity == existingLine.Quantity));
+                requestedLine.Quantity == existingLine.Quantity &&
+                requestedLine.UnitPrice == existingLine.UnitPrice));
 
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

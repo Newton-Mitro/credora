@@ -40,7 +40,7 @@ public sealed class InventoryPurchaseOrderTests
         var request = new CreateInventoryPurchaseOrderRequest(
             supplier.Id,
             Guid.NewGuid(),
-            [new CreateInventoryPurchaseOrderLineRequest(item.Id, "12.5")],
+            [new CreateInventoryPurchaseOrderLineRequest(item.Id, "12.5", "25.0000")],
             "Initial order");
         var controller = new InventoryPurchaseOrdersController(db, context, context);
 
@@ -210,7 +210,7 @@ public sealed class InventoryPurchaseOrderTests
                 new CreateInventoryPurchaseOrderRequest(
                     supplierId,
                     Guid.NewGuid(),
-                    [new CreateInventoryPurchaseOrderLineRequest(itemId, "1")],
+                    [new CreateInventoryPurchaseOrderLineRequest(itemId, "1", "25.0000")],
                     null),
                 CancellationToken.None);
 

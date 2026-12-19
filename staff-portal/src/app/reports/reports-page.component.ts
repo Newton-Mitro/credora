@@ -11,6 +11,7 @@ import {
   BranchReportOption,
   BranchReportSummary,
   LoanPortfolioReport,
+  LoanArrearsTrend,
   OrganizationReportSummary,
   ReportsApiService,
 } from './reports-api.service';
@@ -42,6 +43,7 @@ export class ReportsPageComponent {
   private branchListGeneration = 0;
   private branchSummaryGeneration = 0;
   private loanPortfolioGeneration = 0;
+  private loanArrearsTrendGeneration = 0;
 
   protected readonly summary = signal<OrganizationReportSummary | null>(null);
   protected readonly branches = signal<BranchReportOption[]>([]);
@@ -51,6 +53,11 @@ export class ReportsPageComponent {
   protected readonly loanPortfolioLoading = signal(false);
   protected readonly loanAsOfDate = signal('');
   protected readonly exportingLoanPortfolio = signal(false);
+  protected readonly exportingArrearsTrend = signal(false);
+  protected readonly arrearsTrend = signal<LoanArrearsTrend | null>(null);
+  protected readonly arrearsTrendLoading = signal(false);
+  protected readonly arrearsFromDate = signal('');
+  protected readonly arrearsToDate = signal('');
   protected readonly loading = signal(false);
   protected readonly branchListLoading = signal(false);
   protected readonly branchLoading = signal(false);
@@ -279,6 +286,47 @@ export class ReportsPageComponent {
         });
       onCleanup(() => request.unsubscribe());
     });
+
+    effect((onCleanup) => {
+      const organizationId = this.auth.activeOrganizationId();
+      const branchId = this.selectedBranchId();
+      const fromDate = this.arrearsFromDate();
+      const toDate = this.arrearsToDate();
+      this.refreshVersion();
+      const generation = ++this.loanArrearsTrendGeneration;
+      this.arrearsTrend.set(null);
+      if (!organizationId ||
+          !this.auth.hasActiveOrganizationPermission('reports.read')) {
+        this.arrearsTrendLoading.set(false);
+        return;
+      }
+
+      this.arrearsTrendLoading.set(true);
+      const request = this.api.getLoanArrearsTrend(
+        branchId,
+        this.auth.hasActiveOrganizationPermission('branches.manage') && !branchId,
+        fromDate,
+        toDate,
+      )
+        .pipe(finalize(() => {
+          if (generation === this.loanArrearsTrendGeneration) {
+            this.arrearsTrendLoading.set(false);
+          }
+        }))
+        .subscribe({
+          next: (trend) => {
+            if (generation === this.loanArrearsTrendGeneration) {
+              this.arrearsTrend.set(trend);
+            }
+          },
+          error: (error: unknown) => {
+            if (generation === this.loanArrearsTrendGeneration) {
+              this.errorMessage.set(this.describeError(error));
+            }
+          },
+        });
+      onCleanup(() => request.unsubscribe());
+    });
   }
 
   protected selectBranch(branchId: string): void {
@@ -319,6 +367,46 @@ export class ReportsPageComponent {
 
   protected updateLoanAsOfDate(event: Event): void {
     this.loanAsOfDate.set((event.target as HTMLInputElement).value);
+  }
+
+  protected updateArrearsFromDate(event: Event): void {
+    this.arrearsFromDate.set((event.target as HTMLInputElement).value);
+  }
+
+  protected updateArrearsToDate(event: Event): void {
+    this.arrearsToDate.set((event.target as HTMLInputElement).value);
+  }
+
+  protected exportArrearsTrend(): void {
+    if (!this.canExport() || this.exportingArrearsTrend()) return;
+    const generation = this.organizationGeneration;
+    this.exportingArrearsTrend.set(true);
+    this.api.exportLoanArrearsTrend(
+      this.selectedBranchId(),
+      this.auth.hasActiveOrganizationPermission('branches.manage') && !this.selectedBranchId(),
+      this.arrearsFromDate(),
+      this.arrearsToDate(),
+    )
+      .pipe(finalize(() => {
+        if (generation === this.organizationGeneration) {
+          this.exportingArrearsTrend.set(false);
+        }
+      }))
+      .subscribe({
+        next: (response) => {
+          if (generation !== this.organizationGeneration || !response.body) return;
+          const fileName = response.headers.get('content-disposition')
+            ?.match(/filename="?([^";]+)"?/i)?.[1] ?? 'loan-arrears-trend.csv';
+          const downloadUrl = URL.createObjectURL(response.body);
+          const link = document.createElement('a');
+          link.href = downloadUrl;
+          link.download = fileName;
+          document.body.append(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+        },
+      });
   }
 
   protected exportLoanPortfolio(): void {

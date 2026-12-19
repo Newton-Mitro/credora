@@ -21,6 +21,7 @@ import {
 interface PurchaseOrderFormLine {
   inventoryItemId: string;
   quantity: string;
+  unitPrice: string;
 }
 
 @Component({
@@ -52,7 +53,7 @@ export class InventoryPurchaseOrdersPageComponent {
   protected readonly errorMessage = signal('');
   protected readonly successMessage = signal('');
   protected readonly showForm = signal(false);
-  protected readonly lines = signal<PurchaseOrderFormLine[]>([{ inventoryItemId: '', quantity: '' }]);
+  protected readonly lines = signal<PurchaseOrderFormLine[]>([{ inventoryItemId: '', quantity: '', unitPrice: '' }]);
   protected readonly InventoryPurchaseOrderStatus = InventoryPurchaseOrderStatus;
   protected readonly canManage = computed(() =>
     this.auth.hasActiveOrganizationPermission('inventory.manage'),
@@ -112,7 +113,7 @@ export class InventoryPurchaseOrdersPageComponent {
   }
 
   protected addLine(): void {
-    this.lines.update((lines) => [...lines, { inventoryItemId: '', quantity: '' }]);
+    this.lines.update((lines) => [...lines, { inventoryItemId: '', quantity: '', unitPrice: '' }]);
   }
 
   protected removeLine(index: number): void {
@@ -167,9 +168,11 @@ export class InventoryPurchaseOrdersPageComponent {
     const lines = this.lines().map((line) => ({
       inventoryItemId: line.inventoryItemId,
       quantity: line.quantity.trim(),
+      unitPrice: line.unitPrice.trim(),
     }));
     if (lines.some((line) =>
       !/^[0-9]+(?:\.[0-9]{1,4})?$/.test(line.quantity) ||
+      !/^[0-9]+(?:\.[0-9]{1,4})?$/.test(line.unitPrice) ||
       !Number.isFinite(Number(line.quantity)) ||
       Number(line.quantity) <= 0,
     )) {
@@ -271,7 +274,7 @@ export class InventoryPurchaseOrdersPageComponent {
   private resetForm(form: NgForm): void {
     this.supplierId = '';
     this.notes = '';
-    this.lines.set([{ inventoryItemId: '', quantity: '' }]);
+    this.lines.set([{ inventoryItemId: '', quantity: '', unitPrice: '' }]);
     this.idempotencyFingerprint = null;
     this.idempotencyKey = null;
     form.resetForm({ supplierId: '', notes: '' });

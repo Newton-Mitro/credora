@@ -12,7 +12,7 @@
   </section>
 } @else {
   <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
-    <div>
+    <div class="min-w-0">
       <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">People &amp; membership</p>
       <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Membership applications</h1>
       <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">Review eligibility, track policy-based share subscriptions, then make the final membership decision.</p>
@@ -61,11 +61,11 @@
   @if (canReadApplications()) {
     <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
-        <div>
+        <div class="min-w-0">
           <h2 class="m-0 text-sm font-semibold">Application queue</h2>
           <p class="mb-0 mt-1 text-xs text-muted">{{ totalCount() }} applications</p>
         </div>
-        <span class="rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-medium text-muted">Organization scoped</span>
+        <span class="shrink-0 rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-medium text-muted">Organization scoped</span>
       </div>
 
       @if (isLoadingApplications()) {
@@ -79,7 +79,7 @@
           </div>
         </div>
       } @else {
-        <div class="table-responsive relative w-full min-w-0 max-w-full">
+        <div class="table-responsive relative w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain">
           <table class="w-full border-collapse text-left text-sm">
             <thead class="bg-background text-xs text-muted">
               <tr>
@@ -93,7 +93,7 @@
             <tbody>
               @for (application of applications(); track application.id) {
                 <tr class="border-t border-border">
-                  <td class="px-4 py-3 font-medium">{{ application.applicationNumber }}</td>
+                  <td class="break-words px-4 py-3 font-medium">{{ application.applicationNumber }}</td>
                   <td class="max-w-56 truncate px-4 py-3" [title]="customerName(application.customerId)">{{ customerName(application.customerId) }}</td>
                   <td class="whitespace-nowrap px-4 py-3 text-muted">{{ application.createdAt | date:'mediumDate' }}</td>
                   <td class="px-4 py-3">
@@ -131,19 +131,8 @@
                       application.status === MembershipApplicationStatus.MoreInformationRequired
                     ) {
                       @if (canReviewApplications()) {
-                        <div class="grid min-w-64 gap-2 text-left">
-                          <app-textarea-field
-                            [id]="'membership-review-notes-' + application.id"
-                            [name]="'review-notes-' + application.id"
-                            label="Eligibility review notes (optional)"
-                            [ariaLabel]="'Eligibility review notes for ' + application.applicationNumber"
-                            [rows]="2"
-                            maxlength="1000"
-                            [ngModel]="reviewNotesByApplication()[application.id] ?? ''"
-                            [ngModelOptions]="{ standalone: true }"
-                            (ngModelChange)="updateReviewNotes(application.id, $event)"
-                          />
-                          <div class="flex justify-end gap-2">
+                        <div class="grid min-w-0 gap-2">
+                          <div class="flex flex-wrap justify-end gap-2 max-[1100px]:justify-start">
                             <button
                               type="button"
                               class="rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-xs font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-50"
@@ -174,7 +163,7 @@
                         <span class="text-xs text-muted">Awaiting authorized review</span>
                       }
                     } @else if (application.status === MembershipApplicationStatus.Eligible) {
-                      <div class="grid min-w-[22rem] gap-3 text-left">
+                      <div class="grid w-full min-w-0 gap-3 text-left">
                         <div>
                           <p class="mb-1 text-xs font-semibold">Share subscriptions</p>
                           @if (application.shareSubscriptions.length === 0) {
@@ -183,8 +172,8 @@
                           @for (subscription of application.shareSubscriptions; track subscription.id) {
                             <div class="mt-2 rounded-lg border border-border bg-background p-3">
                               <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="text-xs font-medium">{{ subscription.shareProductCode }} · {{ subscription.shareClass }}</span>
-                                <span class="text-xs text-muted">{{ subscriptionStatusLabel(subscription.status) }}</span>
+                                <span class="min-w-0 break-words text-xs font-medium">{{ subscription.shareProductCode }} · {{ subscription.shareClass }}</span>
+                                <span class="shrink-0 text-xs text-muted">{{ subscriptionStatusLabel(subscription.status) }}</span>
                               </div>
                               <p class="mb-0 mt-1 text-xs text-muted">
                                 {{ subscription.units }} units × {{ subscription.unitValue | number:'1.2-4' }}
@@ -194,28 +183,17 @@
                                 <p class="mb-0 mt-1 whitespace-pre-wrap text-xs text-muted">{{ subscription.decisionNotes }}</p>
                               }
                               @if (subscription.status === ShareSubscriptionStatus.PendingApproval && canApproveShareSubscriptions()) {
-                                <app-textarea-field
-                                  [id]="'subscription-notes-' + subscription.id"
-                                  [name]="'subscription-notes-' + subscription.id"
-                                  label="Decision notes (required)"
-                                  [ariaLabel]="'Decision notes for subscription ' + subscription.shareProductCode"
-                                  [rows]="2"
-                                  maxlength="1000"
-                                  [ngModel]="subscriptionNotesById()[subscription.id] ?? ''"
-                                  [ngModelOptions]="{ standalone: true }"
-                                  (ngModelChange)="updateSubscriptionNotes(subscription.id, $event)"
-                                />
-                                <div class="mt-2 flex justify-end gap-2">
+                                <div class="mt-2 flex flex-wrap justify-end gap-2 max-[1100px]:justify-start">
                                   <button
                                     type="button"
                                     class="rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-xs font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                                    [disabled]="!!decidingSubscriptionId() || !(subscriptionNotesById()[subscription.id]?.trim())"
+                                    [disabled]="!!decidingSubscriptionId()"
                                     (click)="decideShareSubscription(application, subscription, ShareSubscriptionDecision.Rejected)"
                                   >Reject</button>
                                   <button
                                     type="button"
                                     class="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs font-semibold text-success disabled:cursor-not-allowed disabled:opacity-50"
-                                    [disabled]="!!decidingSubscriptionId() || !(subscriptionNotesById()[subscription.id]?.trim())"
+                                    [disabled]="!!decidingSubscriptionId()"
                                     (click)="decideShareSubscription(application, subscription, ShareSubscriptionDecision.Approved)"
                                   >Approve subscription</button>
                                 </div>
@@ -267,18 +245,7 @@
 
                         @if (canFinalizeApplications()) {
                           <div class="grid gap-2 border-t border-border pt-3">
-                            <app-textarea-field
-                              [id]="'membership-final-notes-' + application.id"
-                              [name]="'membership-final-notes-' + application.id"
-                              label="Final decision notes (optional)"
-                              [ariaLabel]="'Final decision notes for ' + application.applicationNumber"
-                              [rows]="2"
-                              maxlength="1000"
-                              [ngModel]="finalNotesByApplication()[application.id] ?? ''"
-                              [ngModelOptions]="{ standalone: true }"
-                              (ngModelChange)="updateFinalNotes(application.id, $event)"
-                            />
-                            <div class="flex justify-end gap-2">
+                            <div class="flex flex-wrap justify-end gap-2 max-[1100px]:justify-start">
                               <button
                                 type="button"
                                 class="rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-xs font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-50"

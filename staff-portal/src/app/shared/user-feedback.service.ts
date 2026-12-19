@@ -68,6 +68,7 @@ export class UserFeedbackService {
     placeholder: string,
     confirmButtonText: string,
     required: boolean,
+    maxLength?: number,
   ): Promise<string | null> {
     await this.loadSweetAlertStyles();
     const result = await Swal.fire<string>({
@@ -76,8 +77,17 @@ export class UserFeedbackService {
       input: 'textarea',
       inputLabel,
       inputPlaceholder: placeholder,
-      inputAttributes: { 'aria-label': placeholder },
-      inputValidator: (value) => required && !value.trim() ? 'A reason is required.' : undefined,
+      inputAttributes: {
+        'aria-label': placeholder,
+        ...(maxLength === undefined ? {} : { maxlength: String(maxLength) }),
+      },
+      inputValidator: (value) => {
+        if (required && !value.trim()) return 'A reason is required.';
+        if (maxLength !== undefined && value.length > maxLength) {
+          return `Use no more than ${maxLength} characters.`;
+        }
+        return undefined;
+      },
       showCancelButton: true,
       confirmButtonText,
       cancelButtonText: 'Cancel',

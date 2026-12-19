@@ -62,3 +62,25 @@ public sealed record LoanArrearsBucketResponse(
     string Label,
     int AccountCount,
     string Amount);
+
+public sealed record LoanArrearsTrendResponse(
+    Guid? BranchId,
+    string? BranchCode,
+    string BranchName,
+    DateOnly FromDate,
+    DateOnly ToDate,
+    IReadOnlyList<LoanArrearsTrendPointResponse> Points);
+
+public sealed record LoanArrearsTrendPointResponse(
+    DateOnly SnapshotDate,
+    int AccountCount,
+    string PrincipalOverdue,
+    string InterestOverdue,
+    string ChargesOverdue,
+    string TotalOverdue,
+    IReadOnlyList<LoanArrearsTrendBucketResponse> Buckets);
+
+public sealed record LoanArrearsTrendBucketResponse(
+    string Label,
+    int AccountCount,
+    string Amount);

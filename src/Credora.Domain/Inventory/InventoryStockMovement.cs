@@ -11,6 +11,8 @@ public sealed class InventoryStockMovement : OrganizationScopedEntity
     public Guid? PurchaseOrderLineId { get; set; }
     public InventoryStockMovementType Type { get; set; }
     public decimal Quantity { get; set; }
+    public decimal UnitCost { get; set; }
+    public decimal ValuationAmount { get; set; }
     public Guid IdempotencyKey { get; set; }
     public string Reference { get; set; } = string.Empty;
     public string? ExternalReference { get; set; }

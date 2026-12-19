@@ -188,7 +188,7 @@ public sealed class PostgreSqlWorkflowIntegrationTests
                 new CreateInventoryPurchaseOrderRequest(
                     supplier.Id,
                     Guid.NewGuid(),
-                    [new CreateInventoryPurchaseOrderLineRequest(item.Id, "10")],
+                    [new CreateInventoryPurchaseOrderLineRequest(item.Id, "10", "25.0000")],
                     null),
                 CancellationToken.None);
             var pendingOrder = Assert.IsType<InventoryPurchaseOrderResponse>(
@@ -265,7 +265,7 @@ public sealed class PostgreSqlWorkflowIntegrationTests
                         new CreateInventoryPurchaseOrderRequest(
                             otherSupplier.Id,
                             Guid.NewGuid(),
-                            [new CreateInventoryPurchaseOrderLineRequest(otherItem.Id, "2")],
+                            [new CreateInventoryPurchaseOrderLineRequest(otherItem.Id, "2", "25.0000")],
                             null),
                         CancellationToken.None);
                 Assert.IsType<OkObjectResult>(otherOrderResult.Result);

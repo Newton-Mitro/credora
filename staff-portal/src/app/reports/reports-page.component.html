@@ -215,6 +215,67 @@
       }
     </section>
 
+    <section class="mb-5 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm" aria-label="Loan arrears trend">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-4">
+        <div>
+          <p class="mb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-primary">Arrears history</p>
+          <h2 class="m-0 text-base font-semibold">Loan arrears trend</h2>
+          <p class="mb-0 mt-1 text-xs text-muted">Daily overdue principal, interest, charges, and aging buckets.</p>
+        </div>
+        <div class="flex flex-wrap items-end gap-2">
+          <label class="grid gap-1 text-xs font-medium text-muted" for="arrears-from-date">
+            From
+            <input id="arrears-from-date" type="date" [value]="arrearsFromDate()" (input)="updateArrearsFromDate($event)" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
+          </label>
+          <label class="grid gap-1 text-xs font-medium text-muted" for="arrears-to-date">
+            To
+            <input id="arrears-to-date" type="date" [value]="arrearsToDate()" (input)="updateArrearsToDate($event)" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
+          </label>
+          @if (canExport()) {
+            <button type="button" (click)="exportArrearsTrend()" [disabled]="exportingArrearsTrend()" class="min-h-10 rounded-xl border border-border px-3.5 py-2 text-sm font-semibold disabled:opacity-60">
+              {{ exportingArrearsTrend() ? 'Exporting…' : 'Export CSV' }}
+            </button>
+          }
+        </div>
+      </div>
+      @if (arrearsTrendLoading() && !arrearsTrend()) {
+        <div class="grid min-h-32 place-items-center px-5 text-sm text-muted">Loading arrears trend…</div>
+      } @else if (arrearsTrend(); as trend) {
+        @if (trend.points.length === 0) {
+          <div class="grid min-h-32 place-items-center px-5 text-center text-sm text-muted">
+            No arrears snapshots are available for this date range.
+          </div>
+        } @else {
+          <div class="overflow-x-auto p-5">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-background text-xs uppercase text-muted">
+                <tr>
+                  <th class="px-4 py-3">Snapshot date</th>
+                  <th class="px-4 py-3">Accounts</th>
+                  <th class="px-4 py-3">Principal</th>
+                  <th class="px-4 py-3">Interest</th>
+                  <th class="px-4 py-3">Charges</th>
+                  <th class="px-4 py-3">Total overdue</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (point of trend.points; track point.snapshotDate) {
+                  <tr class="border-t border-border">
+                    <td class="px-4 py-3 font-medium">{{ point.snapshotDate }}</td>
+                    <td class="px-4 py-3">{{ point.accountCount }}</td>
+                    <td class="px-4 py-3">{{ formatAmount(point.principalOverdue) }}</td>
+                    <td class="px-4 py-3">{{ formatAmount(point.interestOverdue) }}</td>
+                    <td class="px-4 py-3">{{ formatAmount(point.chargesOverdue) }}</td>
+                    <td class="px-4 py-3 font-semibold">{{ formatAmount(point.totalOverdue) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    </section>
+
     @if (errorMessage()) {
       <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">
         <span>{{ errorMessage() }}</span>

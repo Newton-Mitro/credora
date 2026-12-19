@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Credora.Domain.Loans;
 
 namespace Credora.Api.Contracts;
@@ -13,6 +14,9 @@ public sealed record LoanAccountLifecycleActionRequest(
 public sealed record LoanAccountLifecycleActionApprovalRequest(
     string ApprovalNotes);
 
+public sealed record LoanAccountLifecycleActionRejectionRequest(
+    [param: Required, StringLength(1000, MinimumLength = 1)] string RejectionReason);
+
 public sealed record LoanAccountLifecycleActionResponse(
     Guid Id,
     LoanAccountLifecycleActionType Type,
@@ -26,4 +30,8 @@ public sealed record LoanAccountLifecycleActionResponse(
     Guid? ApprovedByUserId,
     DateTimeOffset? ApprovedAt,
     string? ApprovalNotes,
+    Guid? RejectedByUserId,
+    DateTimeOffset? RejectedAt,
+    string? RejectionReason,
+    decimal WaivedAmount,
     Guid? JournalPostingId);

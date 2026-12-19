@@ -15,7 +15,19 @@ public sealed record CreatePaymentRequest(
 
 public sealed record ResolvePaymentRequest(string? Notes);
 public sealed record RejectPaymentRequest(string Reason);
-public sealed record ReconcilePaymentRequest(string ReconciliationReference);
+public sealed record ReconcilePaymentRequest(
+    string ReconciliationReference,
+    Guid? SettlementFundingAccountId = null);
+public sealed record PaymentCallbackRequest(
+    string CallbackKey,
+    string ProviderReference,
+    PaymentCallbackStatus Status,
+    string PayloadHash,
+    string? Notes);
+public sealed record RefundPaymentRequest(
+    string Amount,
+    Guid IdempotencyKey,
+    string? Notes);
 
 public sealed record PaymentTransactionResponse(
     Guid Id,
@@ -38,4 +50,15 @@ public sealed record PaymentTransactionResponse(
     bool IsReconciled,
     DateTimeOffset? ReconciledAt,
     Guid? ReconciledById,
-    string? ReconciliationReference);
+    string? ReconciliationReference,
+    PaymentCallbackStatus CallbackStatus,
+    DateTimeOffset? CallbackReceivedAt,
+    string? CallbackPayloadHash,
+    string RefundedAmount,
+    Guid? ReversalIdempotencyKey,
+    DateTimeOffset? RefundProcessedAt,
+    Guid? RefundProcessedById,
+    Guid? SettlementFundingAccountId = null,
+    Guid? DepositLiabilityAccountId = null,
+    Guid? SettlementJournalPostingId = null,
+    Guid? RefundReversalJournalPostingId = null);

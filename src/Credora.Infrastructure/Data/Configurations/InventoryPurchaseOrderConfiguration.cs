@@ -40,6 +40,8 @@ public sealed class InventoryPurchaseOrderLineConfiguration : IEntityTypeConfigu
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.Id, x.OrganizationId });
         builder.Property(x => x.Quantity).HasPrecision(18, 4);
+        builder.Property(x => x.UnitPrice).HasPrecision(18, 4).IsRequired();
+        builder.Property(x => x.LineAmount).HasPrecision(18, 4).IsRequired();
         builder.HasIndex(x => new { x.OrganizationId, x.PurchaseOrderId, x.InventoryItemId }).IsUnique();
         builder.HasOne<OrganizationEntity>()
             .WithMany()

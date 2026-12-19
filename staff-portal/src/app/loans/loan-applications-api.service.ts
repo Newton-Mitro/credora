@@ -61,7 +61,8 @@ export enum LoanAccountStatus {
 export enum LoanAccountLifecycleActionType {
   Recovery = 0,
   Payoff = 1,
-  WriteOff = 2,
+  Settlement = 2,
+  WriteOff = 3,
 }
 
 export enum LoanAccountLifecycleActionStatus {
@@ -168,6 +169,10 @@ export interface LoanAccountLifecycleAction {
   approvedByUserId: string | null;
   approvedAt: string | null;
   approvalNotes: string | null;
+  rejectedByUserId: string | null;
+  rejectedAt: string | null;
+  rejectionReason: string | null;
+  waivedAmount: number;
   journalPostingId: string | null;
 }
 
@@ -275,6 +280,28 @@ export interface LoanApplicationRepaymentReversal {
   journalPostingId: string | null;
 }
 
+export enum LoanChargeReversalStatus {
+  Pending = 0,
+  Approved = 1,
+  Rejected = 2,
+}
+
+export interface LoanChargeReversal {
+  id: string;
+  repaymentInstallmentId: string;
+  idempotencyKey: string;
+  amount: number;
+  reversalDate: string;
+  reason: string;
+  status: LoanChargeReversalStatus;
+  requestedByUserId: string;
+  requestedAt: string;
+  approvedByUserId: string | null;
+  approvedAt: string | null;
+  approvalNotes: string | null;
+  journalPostingId: string | null;
+}
+
 export interface LoanApplicationRepaymentReceiptConfirmation {
   id: string;
   confirmedByUserId: string;
@@ -352,6 +379,7 @@ export interface LoanApplication {
   repaymentSchedule: LoanApplicationRepaymentSchedule | null;
   restructuringRequests: LoanApplicationRestructuringRequest[];
   repaymentReversals: LoanApplicationRepaymentReversal[];
+  chargeReversals: LoanChargeReversal[];
   createdAt: string;
 }
 
@@ -459,6 +487,10 @@ export interface LoanAccountLifecycleActionPayload {
 
 export interface LoanAccountLifecycleActionApprovalPayload {
   approvalNotes: string;
+}
+
+export interface LoanAccountLifecycleActionRejectionPayload {
+  rejectionReason: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -650,6 +682,17 @@ export class LoanApplicationsApiService {
   ): Observable<LoanApplication> {
     return this.http.post<LoanApplication>(
       `${this.baseUrl}/${id}/lifecycle-actions/${actionId}/approve`,
+      payload,
+    );
+  }
+
+  rejectLifecycleAction(
+    id: string,
+    actionId: string,
+    payload: LoanAccountLifecycleActionRejectionPayload,
+  ): Observable<LoanApplication> {
+    return this.http.post<LoanApplication>(
+      `${this.baseUrl}/${id}/lifecycle-actions/${actionId}/reject`,
       payload,
     );
   }

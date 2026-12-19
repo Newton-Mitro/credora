@@ -14,6 +14,8 @@ public sealed class InventoryStockMovementConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.Type).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(x => x.Quantity).HasPrecision(18, 4);
+        builder.Property(x => x.UnitCost).HasPrecision(18, 4).IsRequired();
+        builder.Property(x => x.ValuationAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(x => x.Reference).HasMaxLength(50).IsRequired();
         builder.Property(x => x.ExternalReference).HasMaxLength(200);
         builder.Property(x => x.Notes).HasMaxLength(500);

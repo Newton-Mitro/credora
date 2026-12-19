@@ -1186,17 +1186,27 @@ public sealed class LoanApplication : OrganizationScopedEntity
         }
         var normalizedNotes = NormalizeRequiredLoanNotes(notes, "Lifecycle action notes");
         if (type == LoanAccountLifecycleActionType.Recovery ||
-            type == LoanAccountLifecycleActionType.Payoff)
+            type == LoanAccountLifecycleActionType.Payoff ||
+            type == LoanAccountLifecycleActionType.Settlement)
         {
             if (!fundingAccountId.HasValue)
             {
-                throw new InvalidOperationException("A funding account is required for recovery or payoff.");
+                throw new InvalidOperationException("A funding account is required for recovery, payoff, or settlement.");
             }
         }
         if (type == LoanAccountLifecycleActionType.Payoff &&
             amount != LoanAccount.TotalOutstanding)
         {
             throw new InvalidOperationException("A payoff request must equal the complete outstanding balance.");
+        }
+        var waivedAmount = 0m;
+        if (type == LoanAccountLifecycleActionType.Settlement)
+        {
+            if (amount >= LoanAccount.TotalOutstanding)
+            {
+                throw new InvalidOperationException("A settlement amount must be less than the complete outstanding balance.");
+            }
+            waivedAmount = decimal.Round(LoanAccount.TotalOutstanding - amount, 4);
         }
         if (type == LoanAccountLifecycleActionType.Recovery &&
             amount > LoanAccount.TotalOutstanding)
@@ -1238,6 +1248,9 @@ public sealed class LoanApplication : OrganizationScopedEntity
             Amount = amount,
             EffectiveDate = effectiveDate,
             FundingAccountId = fundingAccountId,
+            WaivedAmount = type == LoanAccountLifecycleActionType.Settlement
+                ? waivedAmount
+                : 0m,
             Notes = normalizedNotes,
             RequestedByUserId = requestedByUserId,
             RequestedAt = requestedAt
@@ -1278,6 +1291,36 @@ public sealed class LoanApplication : OrganizationScopedEntity
         action.ApprovedByUserId = approvedByUserId;
         action.ApprovedAt = approvedAt;
         action.ApprovalNotes = normalizedNotes;
+        Revision++;
+    }
+
+    public void RejectLifecycleAction(
+        Guid actionId,
+        Guid rejectedByUserId,
+        DateTimeOffset rejectedAt,
+        string? rejectionReason)
+    {
+        var action = LifecycleActions.SingleOrDefault(x => x.Id == actionId);
+        if (action is null)
+        {
+            throw new InvalidOperationException("Select a lifecycle action from this application.");
+        }
+        if (action.Status != LoanAccountLifecycleActionStatus.Pending)
+        {
+            throw new InvalidOperationException("This lifecycle action is already resolved.");
+        }
+        if (rejectedByUserId == Guid.Empty ||
+            rejectedByUserId == action.RequestedByUserId)
+        {
+            throw new InvalidOperationException("The rejector must be separate from the requester.");
+        }
+        EnsureDifferentFromPriorLoanActors(rejectedByUserId, "reject a lifecycle action");
+        action.Status = LoanAccountLifecycleActionStatus.Rejected;
+        action.RejectedByUserId = rejectedByUserId;
+        action.RejectedAt = rejectedAt;
+        action.RejectionReason = NormalizeRequiredLoanNotes(
+            rejectionReason,
+            "Lifecycle action rejection reason");
         Revision++;
     }
 

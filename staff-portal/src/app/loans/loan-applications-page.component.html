@@ -655,6 +655,29 @@
                         </ol>
                       </section>
                     }
+                    @if (application.chargeReversals.length > 0) {
+                      <section class="mb-4">
+                        <h3 class="m-0 text-sm font-semibold">Charge reversal history</h3>
+                        <ol class="mt-3 grid gap-2">
+                          @for (reversal of application.chargeReversals; track reversal.id) {
+                            <li class="rounded-xl border border-border bg-surface p-3 text-xs">
+                              <p class="m-0 font-medium">Late-fee reversal · {{ reversal.amount.toFixed(4) }}</p>
+                              <p class="mb-0 mt-1 text-muted">Requested {{ reversal.requestedAt | date:'medium' }} by {{ reversal.requestedByUserId }} · {{ reversal.reversalDate | date:'mediumDate':'UTC' }}</p>
+                              <p class="mb-0 mt-2 whitespace-pre-wrap">{{ reversal.reason }}</p>
+                              @switch (reversal.status) {
+                                @case (0) { <p class="mb-0 mt-2 font-semibold text-amber-900">Pending approval</p> }
+                                @case (1) {
+                                  <p class="mb-0 mt-2 font-semibold text-success">Approved {{ reversal.approvedAt | date:'medium' }} by {{ reversal.approvedByUserId }}</p>
+                                  @if (reversal.approvalNotes) { <p class="mb-0 mt-1 whitespace-pre-wrap">{{ reversal.approvalNotes }}</p> }
+                                  @if (reversal.journalPostingId) { <p class="mb-0 mt-1 font-mono text-muted">Journal {{ reversal.journalPostingId }}</p> }
+                                }
+                                @case (2) { <p class="mb-0 mt-2 font-semibold text-secondary">Rejected</p> }
+                              }
+                            </li>
+                          }
+                        </ol>
+                      </section>
+                    }
                     @if (restructuringRequestFormApplicationId() === application.id && canRecordRestructuringRequest()) {
                       <form #restructuringRequestForm="ngForm" class="mb-4 grid max-w-3xl grid-cols-1 gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2" (ngSubmit)="recordRestructuringRequest(restructuringRequestForm, application)">
                         <h3 class="col-span-full m-0 text-sm font-semibold">Record a restructuring request</h3>

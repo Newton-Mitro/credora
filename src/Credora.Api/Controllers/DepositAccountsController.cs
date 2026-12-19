@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using System.Data;
 
 namespace Credora.Api.Controllers;
 
@@ -180,6 +181,16 @@ public sealed class DepositAccountsController(
             .Include(x => x.OpeningDecision)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (account is null) return NotFound();
+        if (account.CreatedById.HasValue &&
+            account.CreatedById.Value == actor.UserId.Value)
+        {
+            return Conflict("The account opener cannot approve or reject this account. Ask another authorized staff member.");
+        }
+        if (account.Status != DepositAccountStatus.PendingApproval ||
+            account.OpeningDecision is not null)
+        {
+            return Conflict("This account is no longer pending. Refresh the account queue.");
+        }
 
         if (decision == DepositAccountDecision.Approved)
         {
@@ -193,29 +204,69 @@ public sealed class DepositAccountsController(
             }
         }
 
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+            : null;
         try
         {
-            account.RecordOpeningDecision(decision, actor.UserId.Value, DateTimeOffset.UtcNow, request.Notes);
+            var now = DateTimeOffset.UtcNow;
+            var status = decision == DepositAccountDecision.Approved
+                ? "Active"
+                : "Declined";
+            var decisionText = decision == DepositAccountDecision.Approved
+                ? "Approved"
+                : "Rejected";
+
+            var updated = await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                UPDATE "deposit_accounts"
+                SET "Status" = {status},
+                    "Revision" = "Revision" + 1,
+                    "UpdatedAt" = {now},
+                    "UpdatedById" = {actor.UserId.Value}
+                WHERE "Id" = {id}
+                  AND "OrganizationId" = {organization.OrganizationId.Value}
+                  AND "Status" = 'PendingApproval'
+                """,
+                cancellationToken);
+            if (updated != 1)
+            {
+                return Conflict("This account is no longer pending. Refresh the account queue.");
+            }
+
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO "deposit_account_opening_decisions"
+                    ("Id", "DepositAccountId", "OrganizationId", "Decision",
+                     "ApproverUserId", "DecidedAt", "Notes", "CreatedAt",
+                     "UpdatedAt", "CreatedById", "UpdatedById")
+                VALUES
+                    ({Guid.NewGuid()}, {id}, {organization.OrganizationId.Value}, {decisionText},
+                     {actor.UserId.Value}, {now}, {request.Notes.Trim()}, {now},
+                     {now}, {actor.UserId.Value}, {actor.UserId.Value})
+                """,
+                cancellationToken);
+
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         }
-        catch (InvalidOperationException exception)
+        catch (PostgresException exception) when (
+            exception.SqlState == PostgresErrorCodes.UniqueViolation &&
+            exception.ConstraintName == "UX_deposit_account_opening_decision")
         {
-            return Conflict(exception.Message);
+            return Conflict("This account is no longer pending. Refresh the account queue.");
+        }
+        catch (Exception exception) when (IsSerializationFailure(exception))
+        {
+            return Conflict("The account decision changed concurrently. Refresh the account queue.");
         }
 
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return Conflict("The account opening was decided by another user. Reload the account queue.");
-        }
-        catch (DbUpdateException exception) when (
-            IsUniqueViolation(exception, "UX_deposit_account_opening_decision"))
-        {
-            return Conflict("The account opening was decided by another user. Reload the account queue.");
-        }
-
+        account = await db.DepositAccounts
+            .AsNoTracking()
+            .Include(x => x.Customer)
+            .Include(x => x.Product)
+            .Include(x => x.PolicyVersion)
+            .Include(x => x.OpeningDecision)
+            .SingleAsync(x => x.Id == id, cancellationToken);
         return Ok(ToResponse(account));
     }
 
@@ -258,4 +309,11 @@ public sealed class DepositAccountsController(
             SqlState: PostgresErrorCodes.UniqueViolation,
             ConstraintName: var name
         } && name == constraintName;
+
+    private static bool IsSerializationFailure(Exception exception) =>
+        exception is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure } ||
+        exception is DbUpdateException
+        {
+            InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure }
+        };
 }

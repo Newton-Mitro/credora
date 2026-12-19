@@ -7,10 +7,10 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppIconComponent } from '../shared/app-icon.component';
 import { SelectFieldComponent } from '../shared/forms/select-field.component';
-import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
+import { UserFeedbackService } from '../shared/user-feedback.service';
 import {
   CustomerStatus,
   CustomerSummary,
@@ -31,7 +31,7 @@ import { ShareProduct, ShareProductsApiService } from '../shares/share-products-
 
 @Component({
   selector: 'app-membership-applications-page',
-  imports: [DatePipe, DecimalPipe, FormsModule, AppIconComponent, RouterLink, PaginationComponent, SelectFieldComponent, TextareaFieldComponent, TextFieldComponent],
+  imports: [DatePipe, DecimalPipe, FormsModule, AppIconComponent, RouterLink, PaginationComponent, SelectFieldComponent, TextFieldComponent],
   templateUrl: './membership-applications-page.component.html',
 })
 export class MembershipApplicationsPageComponent {
@@ -39,6 +39,7 @@ export class MembershipApplicationsPageComponent {
   private readonly api = inject(MembershipApplicationsApiService);
   private readonly customersApi = inject(CustomersApiService);
   private readonly shareProductsApi = inject(ShareProductsApiService);
+  private readonly feedback = inject(UserFeedbackService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private organizationGeneration = 0;
@@ -102,11 +103,8 @@ export class MembershipApplicationsPageComponent {
   protected readonly isCreating = signal(false);
   protected readonly submittingApplicationId = signal<string | null>(null);
   protected readonly reviewingApplicationId = signal<string | null>(null);
-  protected readonly reviewNotesByApplication = signal<Record<string, string>>({});
-  protected readonly finalNotesByApplication = signal<Record<string, string>>({});
   protected readonly shareProductByApplication = signal<Record<string, string>>({});
   protected readonly shareUnitsByApplication = signal<Record<string, string>>({});
-  protected readonly subscriptionNotesById = signal<Record<string, string>>({});
   protected readonly recordingSubscriptionApplicationId = signal<string | null>(null);
   protected readonly decidingSubscriptionId = signal<string | null>(null);
   protected readonly finalizingApplicationId = signal<string | null>(null);
@@ -146,11 +144,8 @@ export class MembershipApplicationsPageComponent {
       this.isCreating.set(false);
       this.submittingApplicationId.set(null);
       this.reviewingApplicationId.set(null);
-      this.reviewNotesByApplication.set({});
-      this.finalNotesByApplication.set({});
       this.shareProductByApplication.set({});
       this.shareUnitsByApplication.set({});
-      this.subscriptionNotesById.set({});
       this.recordingSubscriptionApplicationId.set(null);
       this.decidingSubscriptionId.set(null);
       this.finalizingApplicationId.set(null);
@@ -199,7 +194,7 @@ export class MembershipApplicationsPageComponent {
     });
   }
 
-  protected submitApplication(application: MembershipApplication): void {
+  protected async submitApplication(application: MembershipApplication): Promise<void> {
     if (!this.canApply() || application.status !== MembershipApplicationStatus.Draft ||
         this.submittingApplicationId()) {
       return;
@@ -209,6 +204,26 @@ export class MembershipApplicationsPageComponent {
     this.submittingApplicationId.set(application.id);
     this.actionError.set(null);
     this.successMessage.set(null);
+
+    let confirmed: boolean;
+    try {
+      confirmed = await this.feedback.confirm(
+        'Submit membership application?',
+        `Submit ${application.applicationNumber} for eligibility review?`,
+        'Submit application',
+      );
+    } catch (error: unknown) {
+      if (generation === this.organizationGeneration) {
+        this.submittingApplicationId.set(null);
+        this.actionError.set(this.describeRequestError(error));
+      }
+      return;
+    }
+    if (generation !== this.organizationGeneration) return;
+    if (!confirmed) {
+      this.submittingApplicationId.set(null);
+      return;
+    }
 
     this.api.submit(application.id).pipe(
       finalize(() => {
@@ -230,20 +245,6 @@ export class MembershipApplicationsPageComponent {
     });
   }
 
-  protected updateReviewNotes(applicationId: string, value: string): void {
-    this.reviewNotesByApplication.update((notes) => ({
-      ...notes,
-      [applicationId]: value,
-    }));
-  }
-
-  protected updateFinalNotes(applicationId: string, value: string): void {
-    this.finalNotesByApplication.update((notes) => ({
-      ...notes,
-      [applicationId]: value,
-    }));
-  }
-
   protected updateShareProduct(applicationId: string, productId: string): void {
     this.shareProductByApplication.update((items) => ({
       ...items,
@@ -263,17 +264,10 @@ export class MembershipApplicationsPageComponent {
     return Number.isFinite(parsed) && parsed > 0;
   }
 
-  protected updateSubscriptionNotes(subscriptionId: string, value: string): void {
-    this.subscriptionNotesById.update((notes) => ({
-      ...notes,
-      [subscriptionId]: value,
-    }));
-  }
-
-  protected reviewApplication(
+  protected async reviewApplication(
     application: MembershipApplication,
     decision: MembershipEligibilityDecision,
-  ): void {
+  ): Promise<void> {
     if (!this.canReviewApplications() ||
         ![MembershipApplicationStatus.Submitted, MembershipApplicationStatus.MoreInformationRequired]
           .includes(application.status) ||
@@ -282,10 +276,44 @@ export class MembershipApplicationsPageComponent {
     }
 
     const generation = this.organizationGeneration;
-    const notes = this.reviewNotesByApplication()[application.id]?.trim() || null;
     this.reviewingApplicationId.set(application.id);
     this.actionError.set(null);
     this.successMessage.set(null);
+
+    const title = decision === MembershipEligibilityDecision.Eligible
+      ? 'Mark application eligible?'
+      : decision === MembershipEligibilityDecision.MoreInformationRequired
+        ? 'Request more information?'
+        : 'Mark application not eligible?';
+    const confirmButtonText = decision === MembershipEligibilityDecision.Eligible
+      ? 'Mark eligible'
+      : decision === MembershipEligibilityDecision.MoreInformationRequired
+        ? 'Request information'
+        : 'Mark not eligible';
+    let notes: string | null;
+    try {
+      const result = await this.feedback.requestText(
+        title,
+        `Record this eligibility decision for ${application.applicationNumber}.`,
+        'Eligibility review notes (optional)',
+        'Add notes for the applicant or next reviewer',
+        confirmButtonText,
+        false,
+        1000,
+      );
+      if (generation !== this.organizationGeneration) return;
+      if (result === null) {
+        this.reviewingApplicationId.set(null);
+        return;
+      }
+      notes = result || null;
+    } catch (error: unknown) {
+      if (generation === this.organizationGeneration) {
+        this.reviewingApplicationId.set(null);
+        this.actionError.set(this.describeRequestError(error));
+      }
+      return;
+    }
 
     this.api.review(application.id, decision, notes).pipe(
       finalize(() => {
@@ -299,11 +327,6 @@ export class MembershipApplicationsPageComponent {
         this.applications.update((applications) =>
           applications.map((item) => item.id === reviewed.id ? reviewed : item),
         );
-        this.reviewNotesByApplication.update((items) => {
-          const remaining = { ...items };
-          delete remaining[application.id];
-          return remaining;
-        });
         this.successMessage.set(decision === MembershipEligibilityDecision.Eligible
           ? 'Eligibility approved. Record and approve the share subscription before final membership approval.'
           : decision === MembershipEligibilityDecision.MoreInformationRequired
@@ -354,15 +377,13 @@ export class MembershipApplicationsPageComponent {
     });
   }
 
-  protected decideShareSubscription(
+  protected async decideShareSubscription(
     application: MembershipApplication,
     subscription: ShareSubscription,
     decision: ShareSubscriptionDecision,
-  ): void {
-    const notes = this.subscriptionNotesById()[subscription.id]?.trim() ?? '';
+  ): Promise<void> {
     if (!this.canApproveShareSubscriptions() ||
         subscription.status !== ShareSubscriptionStatus.PendingApproval ||
-        !notes ||
         this.decidingSubscriptionId()) {
       return;
     }
@@ -371,6 +392,31 @@ export class MembershipApplicationsPageComponent {
     this.decidingSubscriptionId.set(subscription.id);
     this.actionError.set(null);
     this.successMessage.set(null);
+    const isApproval = decision === ShareSubscriptionDecision.Approved;
+    let notes: string | null;
+    try {
+      notes = await this.feedback.requestText(
+        isApproval ? 'Approve share subscription?' : 'Reject share subscription?',
+        `${subscription.shareProductCode} · ${subscription.shareClass}: ${subscription.units} units. This decision does not transfer funds or shares.`,
+        'Decision notes (required)',
+        'Explain this subscription decision',
+        isApproval ? 'Approve subscription' : 'Reject subscription',
+        true,
+        1000,
+      );
+      if (generation !== this.organizationGeneration) return;
+      if (notes === null) {
+        this.decidingSubscriptionId.set(null);
+        return;
+      }
+    } catch (error: unknown) {
+      if (generation === this.organizationGeneration) {
+        this.decidingSubscriptionId.set(null);
+        this.actionError.set(this.describeRequestError(error));
+      }
+      return;
+    }
+
     this.api.decideShareSubscription(application.id, subscription.id, decision, notes).pipe(
       finalize(() => {
         if (generation === this.organizationGeneration) this.decidingSubscriptionId.set(null);
@@ -392,10 +438,10 @@ export class MembershipApplicationsPageComponent {
     });
   }
 
-  protected finalizeMembership(
+  protected async finalizeMembership(
     application: MembershipApplication,
     decision: MembershipApplicationDecision,
-  ): void {
+  ): Promise<void> {
     if (!this.canFinalizeApplications() ||
         application.status !== MembershipApplicationStatus.Eligible ||
         this.finalizingApplicationId() ||
@@ -405,10 +451,35 @@ export class MembershipApplicationsPageComponent {
     }
 
     const generation = this.organizationGeneration;
-    const notes = this.finalNotesByApplication()[application.id]?.trim() || null;
     this.finalizingApplicationId.set(application.id);
     this.actionError.set(null);
     this.successMessage.set(null);
+    const isApproval = decision === MembershipApplicationDecision.Approved;
+    let notes: string | null;
+    try {
+      const result = await this.feedback.requestText(
+        isApproval ? 'Approve and activate membership?' : 'Reject membership application?',
+        `Record the final membership decision for ${application.applicationNumber}.`,
+        'Final decision notes (optional)',
+        'Add notes for the applicant or audit history',
+        isApproval ? 'Approve & activate' : 'Final reject',
+        false,
+        1000,
+      );
+      if (generation !== this.organizationGeneration) return;
+      if (result === null) {
+        this.finalizingApplicationId.set(null);
+        return;
+      }
+      notes = result || null;
+    } catch (error: unknown) {
+      if (generation === this.organizationGeneration) {
+        this.finalizingApplicationId.set(null);
+        this.actionError.set(this.describeRequestError(error));
+      }
+      return;
+    }
+
     this.api.recordFinalDecision(application.id, decision, notes).pipe(
       finalize(() => {
         if (generation === this.organizationGeneration) this.finalizingApplicationId.set(null);

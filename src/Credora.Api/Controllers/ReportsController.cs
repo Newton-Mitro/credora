@@ -408,6 +408,149 @@ public sealed class ReportsController(
             buckets));
     }
 
+    [HttpGet("loans/arrears-trend")]
+    [Authorize(Policy = PermissionCodes.ReportAccess)]
+    public async Task<ActionResult<LoanArrearsTrendResponse>> LoanArrearsTrend(
+        [FromQuery] DateOnly? fromDate,
+        [FromQuery] DateOnly? toDate,
+        [FromQuery] Guid? branchId,
+        [FromQuery] bool includeAllBranches,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue)
+            return BadRequest("X-Organization-Id is required.");
+        if (!CanReadBranches() || includeAllBranches && !CanManageBranches())
+            return Forbid();
+        if (branchId.HasValue &&
+            !OrganizationBranchAssignment.CanSelect(branchId, organization.AssignedBranchId, User))
+            return Forbid();
+        var effectiveBranchId = branchId ??
+            (includeAllBranches && CanManageBranches() ? null : organization.AssignedBranchId);
+        if (effectiveBranchId.HasValue &&
+            !await db.Branches.AnyAsync(x => x.Id == effectiveBranchId.Value, cancellationToken))
+        {
+            return NotFound("Branch was not found in the active organization.");
+        }
+
+        var endDate = toDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var startDate = fromDate ?? endDate.AddDays(-30);
+        if (startDate > endDate)
+            return BadRequest("The start date must be on or before the end date.");
+
+        var snapshots = db.LoanArrearsSnapshots.AsNoTracking()
+            .Where(x => x.SnapshotDate >= startDate && x.SnapshotDate <= endDate);
+        if (effectiveBranchId.HasValue)
+        {
+            snapshots = snapshots.Where(x =>
+                db.LoanAccounts.Any(account =>
+                    account.Id == x.LoanAccountId &&
+                    account.BranchId == effectiveBranchId));
+        }
+
+        var rows = await snapshots
+            .OrderBy(x => x.SnapshotDate)
+            .Select(x => new
+            {
+                x.SnapshotDate,
+                x.LoanAccountId,
+                x.PrincipalOverdue,
+                x.InterestOverdue,
+                x.ChargesOverdue,
+                x.ArrearsBucket
+            })
+            .ToListAsync(cancellationToken);
+
+        var points = rows
+            .GroupBy(x => x.SnapshotDate)
+            .Select(group =>
+            {
+                var buckets = group
+                    .GroupBy(x => x.ArrearsBucket)
+                    .Select(bucket =>
+                    {
+                        var amount = bucket.Sum(x =>
+                            x.PrincipalOverdue + x.InterestOverdue + x.ChargesOverdue);
+                        return new LoanArrearsTrendBucketResponse(
+                            NormalizeBucketLabel(bucket.Key),
+                            bucket.Select(x => x.LoanAccountId).Distinct().Count(),
+                            FormatAmount(amount));
+                    })
+                    .OrderBy(x => x.Label)
+                    .ToList();
+                var principal = group.Sum(x => x.PrincipalOverdue);
+                var interest = group.Sum(x => x.InterestOverdue);
+                var charges = group.Sum(x => x.ChargesOverdue);
+                return new LoanArrearsTrendPointResponse(
+                    group.Key,
+                    group.Select(x => x.LoanAccountId).Distinct().Count(),
+                    FormatAmount(principal),
+                    FormatAmount(interest),
+                    FormatAmount(charges),
+                    FormatAmount(principal + interest + charges),
+                    buckets);
+            })
+            .ToList();
+
+        var branchName = "All branches";
+        string? branchCode = null;
+        if (effectiveBranchId.HasValue)
+        {
+            var branch = await db.Branches.AsNoTracking()
+                .SingleAsync(x => x.Id == effectiveBranchId.Value, cancellationToken);
+            branchCode = branch.Code;
+            branchName = branch.Name;
+        }
+
+        return Ok(new LoanArrearsTrendResponse(
+            effectiveBranchId,
+            branchCode,
+            branchName,
+            startDate,
+            endDate,
+            points));
+    }
+
+    [HttpGet("exports/loan-arrears-trend.csv")]
+    [Authorize(Policy = PermissionCodes.ReportExport)]
+    public async Task<IActionResult> ExportLoanArrearsTrend(
+        [FromQuery] DateOnly? fromDate,
+        [FromQuery] DateOnly? toDate,
+        [FromQuery] Guid? branchId,
+        [FromQuery] bool includeAllBranches,
+        CancellationToken cancellationToken)
+    {
+        var result = await LoanArrearsTrend(
+            fromDate,
+            toDate,
+            branchId,
+            includeAllBranches,
+            cancellationToken);
+        if (result.Result is not OkObjectResult ok ||
+            ok.Value is not LoanArrearsTrendResponse trend)
+        {
+            return result.Result ?? NotFound();
+        }
+
+        var csv = new StringBuilder();
+        csv.AppendLine("Snapshot Date,Branch,Accounts,Principal Overdue,Interest Overdue,Charges Overdue,Total Overdue");
+        foreach (var point in trend.Points)
+        {
+            csv.AppendLine(string.Join(',',
+                point.SnapshotDate.ToString("yyyy-MM-dd"),
+                Escape(trend.BranchName),
+                point.AccountCount,
+                point.PrincipalOverdue,
+                point.InterestOverdue,
+                point.ChargesOverdue,
+                point.TotalOverdue));
+        }
+
+        return File(
+            Encoding.UTF8.GetBytes(csv.ToString()),
+            "text/csv",
+            $"loan-arrears-trend-{trend.FromDate:yyyy-MM-dd}-to-{trend.ToDate:yyyy-MM-dd}.csv");
+    }
+
     [HttpGet("exports/loan-portfolio.csv")]
     [Authorize(Policy = PermissionCodes.ReportExport)]
     public async Task<IActionResult> ExportLoanPortfolio(
@@ -551,4 +694,15 @@ public sealed class ReportsController(
             ? $"\"{escaped}\""
             : escaped;
     }
+
+    private static string NormalizeBucketLabel(string bucket) =>
+        bucket switch
+        {
+            "1-30" => "1-30 days",
+            "31-60" => "31-60 days",
+            "61-90" => "61-90 days",
+            "Over-90" => "Over 90 days",
+            "Current" => "Current",
+            _ => bucket
+        };
 }

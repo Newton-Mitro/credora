@@ -8,9 +8,9 @@ import { AuthService } from '../auth/auth.service';
 import { BranchOptionsService } from '../shared/branch-options.service';
 import { CustomersApiService, CustomerStatus, CustomerSummary, CustomerType } from '../customers/customers-api.service';
 import { AppIconComponent } from '../shared/app-icon.component';
-import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
+import { UserFeedbackService } from '../shared/user-feedback.service';
 import { DepositProduct, DepositProductsApiService } from './deposit-products-api.service';
 import {
   DepositAccount,
@@ -21,7 +21,7 @@ import {
 
 @Component({
   selector: 'app-deposit-accounts-page',
-  imports: [DatePipe, DecimalPipe, FormsModule, AppIconComponent, RouterLink, PaginationComponent, TextareaFieldComponent],
+  imports: [DatePipe, DecimalPipe, FormsModule, AppIconComponent, RouterLink, PaginationComponent],
   templateUrl: './deposit-accounts-page.component.html',
 })
 export class DepositAccountsPageComponent {
@@ -32,6 +32,7 @@ export class DepositAccountsPageComponent {
   private readonly productsApi = inject(DepositProductsApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly feedback = inject(UserFeedbackService);
   private organizationGeneration = 0;
   protected readonly isIndexPage = this.route.snapshot.routeConfig?.path === 'index';
   protected readonly DepositAccountStatus = DepositAccountStatus;
@@ -143,28 +144,52 @@ export class DepositAccountsPageComponent {
         void this.router.navigateByUrl('/deposit-accounts/index');
       },
       error: (error: unknown) => {
-        if (generation === this.organizationGeneration) this.actionError.set(this.describeError(error));
+        if (generation !== this.organizationGeneration) return;
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.actionError.set('The account decision could not be applied. Refreshing the queue.');
+          this.loadAccounts(generation, this.page());
+          return;
+        }
+        this.actionError.set(this.describeError(error));
       },
     });
   }
 
-  protected updateDecisionNotes(accountId: string, notes: string): void {
-    this.reviewNotesByAccount.update((items) => ({ ...items, [accountId]: notes }));
-  }
-
-  protected decideAccount(account: DepositAccount, decision: DepositAccountDecision): void {
+  protected async decideAccount(
+    account: DepositAccount,
+    decision: DepositAccountDecision,
+  ): Promise<void> {
     if (!this.canApproveAccounts() ||
         account.status !== DepositAccountStatus.PendingApproval ||
-        account.createdById === this.currentUserId() ||
         this.processingAccountId()) {
       return;
     }
-
-    const notes = this.reviewNotesByAccount()[account.id]?.trim() ?? '';
-    if (!notes || notes.length > 1000) {
-      this.actionError.set('Decision notes are required and cannot exceed 1000 characters.');
+    if (account.createdById === this.currentUserId()) {
+      this.actionError.set(
+        'The account opener cannot approve or reject this account. Ask another authorized staff member.',
+      );
       return;
     }
+
+    const approved = decision === DepositAccountDecision.Approved;
+    const notes = approved
+      ? await this.feedback.requestText(
+          'Approve deposit account?',
+          `Approve opening for ${account.customerName} using ${account.depositProductName}?`,
+          'Decision notes',
+          'Enter approval notes',
+          'Approve account',
+          true,
+        )
+      : await this.feedback.requestText(
+          'Reject deposit account?',
+          `Reject opening for ${account.customerName} using ${account.depositProductName}?`,
+          'Rejection reason',
+          'Enter rejection reason',
+          'Reject account',
+          true,
+        );
+    if (notes === null) return;
 
     const generation = this.organizationGeneration;
     this.processingAccountId.set(account.id);
@@ -190,7 +215,17 @@ export class DepositAccountsPageComponent {
         );
       },
       error: (error: unknown) => {
-        if (generation === this.organizationGeneration) this.actionError.set(this.describeError(error));
+        if (generation !== this.organizationGeneration) return;
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.actionError.set(this.describeError(error));
+          if (typeof error.error === 'string' &&
+              (error.error.includes('no longer pending') ||
+               error.error.includes('changed concurrently'))) {
+            this.loadAccounts(generation, this.page());
+          }
+          return;
+        }
+        this.actionError.set(this.describeError(error));
       },
     });
   }

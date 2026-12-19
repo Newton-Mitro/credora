@@ -15,8 +15,10 @@ public sealed class LoanAccountLifecycleActionConfiguration
         builder.Property(x => x.Type).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(x => x.Amount).HasPrecision(18, 4).IsRequired();
+        builder.Property(x => x.WaivedAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(x => x.Notes).HasMaxLength(1000).IsRequired();
         builder.Property(x => x.ApprovalNotes).HasMaxLength(1000);
+        builder.Property(x => x.RejectionReason).HasMaxLength(1000);
         builder.HasIndex(x => new { x.OrganizationId, x.LoanApplicationId, x.IdempotencyKey }).IsUnique();
         builder.HasIndex(x => new { x.OrganizationId, x.LoanAccountId, x.Status });
         builder.HasOne<LoanApplication>().WithMany(x => x.LifecycleActions)

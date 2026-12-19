@@ -43,7 +43,8 @@ public sealed record CreateInventoryPurchaseOrderRequest(
 
 public sealed record CreateInventoryPurchaseOrderLineRequest(
     Guid InventoryItemId,
-    string Quantity);
+    string Quantity,
+    string UnitPrice);
 
 public sealed record RejectInventoryStockMovementRequest(string Reason);
 public sealed record RejectInventoryPurchaseOrderRequest(string Reason);
@@ -55,6 +56,8 @@ public sealed record InventoryPurchaseOrderLineResponse(
     string ItemName,
     string UnitCode,
     string OrderedQuantity,
+    string UnitPrice,
+    string LineAmount,
     string PendingReceiptQuantity,
     string ReceivedQuantity,
     string RemainingQuantity);
@@ -112,7 +115,9 @@ public sealed record InventoryStockMovementResponse(
     DateTimeOffset? ResolvedAt,
     Guid? ResolvedById,
     string? RejectionReason,
-    int Revision);
+    int Revision,
+    string UnitCost,
+    string ValuationAmount);
 
 public sealed record InventoryStockBalanceResponse(
     Guid InventoryItemId,
@@ -123,3 +128,36 @@ public sealed record InventoryStockBalanceResponse(
     string LocationCode,
     string LocationName,
     string Quantity);
+
+public sealed record CreateFixedAssetRequest(
+    string Code,
+    string Name,
+    string? SerialNumber,
+    Guid? LocationId,
+    Guid AssetAccountId,
+    Guid AccumulatedDepreciationAccountId,
+    Guid DepreciationExpenseAccountId,
+    string AcquisitionCost,
+    string SalvageValue,
+    DateOnly PlacedInServiceDate,
+    int UsefulLifeMonths);
+
+public sealed record FixedAssetResponse(
+    Guid Id,
+    string Code,
+    string Name,
+    string? SerialNumber,
+    Guid? LocationId,
+    Guid AssetAccountId,
+    Guid AccumulatedDepreciationAccountId,
+    Guid DepreciationExpenseAccountId,
+    string AcquisitionCost,
+    string SalvageValue,
+    string AccumulatedDepreciation,
+    DateOnly PlacedInServiceDate,
+    int UsefulLifeMonths,
+    FixedAssetStatus Status);
+
+public sealed record FixedAssetDepreciationRequest(
+    DateOnly DepreciationDate,
+    Guid IdempotencyKey);

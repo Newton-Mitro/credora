@@ -452,6 +452,18 @@ public sealed class LoanAccount : OrganizationScopedEntity
             chargesDelta = -OutstandingCharges;
             type = LoanAccountSubledgerEntryType.Closure;
         }
+        else if (action.Type == LoanAccountLifecycleActionType.Settlement)
+        {
+            if (action.Amount >= TotalOutstanding ||
+                action.WaivedAmount != TotalOutstanding - action.Amount)
+            {
+                throw new InvalidOperationException("Settlement amount and waiver must equal the outstanding balance.");
+            }
+            principalDelta = -PrincipalOutstanding;
+            interestDelta = -AccruedInterest;
+            chargesDelta = -OutstandingCharges;
+            type = LoanAccountSubledgerEntryType.Closure;
+        }
         else if (action.Type == LoanAccountLifecycleActionType.WriteOff)
         {
             if (action.Amount != TotalOutstanding)

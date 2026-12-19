@@ -22,6 +22,8 @@ public static class DefaultChartOfAccountsCatalog
         new("1210", "Member loans receivable", ChartAccountType.Asset, NormalBalance.Debit, "1200", true),
         new("1220", "Allowance for loan losses", ChartAccountType.Asset, NormalBalance.Credit, "1200", true),
         new("1300", "Investments", ChartAccountType.Asset, NormalBalance.Debit, "1000", true),
+        new("1500", "Inventory", ChartAccountType.Asset, NormalBalance.Debit, "1000", false),
+        new("1510", "Inventory stock", ChartAccountType.Asset, NormalBalance.Debit, "1500", true),
         new("1400", "Property and equipment", ChartAccountType.Asset, NormalBalance.Debit, "1000", false),
         new("1410", "Property and equipment cost", ChartAccountType.Asset, NormalBalance.Debit, "1400", true),
         new("1420", "Accumulated depreciation", ChartAccountType.Asset, NormalBalance.Credit, "1400", true),
@@ -47,7 +49,8 @@ public static class DefaultChartOfAccountsCatalog
         new("5300", "Administrative and operating expenses", ChartAccountType.Expense, NormalBalance.Debit, "5000", true),
         new("5400", "Loan loss provision expense", ChartAccountType.Expense, NormalBalance.Debit, "5000", true),
         new("5500", "Depreciation expense", ChartAccountType.Expense, NormalBalance.Debit, "5000", true),
-        new("5600", "Other operating expenses", ChartAccountType.Expense, NormalBalance.Debit, "5000", true)
+        new("5600", "Other operating expenses", ChartAccountType.Expense, NormalBalance.Debit, "5000", true),
+        new("5700", "Inventory consumption expense", ChartAccountType.Expense, NormalBalance.Debit, "5000", true)
     ];
 
     public static List<ChartOfAccount> CreateForOrganization(Guid organizationId)

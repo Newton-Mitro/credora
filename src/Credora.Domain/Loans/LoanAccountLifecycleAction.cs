@@ -19,6 +19,10 @@ public sealed class LoanAccountLifecycleAction : OrganizationScopedEntity
     public Guid? ApprovedByUserId { get; set; }
     public DateTimeOffset? ApprovedAt { get; set; }
     public string? ApprovalNotes { get; set; }
+    public Guid? RejectedByUserId { get; set; }
+    public DateTimeOffset? RejectedAt { get; set; }
+    public string? RejectionReason { get; set; }
+    public decimal WaivedAmount { get; set; }
     public Guid? JournalPostingId { get; set; }
 }
 
@@ -26,6 +30,7 @@ public enum LoanAccountLifecycleActionType
 {
     Recovery,
     Payoff,
+    Settlement,
     WriteOff
 }
 

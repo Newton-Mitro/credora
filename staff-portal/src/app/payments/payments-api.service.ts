@@ -18,6 +18,14 @@ export enum PaymentStatus {
   Reversed = 3,
 }
 
+export enum PaymentCallbackStatus {
+  None = 0,
+  Pending = 1,
+  Confirmed = 2,
+  Rejected = 3,
+  Failed = 4,
+}
+
 export interface PaymentTransaction {
   id: string;
   customerId: string | null;
@@ -39,6 +47,16 @@ export interface PaymentTransaction {
   reconciledAt: string | null;
   reconciledById: string | null;
   reconciliationReference: string | null;
+  callbackStatus: PaymentCallbackStatus;
+  callbackReceivedAt: string | null;
+  callbackPayloadHash: string | null;
+  refundedAmount: string;
+  reversalIdempotencyKey: string | null;
+  refundProcessedAt: string | null;
+  refundProcessedById: string | null;
+  settlementFundingAccountId: string | null;
+  depositLiabilityAccountId: string | null;
+  settlementJournalPostingId: string | null;
 }
 
 export interface CreatePaymentRequest {
@@ -76,9 +94,18 @@ export class PaymentsApiService {
     return this.http.post<PaymentTransaction>(`${this.baseUrl}/${id}/reject`, { reason });
   }
 
-  reconcile(id: string, reconciliationReference: string): Observable<PaymentTransaction> {
+  reconcile(id: string, reconciliationReference: string, settlementFundingAccountId: string | null = null): Observable<PaymentTransaction> {
     return this.http.post<PaymentTransaction>(`${this.baseUrl}/${id}/reconcile`, {
       reconciliationReference,
+      settlementFundingAccountId,
+    });
+  }
+
+  refund(id: string, amount: string, idempotencyKey: string, notes: string | null): Observable<PaymentTransaction> {
+    return this.http.post<PaymentTransaction>(`${this.baseUrl}/${id}/refund`, {
+      amount,
+      idempotencyKey,
+      notes,
     });
   }
 }

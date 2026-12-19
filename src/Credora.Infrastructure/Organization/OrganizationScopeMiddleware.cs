@@ -96,7 +96,8 @@ public sealed class OrganizationScopeMiddleware(RequestDelegate next)
         path.StartsWithSegments("/api/v1/member") ||
         path.StartsWithSegments("/api/v1/invitations") ||
         path.StartsWithSegments("/api/v1/organizations") ||
-        path.StartsWithSegments("/api/v1/admin");
+        path.StartsWithSegments("/api/v1/admin") ||
+        path.StartsWithSegments("/api/v1/payment-callbacks");
 
     private static bool IsPlatformAdministratorEndpoint(PathString path) =>
         path.StartsWithSegments("/api/v1/organizations") ||

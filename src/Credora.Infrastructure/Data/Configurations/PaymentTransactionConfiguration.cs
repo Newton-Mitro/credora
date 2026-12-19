@@ -2,6 +2,7 @@ using Credora.Domain.Payments;
 using Credora.Domain.Customers;
 using Credora.Domain.Deposits;
 using Credora.Domain.Organizations;
+using Credora.Domain.Accounting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -24,6 +25,9 @@ public sealed class PaymentTransactionConfiguration : IEntityTypeConfiguration<P
         builder.Property(x => x.Notes).HasMaxLength(500);
         builder.Property(x => x.RejectionReason).HasMaxLength(500);
         builder.Property(x => x.ReconciliationReference).HasMaxLength(200);
+        builder.Property(x => x.CallbackStatus).HasConversion<string>().HasMaxLength(30);
+        builder.Property(x => x.CallbackPayloadHash).HasMaxLength(64);
+        builder.Property(x => x.RefundedAmount).HasPrecision(18, 4).IsRequired();
         builder.HasIndex(x => new { x.OrganizationId, x.IdempotencyKey }).IsUnique();
         builder.HasIndex(x => new { x.OrganizationId, x.ProviderReference }).IsUnique()
             .HasFilter("\"ProviderReference\" IS NOT NULL");
@@ -44,6 +48,31 @@ public sealed class PaymentTransactionConfiguration : IEntityTypeConfiguration<P
         builder.HasOne(x => x.DepositAccount)
             .WithMany()
             .HasForeignKey(x => new { x.DepositAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ChartOfAccount>()
+            .WithMany()
+            .HasForeignKey(x => new { x.SettlementFundingAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ChartOfAccount>()
+            .WithMany()
+            .HasForeignKey(x => new { x.DepositLiabilityAccountId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Credora.Domain.Accounting.JournalPosting>()
+            .WithMany()
+            .HasForeignKey(x => new { x.SettlementJournalPostingId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Credora.Domain.Accounting.JournalPosting>()
+            .WithMany()
+            .HasForeignKey(x => new { x.RefundReversalJournalPostingId, x.OrganizationId })
+            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Credora.Domain.Accounting.JournalPosting>()
+            .WithMany()
+            .HasForeignKey(x => new { x.RefundReversalJournalPostingId, x.OrganizationId })
             .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
             .OnDelete(DeleteBehavior.Restrict);
     }

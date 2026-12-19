@@ -67,6 +67,8 @@ export interface InventoryPurchaseOrderLine {
   itemName: string;
   unitCode: string;
   orderedQuantity: string;
+  unitPrice: string;
+  lineAmount: string;
   pendingReceiptQuantity: string;
   receivedQuantity: string;
   remainingQuantity: string;
@@ -105,7 +107,7 @@ export interface OpenInventoryPurchaseOrderLine {
 export interface CreateInventoryPurchaseOrderRequest {
   supplierId: string;
   idempotencyKey: string;
-  lines: { inventoryItemId: string; quantity: string }[];
+  lines: { inventoryItemId: string; quantity: string; unitPrice: string }[];
   notes: string | null;
 }
 
@@ -135,6 +137,8 @@ export interface InventoryStockMovement {
   resolvedById: string | null;
   rejectionReason: string | null;
   revision: number;
+  unitCost: string;
+  valuationAmount: string;
 }
 
 export interface InventoryStockBalance {

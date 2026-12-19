@@ -86,17 +86,6 @@
                     @if (account.status === DepositAccountStatus.PendingApproval && account.createdById === currentUserId()) {
                       <p class="m-0 text-xs text-muted">A different staff member must review this request.</p>
                     } @else if (account.status === DepositAccountStatus.PendingApproval) {
-                      <app-textarea-field
-                        [id]="'deposit-account-notes-' + account.id"
-                        [name]="'deposit-account-notes-' + account.id"
-                        label="Decision notes"
-                        labelClass="sr-only"
-                        [rows]="2"
-                        [maxlength]="1000"
-                        [required]="true"
-                        [ngModel]="reviewNotesByAccount()[account.id] ?? ''"
-                        (ngModelChange)="updateDecisionNotes(account.id, $event)"
-                      />
                       <div class="mt-2 flex gap-2">
                         <button type="button" (click)="decideAccount(account, DepositAccountDecision.Approved)" [disabled]="processingAccountId() !== null" class="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-sidebar-foreground disabled:opacity-50">
                           {{ processingAccountId() === account.id ? 'Saving…' : 'Approve' }}

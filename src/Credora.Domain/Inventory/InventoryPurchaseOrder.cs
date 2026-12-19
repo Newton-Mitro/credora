@@ -54,6 +54,8 @@ public sealed class InventoryPurchaseOrderLine : OrganizationScopedEntity
     public Guid PurchaseOrderId { get; set; }
     public Guid InventoryItemId { get; set; }
     public decimal Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal LineAmount { get; set; }
     public InventoryPurchaseOrder? PurchaseOrder { get; set; }
     public InventoryItem? Item { get; set; }
 }

@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Credora.Domain.Accounting;
 
 namespace Credora.Api.Controllers;
 
@@ -177,6 +178,8 @@ public sealed class InventoryStockController(
             SupplierId = request.SupplierId,
             PurchaseOrderLineId = null,
             Quantity = quantity,
+            UnitCost = item.UnitCost,
+            ValuationAmount = decimal.Round(item.UnitCost * quantity, 4),
             IdempotencyKey = request.IdempotencyKey,
             Reference = $"STK-{Guid.NewGuid():N}".ToUpperInvariant(),
             ExternalReference = externalReference,
@@ -322,7 +325,202 @@ public sealed class InventoryStockController(
             var validationError = InventoryStockBalanceCalculator.ValidateCanPost(movement, balances);
             if (validationError is not null) return Conflict(validationError);
 
+            var inventoryAccount = await db.ChartOfAccounts.SingleOrDefaultAsync(
+                x => x.Code == "1510" && x.AccountType == ChartAccountType.Asset &&
+                     x.IsActive && x.AllowDirectPosting,
+                cancellationToken);
+            var payableAccount = await db.ChartOfAccounts.SingleOrDefaultAsync(
+                x => x.Code == "2200" && x.AccountType == ChartAccountType.Liability &&
+                     x.IsActive && x.AllowDirectPosting,
+                cancellationToken);
+            var consumptionAccount = await db.ChartOfAccounts.SingleOrDefaultAsync(
+                x => x.Code == "5700" && x.AccountType == ChartAccountType.Expense &&
+                     x.IsActive && x.AllowDirectPosting,
+                cancellationToken);
+            if (inventoryAccount is null ||
+                (movement.Type == InventoryStockMovementType.SupplierReceipt && payableAccount is null) ||
+                (movement.Type is InventoryStockMovementType.Issue or
+                                  InventoryStockMovementType.AdjustmentDecrease or
+                                  InventoryStockMovementType.SupplierReturn &&
+                 consumptionAccount is null))
+            {
+                return Conflict("Configure inventory valuation accounts before posting stock movements.");
+            }
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            if (!await db.AccountingPeriods.AnyAsync(
+                    period => !period.IsClosed &&
+                              period.StartDate <= today &&
+                              period.EndDate >= today,
+                    cancellationToken))
+            {
+                return Conflict("The stock movement date must fall within an open accounting period.");
+            }
+
             movement.Approve(actor.UserId.Value, DateTimeOffset.UtcNow);
+            if (movement.ValuationAmount > 0 &&
+                movement.Type == InventoryStockMovementType.SupplierReceipt)
+            {
+                var voucherId = Guid.NewGuid();
+                var postingId = Guid.NewGuid();
+                var description = $"Inventory receipt {movement.Reference}";
+                var lines = new[]
+                {
+                    new JournalVoucherLine
+                    {
+                        Id = Guid.NewGuid(),
+                        OrganizationId = movement.OrganizationId,
+                        JournalVoucherId = voucherId,
+                        ChartOfAccountId = inventoryAccount.Id,
+                        Side = JournalEntrySide.Debit,
+                        Amount = movement.ValuationAmount,
+                        Description = description
+                    },
+                    new JournalVoucherLine
+                    {
+                        Id = Guid.NewGuid(),
+                        OrganizationId = movement.OrganizationId,
+                        JournalVoucherId = voucherId,
+                        ChartOfAccountId = payableAccount!.Id,
+                        Side = JournalEntrySide.Credit,
+                        Amount = movement.ValuationAmount,
+                        Description = description
+                    }
+                };
+                var voucher = new JournalVoucher
+                {
+                    Id = voucherId,
+                    OrganizationId = movement.OrganizationId,
+                    BranchId = null,
+                    TransactionDate = today,
+                    Description = description,
+                    Reference = movement.Reference,
+                    CurrencyCode = "BDT",
+                    Status = JournalVoucherStatus.Posted,
+                    CreatedById = actor.UserId.Value,
+                    Lines = lines
+                };
+                var posting = new JournalPosting
+                {
+                    Id = postingId,
+                    OrganizationId = movement.OrganizationId,
+                    JournalVoucherId = voucherId,
+                    PostingDate = today,
+                    PostedAt = DateTimeOffset.UtcNow,
+                    PostedById = actor.UserId.Value,
+                    IdempotencyKey = movement.IdempotencyKey,
+                    Entries = lines.Select(line => new JournalLedgerEntry
+                    {
+                        OrganizationId = movement.OrganizationId,
+                        JournalPostingId = postingId,
+                        JournalVoucherLineId = line.Id,
+                        ChartOfAccountId = line.ChartOfAccountId,
+                        Side = line.Side,
+                        Amount = line.Amount,
+                        Description = line.Description
+                    }).ToList()
+                };
+                voucher.Posting = posting;
+                db.JournalVouchers.Add(voucher);
+            }
+            else if (movement.ValuationAmount > 0 &&
+                     movement.Type is InventoryStockMovementType.Issue or
+                         InventoryStockMovementType.AdjustmentDecrease or
+                         InventoryStockMovementType.SupplierReturn)
+            {
+                var voucherId = Guid.NewGuid();
+                var postingId = Guid.NewGuid();
+                var description = $"Inventory consumption {movement.Reference}";
+                var lines = new[]
+                {
+                    new JournalVoucherLine
+                    {
+                        Id = Guid.NewGuid(),
+                        OrganizationId = movement.OrganizationId,
+                        JournalVoucherId = voucherId,
+                        ChartOfAccountId = consumptionAccount!.Id,
+                        Side = JournalEntrySide.Debit,
+                        Amount = movement.ValuationAmount,
+                        Description = description
+                    },
+                    new JournalVoucherLine
+                    {
+                        Id = Guid.NewGuid(),
+                        OrganizationId = movement.OrganizationId,
+                        JournalVoucherId = voucherId,
+                        ChartOfAccountId = inventoryAccount.Id,
+                        Side = JournalEntrySide.Credit,
+                        Amount = movement.ValuationAmount,
+                        Description = description
+                    }
+                };
+                var voucher = new JournalVoucher
+                {
+                    Id = voucherId,
+                    OrganizationId = movement.OrganizationId,
+                    BranchId = null,
+                    TransactionDate = today,
+                    Description = description,
+                    Reference = movement.Reference,
+                    CurrencyCode = "BDT",
+                    Status = JournalVoucherStatus.Posted,
+                    CreatedById = actor.UserId.Value,
+                    Lines = lines
+                };
+                var posting = new JournalPosting
+                {
+                    Id = postingId,
+                    OrganizationId = movement.OrganizationId,
+                    JournalVoucherId = voucherId,
+                    PostingDate = today,
+                    PostedAt = DateTimeOffset.UtcNow,
+                    PostedById = actor.UserId.Value,
+                    IdempotencyKey = movement.IdempotencyKey,
+                    Entries = lines.Select(line => new JournalLedgerEntry
+                    {
+                        OrganizationId = movement.OrganizationId,
+                        JournalPostingId = postingId,
+                        JournalVoucherLineId = line.Id,
+                        ChartOfAccountId = line.ChartOfAccountId,
+                        Side = line.Side,
+                        Amount = line.Amount,
+                        Description = line.Description
+                    }).ToList()
+                };
+                voucher.Posting = posting;
+                db.JournalVouchers.Add(voucher);
+            }
+            if (movement.Type == InventoryStockMovementType.SupplierReceipt &&
+                movement.PurchaseOrderLineId.HasValue &&
+                movement.DestinationLocationId.HasValue)
+            {
+                var purchaseLine = await db.InventoryPurchaseOrderLines
+                    .Include(x => x.Item)
+                    .SingleOrDefaultAsync(
+                        x => x.Id == movement.PurchaseOrderLineId.Value,
+                        cancellationToken);
+                if (purchaseLine is not null)
+                {
+                    var unitCost = purchaseLine.UnitPrice > 0
+                        ? purchaseLine.UnitPrice
+                        : purchaseLine.Item?.UnitCost ?? movement.UnitCost;
+                    movement.UnitCost = unitCost;
+                    movement.ValuationAmount = decimal.Round(unitCost * movement.Quantity, 4);
+                    var lot = new InventoryValuationLot
+                    {
+                        OrganizationId = movement.OrganizationId,
+                        InventoryItemId = movement.InventoryItemId,
+                        StockLocationId = movement.DestinationLocationId,
+                        PurchaseOrderLineId = movement.PurchaseOrderLineId,
+                        SourceMovementId = movement.Id,
+                        Quantity = movement.Quantity,
+                        RemainingQuantity = movement.Quantity,
+                        UnitCost = unitCost,
+                        ValuationAmount = movement.ValuationAmount,
+                        ReceivedAt = DateTimeOffset.UtcNow
+                    };
+                    db.InventoryValuationLots.Add(lot);
+                }
+            }
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return Ok(ToResponse(movement));
@@ -488,7 +686,9 @@ public sealed class InventoryStockController(
             movement.ResolvedAt,
             movement.ResolvedById,
             movement.RejectionReason,
-            movement.Revision);
+            movement.Revision,
+            InventoryQuantity.Format(movement.UnitCost),
+            InventoryQuantity.Format(movement.ValuationAmount));
 
     private static bool IsSerializationFailure(Exception exception) =>
         exception is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure } ||

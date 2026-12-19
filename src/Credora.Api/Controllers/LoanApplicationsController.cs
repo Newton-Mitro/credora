@@ -2262,7 +2262,10 @@ public sealed class LoanApplicationsController(
                 ? account.WriteOffExpenseAccountId!.Value
                 : action.FundingAccountId!.Value;
             var description = $"Loan {action.Type} {application.ApplicationNumber}";
-            var lines = new[]
+            var creditAmount = action.Type == LoanAccountLifecycleActionType.Settlement
+                ? account.TotalOutstanding
+                : action.Amount;
+            var lines = new List<JournalVoucherLine>
             {
                 new JournalVoucherLine
                 {
@@ -2273,7 +2276,27 @@ public sealed class LoanApplicationsController(
                     Side = JournalEntrySide.Debit,
                     Amount = action.Amount,
                     Description = description
-                },
+                }
+            };
+            if (action.Type == LoanAccountLifecycleActionType.Settlement &&
+                action.WaivedAmount > 0)
+            {
+                if (!account.WriteOffExpenseAccountId.HasValue)
+                {
+                    return Conflict("The write-off expense account is required for settlement waivers.");
+                }
+                lines.Add(new JournalVoucherLine
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationId = application.OrganizationId,
+                    JournalVoucherId = voucherId,
+                    ChartOfAccountId = account.WriteOffExpenseAccountId.Value,
+                    Side = JournalEntrySide.Debit,
+                    Amount = action.WaivedAmount,
+                    Description = $"{description} - waived balance"
+                });
+            }
+            lines.Add(
                 new JournalVoucherLine
                 {
                     Id = Guid.NewGuid(),
@@ -2281,10 +2304,9 @@ public sealed class LoanApplicationsController(
                     JournalVoucherId = voucherId,
                     ChartOfAccountId = account.LoanReceivableAccountId.Value,
                     Side = JournalEntrySide.Credit,
-                    Amount = action.Amount,
+                    Amount = creditAmount,
                     Description = description
-                }
-            };
+                });
             var voucher = new JournalVoucher
             {
                 Id = voucherId,
@@ -2347,6 +2369,44 @@ public sealed class LoanApplicationsController(
         catch (Exception exception) when (IsSerializationFailure(exception))
         {
             return Conflict("The loan changed concurrently. Refresh and try again.");
+        }
+    }
+
+    [HttpPost("{id:guid}/lifecycle-actions/{actionId:guid}/reject")]
+    [Authorize(Policy = PermissionCodes.LoanApplicationLifecycleAccess)]
+    public async Task<ActionResult<LoanApplicationResponse>> RejectLifecycleAction(
+        Guid id,
+        Guid actionId,
+        LoanAccountLifecycleActionRejectionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!actor.UserId.HasValue) return Unauthorized();
+        if (string.IsNullOrWhiteSpace(request.RejectionReason) ||
+            request.RejectionReason.Trim().Length > 1000)
+        {
+            return BadRequest("Lifecycle action rejection reason is required.");
+        }
+
+        var application = await LoadApplicationForDisbursement(id, cancellationToken);
+        if (application is null) return NotFound();
+        try
+        {
+            application.RejectLifecycleAction(
+                actionId,
+                actor.UserId.Value,
+                DateTimeOffset.UtcNow,
+                request.RejectionReason);
+            await db.SaveChangesAsync(cancellationToken);
+            return Ok(ToResponse(application));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(exception.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The lifecycle action changed while it was being rejected.");
         }
     }
 
@@ -3054,6 +3114,10 @@ public sealed class LoanApplicationsController(
                 x.ApprovedByUserId,
                 x.ApprovedAt,
                 x.ApprovalNotes,
+                x.RejectedByUserId,
+                x.RejectedAt,
+                x.RejectionReason,
+                x.WaivedAmount,
                 x.JournalPostingId))
             .ToList());
 

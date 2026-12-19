@@ -96,6 +96,9 @@ public sealed class CredoraDbContext(
     public DbSet<InventoryPurchaseOrder> InventoryPurchaseOrders => Set<InventoryPurchaseOrder>();
     public DbSet<InventoryPurchaseOrderLine> InventoryPurchaseOrderLines => Set<InventoryPurchaseOrderLine>();
     public DbSet<InventoryStockMovement> InventoryStockMovements => Set<InventoryStockMovement>();
+    public DbSet<InventoryValuationLot> InventoryValuationLots => Set<InventoryValuationLot>();
+    public DbSet<FixedAsset> FixedAssets => Set<FixedAsset>();
+    public DbSet<FixedAssetDepreciationRun> FixedAssetDepreciationRuns => Set<FixedAssetDepreciationRun>();
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
     public DbSet<SalaryStructure> SalaryStructures => Set<SalaryStructure>();
@@ -239,6 +242,12 @@ public sealed class CredoraDbContext(
         modelBuilder.Entity<InventoryItem>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<InventoryStockMovement>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<InventoryValuationLot>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<FixedAsset>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<FixedAssetDepreciationRun>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<Employee>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
