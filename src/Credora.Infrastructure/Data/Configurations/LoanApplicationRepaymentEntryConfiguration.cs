@@ -13,6 +13,7 @@ public sealed class LoanApplicationRepaymentEntryConfiguration : IEntityTypeConf
         builder.HasAlternateKey(x => new { x.Id, x.OrganizationId });
         builder.Property(x => x.Amount).HasPrecision(18, 4).IsRequired();
         builder.Property(x => x.Notes).HasMaxLength(1000).IsRequired();
+        builder.Property(x => x.ReversalJournalPostingId);
         builder.HasIndex(x => new { x.OrganizationId, x.LoanApplicationId, x.IdempotencyKey }).IsUnique();
         builder.HasIndex(x => new { x.InstallmentId, x.OrganizationId, x.PaymentDate });
         builder.HasOne<LoanApplication>().WithMany()

@@ -31,5 +31,6 @@ public enum LoanAccountSubledgerEntryType
     Recovery,
     Closure,
     WriteOff,
+    ChargeReversal,
     Reversal
 }

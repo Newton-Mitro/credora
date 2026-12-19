@@ -2308,10 +2308,6 @@ namespace Credora.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("\"LoanApplicationDisbursementRequestId\" IS NOT NULL");
 
-                    b.HasIndex("OrganizationId", "RepaymentEntryId")
-                        .IsUnique()
-                        .HasFilter("\"RepaymentEntryId\" IS NOT NULL");
-
                     b.HasIndex("OrganizationId", "RepaymentInstallmentId")
                         .IsUnique()
                         .HasFilter("\"RepaymentInstallmentId\" IS NOT NULL");
@@ -2319,6 +2315,8 @@ namespace Credora.Infrastructure.Migrations
                     b.HasIndex("RepaymentEntryId", "OrganizationId");
 
                     b.HasIndex("RepaymentInstallmentId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "RepaymentEntryId", "Type");
 
                     b.ToTable("loan_account_subledger_entries", (string)null);
                 });
@@ -2796,6 +2794,9 @@ namespace Credora.Infrastructure.Migrations
                     b.Property<Guid>("InstallmentId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("IsReversed")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("LoanApplicationId")
                         .HasColumnType("uuid");
 
@@ -2814,6 +2815,15 @@ namespace Credora.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("RecordedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReversalJournalPostingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReversedByUserId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("TellerSessionId")
@@ -2932,6 +2942,88 @@ namespace Credora.Infrastructure.Migrations
                     b.HasIndex("OrganizationId", "ConfirmedByUserId", "ConfirmedAt");
 
                     b.ToTable("loan_application_repayment_receipt_confirmations", (string)null);
+                });
+
+            modelBuilder.Entity("Credora.Domain.Loans.LoanApplicationRepaymentReversal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("ApprovalNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("JournalPostingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LoanApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("RepaymentEntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("ReversalDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "OrganizationId");
+
+                    b.HasIndex("LoanApplicationId", "OrganizationId");
+
+                    b.HasIndex("RepaymentEntryId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "LoanApplicationId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId", "RepaymentEntryId", "Status");
+
+                    b.ToTable("loan_application_repayment_reversals", (string)null);
                 });
 
             modelBuilder.Entity("Credora.Domain.Loans.LoanApplicationRepaymentSchedule", b =>
@@ -3185,6 +3277,232 @@ namespace Credora.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("loan_application_sanctions", (string)null);
+                });
+
+            modelBuilder.Entity("Credora.Domain.Loans.LoanArrearsSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ArrearsBucket")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal>("ChargesOverdue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DaysPastDue")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("InterestOverdue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<Guid>("LoanAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LoanApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("PrincipalOverdue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateOnly>("SnapshotDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "OrganizationId");
+
+                    b.HasIndex("LoanAccountId", "OrganizationId");
+
+                    b.HasIndex("LoanApplicationId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "LoanAccountId", "SnapshotDate")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId", "SnapshotDate", "ArrearsBucket");
+
+                    b.ToTable("loan_arrears_snapshots", (string)null);
+                });
+
+            modelBuilder.Entity("Credora.Domain.Loans.LoanChargeReversal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("ApprovalNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("JournalPostingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LoanAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LoanApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("RepaymentInstallmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("ReversalDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "OrganizationId");
+
+                    b.HasIndex("LoanAccountId", "OrganizationId");
+
+                    b.HasIndex("LoanApplicationId", "OrganizationId");
+
+                    b.HasIndex("RepaymentInstallmentId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "LoanApplicationId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.ToTable("loan_charge_reversals", (string)null);
+                });
+
+            modelBuilder.Entity("Credora.Domain.Loans.LoanDueDateAutomationJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("JournalPostingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("LoanAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ProcessingStartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RepaymentInstallmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "OrganizationId");
+
+                    b.HasIndex("LoanAccountId", "OrganizationId");
+
+                    b.HasIndex("RepaymentInstallmentId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "Status", "NextAttemptAt");
+
+                    b.HasIndex("OrganizationId", "LoanAccountId", "RepaymentInstallmentId", "Action")
+                        .IsUnique();
+
+                    b.ToTable("loan_due_date_automation_jobs", (string)null);
                 });
 
             modelBuilder.Entity("Credora.Domain.Loans.LoanEligibilityAssessment", b =>
@@ -5867,6 +6185,23 @@ namespace Credora.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Credora.Domain.Loans.LoanApplicationRepaymentReversal", b =>
+                {
+                    b.HasOne("Credora.Domain.Loans.LoanApplication", null)
+                        .WithMany("RepaymentReversals")
+                        .HasForeignKey("LoanApplicationId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Credora.Domain.Loans.LoanApplicationRepaymentEntry", null)
+                        .WithMany()
+                        .HasForeignKey("RepaymentEntryId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Credora.Domain.Loans.LoanApplicationRepaymentSchedule", b =>
                 {
                     b.HasOne("Credora.Domain.Loans.LoanApplication", null)
@@ -5903,6 +6238,64 @@ namespace Credora.Infrastructure.Migrations
                         .WithOne("Sanction")
                         .HasForeignKey("Credora.Domain.Loans.LoanApplicationSanction", "LoanApplicationId", "OrganizationId")
                         .HasPrincipalKey("Credora.Domain.Loans.LoanApplication", "Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Credora.Domain.Loans.LoanArrearsSnapshot", b =>
+                {
+                    b.HasOne("Credora.Domain.Loans.LoanAccount", null)
+                        .WithMany()
+                        .HasForeignKey("LoanAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Credora.Domain.Loans.LoanApplication", null)
+                        .WithMany()
+                        .HasForeignKey("LoanApplicationId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Credora.Domain.Loans.LoanChargeReversal", b =>
+                {
+                    b.HasOne("Credora.Domain.Loans.LoanAccount", null)
+                        .WithMany()
+                        .HasForeignKey("LoanAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Credora.Domain.Loans.LoanApplication", null)
+                        .WithMany("ChargeReversals")
+                        .HasForeignKey("LoanApplicationId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Credora.Domain.Loans.LoanApplicationRepaymentInstallment", null)
+                        .WithMany()
+                        .HasForeignKey("RepaymentInstallmentId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Credora.Domain.Loans.LoanDueDateAutomationJob", b =>
+                {
+                    b.HasOne("Credora.Domain.Loans.LoanAccount", null)
+                        .WithMany()
+                        .HasForeignKey("LoanAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Credora.Domain.Loans.LoanApplicationRepaymentInstallment", null)
+                        .WithMany()
+                        .HasForeignKey("RepaymentInstallmentId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -6382,6 +6775,8 @@ namespace Credora.Infrastructure.Migrations
                 {
                     b.Navigation("Approvals");
 
+                    b.Navigation("ChargeReversals");
+
                     b.Navigation("Collateral");
 
                     b.Navigation("DisbursementRecord");
@@ -6395,6 +6790,8 @@ namespace Credora.Infrastructure.Migrations
                     b.Navigation("LifecycleActions");
 
                     b.Navigation("LoanAccount");
+
+                    b.Navigation("RepaymentReversals");
 
                     b.Navigation("RepaymentSchedule");
 

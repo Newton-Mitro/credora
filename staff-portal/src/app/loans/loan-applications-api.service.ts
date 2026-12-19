@@ -246,7 +246,33 @@ export interface LoanApplicationRepaymentEntry {
   fundingAccountId: string | null;
   tellerSessionId: string | null;
   bankTransferReference: string | null;
+  isReversed: boolean;
+  reversalJournalPostingId: string | null;
+  reversedByUserId: string | null;
+  reversedAt: string | null;
   receiptConfirmation: LoanApplicationRepaymentReceiptConfirmation | null;
+}
+
+export enum LoanApplicationRepaymentReversalStatus {
+  Pending = 0,
+  Approved = 1,
+  Rejected = 2,
+}
+
+export interface LoanApplicationRepaymentReversal {
+  id: string;
+  repaymentEntryId: string;
+  idempotencyKey: string;
+  amount: number;
+  reversalDate: string;
+  reason: string;
+  status: LoanApplicationRepaymentReversalStatus;
+  requestedByUserId: string;
+  requestedAt: string;
+  approvedByUserId: string | null;
+  approvedAt: string | null;
+  approvalNotes: string | null;
+  journalPostingId: string | null;
 }
 
 export interface LoanApplicationRepaymentReceiptConfirmation {
@@ -325,6 +351,7 @@ export interface LoanApplication {
   effectivePolicy: LoanProductPolicyVersion | null;
   repaymentSchedule: LoanApplicationRepaymentSchedule | null;
   restructuringRequests: LoanApplicationRestructuringRequest[];
+  repaymentReversals: LoanApplicationRepaymentReversal[];
   createdAt: string;
 }
 
@@ -407,6 +434,17 @@ export interface LoanApplicationRestructuringApprovalPayload {
   replacementPrincipalAmount: number;
   replacementTermMonths: number;
   effectiveDate: string;
+  approvalNotes: string;
+}
+
+export interface LoanApplicationRepaymentReversalPayload {
+  repaymentEntryId: string;
+  idempotencyKey: string;
+  reversalDate: string;
+  reason: string;
+}
+
+export interface LoanApplicationRepaymentReversalApprovalPayload {
   approvalNotes: string;
 }
 
@@ -534,6 +572,27 @@ export class LoanApplicationsApiService {
   ): Observable<LoanApplication> {
     return this.http.post<LoanApplication>(
       `${this.baseUrl}/${id}/repayment-entries/${entryId}/confirm-receipt`,
+      payload,
+    );
+  }
+
+  recordRepaymentReversal(
+    id: string,
+    payload: LoanApplicationRepaymentReversalPayload,
+  ): Observable<LoanApplication> {
+    return this.http.post<LoanApplication>(
+      `${this.baseUrl}/${id}/repayment-reversals`,
+      payload,
+    );
+  }
+
+  approveRepaymentReversal(
+    id: string,
+    reversalId: string,
+    payload: LoanApplicationRepaymentReversalApprovalPayload,
+  ): Observable<LoanApplication> {
+    return this.http.post<LoanApplication>(
+      `${this.baseUrl}/${id}/repayment-reversals/${reversalId}/approve`,
       payload,
     );
   }

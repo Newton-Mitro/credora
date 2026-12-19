@@ -143,6 +143,78 @@
     </section>
     }
 
+    <section class="mb-5 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm" aria-label="Loan portfolio report">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-gradient-to-r from-accent/60 via-surface to-background px-5 py-4">
+        <div>
+          <p class="mb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-primary">Credit portfolio</p>
+          <h2 class="m-0 text-base font-semibold">Loan portfolio and arrears</h2>
+          <p class="mb-0 mt-1 text-xs text-muted">Balances, collections, overdue aging, and receivable ledger reconciliation.</p>
+        </div>
+        <div class="flex flex-wrap items-end gap-2">
+          <label class="grid gap-1 text-xs font-medium text-muted" for="loan-report-as-of">
+            As of
+            <input id="loan-report-as-of" type="date" [value]="loanAsOfDate()" (input)="updateLoanAsOfDate($event)" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
+          </label>
+          @if (canExport()) {
+            <button type="button" (click)="exportLoanPortfolio()" [disabled]="exportingLoanPortfolio()" class="min-h-10 rounded-xl border border-border px-3.5 py-2 text-sm font-semibold disabled:opacity-60">
+              {{ exportingLoanPortfolio() ? 'Exporting…' : 'Export CSV' }}
+            </button>
+          }
+        </div>
+      </div>
+      @if (loanPortfolioLoading() && !loanPortfolio()) {
+        <div class="grid min-h-36 place-items-center px-5 text-sm text-muted">Loading loan portfolio…</div>
+      } @else if (loanPortfolio(); as loan) {
+        <div class="p-5">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="m-0 text-sm font-semibold">{{ loan.branchName }}</p>
+              <p class="mb-0 mt-1 text-xs text-muted">As of {{ loan.asOfDate }}</p>
+            </div>
+            <span class="rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-wide" [class.border-success/30]="loan.ledgerReconciled" [class.bg-success/10]="loan.ledgerReconciled" [class.text-success]="loan.ledgerReconciled" [class.border-secondary/40]="!loan.ledgerReconciled" [class.bg-secondary/10]="!loan.ledgerReconciled">
+              {{ loan.ledgerReconciled ? 'Ledger reconciled' : 'Ledger variance' }}
+            </span>
+          </div>
+          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <article class="rounded-xl border border-border bg-background/50 p-4">
+              <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Active loans</p>
+              <p class="mb-0 mt-2 text-2xl font-semibold">{{ loan.activeAccountCount }}</p>
+              <p class="mb-0 mt-1 text-xs text-muted">{{ loan.closedAccountCount }} closed</p>
+            </article>
+            <article class="rounded-xl border border-border bg-background/50 p-4">
+              <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Total outstanding</p>
+              <p class="mb-0 mt-2 text-lg font-semibold">{{ formatAmount(loan.totalOutstanding) }}</p>
+              <p class="mb-0 mt-1 text-xs text-muted">Principal + interest + charges</p>
+            </article>
+            <article class="rounded-xl border border-border bg-background/50 p-4">
+              <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Confirmed collections</p>
+              <p class="mb-0 mt-2 text-lg font-semibold">{{ formatAmount(loan.confirmedCollections) }}</p>
+            </article>
+            <article class="rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Overdue accounts</p>
+              <p class="mb-0 mt-2 text-2xl font-semibold text-amber-900">{{ loan.overdueAccountCount }}</p>
+            </article>
+          </div>
+          <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <article class="rounded-xl border border-border p-4"><p class="m-0 text-[10px] font-semibold uppercase text-muted">Principal</p><p class="mb-0 mt-2 font-semibold">{{ formatAmount(loan.principalOutstanding) }}</p></article>
+            <article class="rounded-xl border border-border p-4"><p class="m-0 text-[10px] font-semibold uppercase text-muted">Accrued interest</p><p class="mb-0 mt-2 font-semibold">{{ formatAmount(loan.accruedInterest) }}</p></article>
+            <article class="rounded-xl border border-border p-4"><p class="m-0 text-[10px] font-semibold uppercase text-muted">Charges</p><p class="mb-0 mt-2 font-semibold">{{ formatAmount(loan.outstandingCharges) }}</p></article>
+            <article class="rounded-xl border border-primary/15 bg-accent/40 p-4"><p class="m-0 text-[10px] font-semibold uppercase text-muted">Ledger receivable</p><p class="mb-0 mt-2 font-semibold">{{ formatAmount(loan.ledgerReceivableBalance) }}</p></article>
+          </div>
+          <div class="mt-4 overflow-x-auto rounded-xl border border-border">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-background text-xs uppercase text-muted"><tr><th class="px-4 py-3">Arrears bucket</th><th class="px-4 py-3">Accounts</th><th class="px-4 py-3">Amount</th></tr></thead>
+              <tbody>
+                @for (bucket of loan.arrearsBuckets; track bucket.label) {
+                  <tr class="border-t border-border"><td class="px-4 py-3 font-medium">{{ bucket.label }}</td><td class="px-4 py-3">{{ bucket.accountCount }}</td><td class="px-4 py-3">{{ formatAmount(bucket.amount) }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    </section>
+
     @if (errorMessage()) {
       <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">
         <span>{{ errorMessage() }}</span>

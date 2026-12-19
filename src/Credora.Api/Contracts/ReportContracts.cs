@@ -36,3 +36,29 @@ public sealed record BranchReportResponse(
     int AcceptedCashTransferCount,
     int CancelledCashTransferCount,
     string AcceptedCashTransferAmount);
+
+public sealed record LoanPortfolioReportResponse(
+    Guid? BranchId,
+    string? BranchCode,
+    string BranchName,
+    DateOnly AsOfDate,
+    int ActiveAccountCount,
+    int ClosedAccountCount,
+    int OverdueAccountCount,
+    string DisbursedPrincipal,
+    string PrincipalOutstanding,
+    string AccruedInterest,
+    string OutstandingCharges,
+    string TotalOutstanding,
+    string ConfirmedCollections,
+    string OverduePrincipal,
+    string OverdueInterest,
+    string OverdueCharges,
+    string LedgerReceivableBalance,
+    bool LedgerReconciled,
+    IReadOnlyList<LoanArrearsBucketResponse> ArrearsBuckets);
+
+public sealed record LoanArrearsBucketResponse(
+    string Label,
+    int AccountCount,
+    string Amount);

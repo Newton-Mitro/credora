@@ -10,6 +10,7 @@ import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-
 import {
   BranchReportOption,
   BranchReportSummary,
+  LoanPortfolioReport,
   OrganizationReportSummary,
   ReportsApiService,
 } from './reports-api.service';
@@ -40,11 +41,16 @@ export class ReportsPageComponent {
   private organizationGeneration = 0;
   private branchListGeneration = 0;
   private branchSummaryGeneration = 0;
+  private loanPortfolioGeneration = 0;
 
   protected readonly summary = signal<OrganizationReportSummary | null>(null);
   protected readonly branches = signal<BranchReportOption[]>([]);
   protected readonly selectedBranchId = signal(this.auth.activeOrganizationBranchId() ?? '');
   protected readonly branchSummary = signal<BranchReportSummary | null>(null);
+  protected readonly loanPortfolio = signal<LoanPortfolioReport | null>(null);
+  protected readonly loanPortfolioLoading = signal(false);
+  protected readonly loanAsOfDate = signal('');
+  protected readonly exportingLoanPortfolio = signal(false);
   protected readonly loading = signal(false);
   protected readonly branchListLoading = signal(false);
   protected readonly branchLoading = signal(false);
@@ -234,6 +240,45 @@ export class ReportsPageComponent {
         });
       onCleanup(() => request.unsubscribe());
     });
+
+    effect((onCleanup) => {
+      const organizationId = this.auth.activeOrganizationId();
+      const branchId = this.selectedBranchId();
+      const asOfDate = this.loanAsOfDate();
+      this.refreshVersion();
+      const generation = ++this.loanPortfolioGeneration;
+      this.loanPortfolio.set(null);
+      if (!organizationId ||
+          !this.auth.hasActiveOrganizationPermission('reports.read')) {
+        this.loanPortfolioLoading.set(false);
+        return;
+      }
+
+      this.loanPortfolioLoading.set(true);
+      const request = this.api.getLoanPortfolio(
+        branchId,
+        this.auth.hasActiveOrganizationPermission('branches.manage') && !branchId,
+        asOfDate,
+      )
+        .pipe(finalize(() => {
+          if (generation === this.loanPortfolioGeneration) {
+            this.loanPortfolioLoading.set(false);
+          }
+        }))
+        .subscribe({
+          next: (report) => {
+            if (generation === this.loanPortfolioGeneration) {
+              this.loanPortfolio.set(report);
+            }
+          },
+          error: (error: unknown) => {
+            if (generation === this.loanPortfolioGeneration) {
+              this.errorMessage.set(this.describeError(error));
+            }
+          },
+        });
+      onCleanup(() => request.unsubscribe());
+    });
   }
 
   protected selectBranch(branchId: string): void {
@@ -270,6 +315,41 @@ export class ReportsPageComponent {
 
   protected updateToDate(event: Event): void {
     this.toDate.set((event.target as HTMLInputElement).value);
+  }
+
+  protected updateLoanAsOfDate(event: Event): void {
+    this.loanAsOfDate.set((event.target as HTMLInputElement).value);
+  }
+
+  protected exportLoanPortfolio(): void {
+    if (!this.canExport() || this.exportingLoanPortfolio()) return;
+    const generation = this.organizationGeneration;
+    this.exportingLoanPortfolio.set(true);
+    this.api.exportLoanPortfolio(
+      this.selectedBranchId(),
+      this.auth.hasActiveOrganizationPermission('branches.manage') && !this.selectedBranchId(),
+      this.loanAsOfDate(),
+    )
+      .pipe(finalize(() => {
+        if (generation === this.organizationGeneration) {
+          this.exportingLoanPortfolio.set(false);
+        }
+      }))
+      .subscribe({
+        next: (response) => {
+          if (generation !== this.organizationGeneration || !response.body) return;
+          const fileName = response.headers.get('content-disposition')
+            ?.match(/filename="?([^";]+)"?/i)?.[1] ?? 'loan-portfolio.csv';
+          const downloadUrl = URL.createObjectURL(response.body);
+          const link = document.createElement('a');
+          link.href = downloadUrl;
+          link.download = fileName;
+          document.body.append(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+        },
+      });
   }
 
   protected exportTrialBalance(): void {

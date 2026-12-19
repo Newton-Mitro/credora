@@ -64,10 +64,14 @@ public sealed class CredoraDbContext(
     public DbSet<LoanAccount> LoanAccounts => Set<LoanAccount>();
     public DbSet<LoanAccountSubledgerEntry> LoanAccountSubledgerEntries => Set<LoanAccountSubledgerEntry>();
     public DbSet<LoanAccountLifecycleAction> LoanAccountLifecycleActions => Set<LoanAccountLifecycleAction>();
+    public DbSet<LoanDueDateAutomationJob> LoanDueDateAutomationJobs => Set<LoanDueDateAutomationJob>();
+    public DbSet<LoanChargeReversal> LoanChargeReversals => Set<LoanChargeReversal>();
+    public DbSet<LoanArrearsSnapshot> LoanArrearsSnapshots => Set<LoanArrearsSnapshot>();
     public DbSet<LoanApplicationRepaymentSchedule> LoanApplicationRepaymentSchedules => Set<LoanApplicationRepaymentSchedule>();
     public DbSet<LoanApplicationRepaymentInstallment> LoanApplicationRepaymentInstallments => Set<LoanApplicationRepaymentInstallment>();
     public DbSet<LoanApplicationRepaymentEntry> LoanApplicationRepaymentEntries => Set<LoanApplicationRepaymentEntry>();
     public DbSet<LoanApplicationRepaymentReceiptConfirmation> LoanApplicationRepaymentReceiptConfirmations => Set<LoanApplicationRepaymentReceiptConfirmation>();
+    public DbSet<LoanApplicationRepaymentReversal> LoanApplicationRepaymentReversals => Set<LoanApplicationRepaymentReversal>();
     public DbSet<LoanApplicationRestructuringRequest> LoanApplicationRestructuringRequests => Set<LoanApplicationRestructuringRequest>();
     public DbSet<LoanApplicationRestructuringAssessment> LoanApplicationRestructuringAssessments => Set<LoanApplicationRestructuringAssessment>();
     public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
@@ -176,6 +180,12 @@ public sealed class CredoraDbContext(
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<LoanAccountLifecycleAction>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanDueDateAutomationJob>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanChargeReversal>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanArrearsSnapshot>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<LoanApplicationRepaymentSchedule>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<LoanApplicationRepaymentInstallment>().HasQueryFilter(x =>
@@ -183,6 +193,8 @@ public sealed class CredoraDbContext(
         modelBuilder.Entity<LoanApplicationRepaymentEntry>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<LoanApplicationRepaymentReceiptConfirmation>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LoanApplicationRepaymentReversal>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<LoanApplicationRestructuringRequest>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);

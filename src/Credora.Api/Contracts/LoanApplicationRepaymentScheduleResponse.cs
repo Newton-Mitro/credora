@@ -37,7 +37,11 @@ public sealed record LoanApplicationRepaymentEntryResponse(
     LoanRepaymentChannel Channel = LoanRepaymentChannel.BankTransfer,
     Guid? FundingAccountId = null,
     Guid? TellerSessionId = null,
-    string? BankTransferReference = null);
+    string? BankTransferReference = null,
+    bool IsReversed = false,
+    Guid? ReversalJournalPostingId = null,
+    Guid? ReversedByUserId = null,
+    DateTimeOffset? ReversedAt = null);
 
 public sealed record LoanApplicationRepaymentReceiptConfirmationResponse(
     Guid Id,

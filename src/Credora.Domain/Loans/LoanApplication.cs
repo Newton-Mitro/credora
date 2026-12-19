@@ -31,6 +31,10 @@ public sealed class LoanApplication : OrganizationScopedEntity
         new List<LoanApplicationRestructuringRequest>();
     public ICollection<LoanAccountLifecycleAction> LifecycleActions { get; } =
         new List<LoanAccountLifecycleAction>();
+    public ICollection<LoanApplicationRepaymentReversal> RepaymentReversals { get; } =
+        new List<LoanApplicationRepaymentReversal>();
+    public ICollection<LoanChargeReversal> ChargeReversals { get; } =
+        new List<LoanChargeReversal>();
 
     public void ReviseDraft(
         Guid customerId,
@@ -852,6 +856,219 @@ public sealed class LoanApplication : OrganizationScopedEntity
         entry.ReceiptConfirmation = confirmation;
         Revision++;
         return confirmation;
+    }
+
+    public LoanApplicationRepaymentReversal RecordRepaymentReversal(
+        Guid repaymentEntryId,
+        Guid idempotencyKey,
+        DateOnly reversalDate,
+        Guid requestedByUserId,
+        DateTimeOffset requestedAt,
+        string? reason)
+    {
+        if (RepaymentSchedule is null)
+        {
+            throw new InvalidOperationException("A repayment schedule is required.");
+        }
+        var entry = RepaymentSchedule.Installments
+            .SelectMany(x => x.RepaymentEntries)
+            .SingleOrDefault(x => x.Id == repaymentEntryId);
+        if (entry is null)
+        {
+            throw new InvalidOperationException("Select a repayment entry from this application's schedule.");
+        }
+        if (entry.ReceiptConfirmation is null)
+        {
+            throw new InvalidOperationException("Only confirmed repayment receipts can be reversed.");
+        }
+        if (entry.IsReversed)
+        {
+            throw new InvalidOperationException("This repayment has already been reversed.");
+        }
+        if (idempotencyKey == Guid.Empty)
+        {
+            throw new InvalidOperationException("A unique reversal key is required.");
+        }
+        if (reversalDate == default)
+        {
+            throw new InvalidOperationException("A reversal date is required.");
+        }
+        var normalizedReason = NormalizeRequiredLoanNotes(reason, "Repayment reversal reason");
+        var existing = RepaymentReversals.SingleOrDefault(x => x.IdempotencyKey == idempotencyKey);
+        if (existing is not null)
+        {
+            if (existing.RepaymentEntryId == repaymentEntryId &&
+                existing.ReversalDate == reversalDate &&
+                existing.RequestedByUserId == requestedByUserId &&
+                existing.Reason == normalizedReason)
+            {
+                return existing;
+            }
+            throw new InvalidOperationException("This reversal key was already used with different details.");
+        }
+        if (requestedByUserId == Guid.Empty ||
+            requestedByUserId == entry.RecordedByUserId ||
+            requestedByUserId == entry.ReceiptConfirmation.ConfirmedByUserId)
+        {
+            throw new InvalidOperationException(
+                "The reversal requester must be separate from the repayment recorder and receipt confirmer.");
+        }
+
+        var reversal = new LoanApplicationRepaymentReversal
+        {
+            OrganizationId = OrganizationId,
+            LoanApplicationId = Id,
+            RepaymentEntryId = repaymentEntryId,
+            IdempotencyKey = idempotencyKey,
+            Amount = entry.Amount,
+            ReversalDate = reversalDate,
+            Reason = normalizedReason,
+            RequestedByUserId = requestedByUserId,
+            RequestedAt = requestedAt
+        };
+        RepaymentReversals.Add(reversal);
+        Revision++;
+        return reversal;
+    }
+
+    public LoanApplicationRepaymentReversal ApproveRepaymentReversal(
+        Guid reversalId,
+        Guid approvedByUserId,
+        DateTimeOffset approvedAt,
+        string? approvalNotes)
+    {
+        var reversal = RepaymentReversals.SingleOrDefault(x => x.Id == reversalId);
+        if (reversal is null)
+        {
+            throw new InvalidOperationException("Select a repayment reversal from this application's history.");
+        }
+        if (reversal.Status != LoanApplicationRepaymentReversalStatus.Pending)
+        {
+            throw new InvalidOperationException("This repayment reversal is already resolved.");
+        }
+        if (approvedByUserId == Guid.Empty ||
+            approvedByUserId == reversal.RequestedByUserId)
+        {
+            throw new InvalidOperationException("The reversal approver must be separate from the requester.");
+        }
+        EnsureDifferentFromPriorLoanActors(approvedByUserId, "approve a repayment reversal");
+
+        var entry = RepaymentSchedule?.Installments
+            .SelectMany(x => x.RepaymentEntries)
+            .SingleOrDefault(x => x.Id == reversal.RepaymentEntryId);
+        if (entry is null || entry.ReceiptConfirmation is null || entry.IsReversed)
+        {
+            throw new InvalidOperationException("The confirmed repayment can no longer be reversed.");
+        }
+        reversal.Status = LoanApplicationRepaymentReversalStatus.Approved;
+        reversal.ApprovedByUserId = approvedByUserId;
+        reversal.ApprovedAt = approvedAt;
+        reversal.ApprovalNotes = NormalizeRequiredLoanNotes(
+            approvalNotes,
+            "Repayment reversal approval notes");
+        Revision++;
+        return reversal;
+    }
+
+    public LoanChargeReversal RecordChargeReversal(
+        Guid installmentId,
+        Guid idempotencyKey,
+        DateOnly reversalDate,
+        Guid requestedByUserId,
+        DateTimeOffset requestedAt,
+        string? reason)
+    {
+        if (LoanAccount is null)
+        {
+            throw new InvalidOperationException("A loan account is required.");
+        }
+        if (RepaymentSchedule is null)
+        {
+            throw new InvalidOperationException("A repayment schedule is required.");
+        }
+        var installment = RepaymentSchedule.Installments
+            .SingleOrDefault(x => x.Id == installmentId);
+        if (installment is null)
+        {
+            throw new InvalidOperationException("Select an installment from this application's schedule.");
+        }
+        if (installment.LateFeeAmount <= 0)
+        {
+            throw new InvalidOperationException("The installment has no reversible late fee.");
+        }
+        if (idempotencyKey == Guid.Empty)
+        {
+            throw new InvalidOperationException("A unique charge reversal key is required.");
+        }
+        if (reversalDate == default)
+        {
+            throw new InvalidOperationException("A reversal date is required.");
+        }
+        var normalizedReason = NormalizeRequiredLoanNotes(reason, "Charge reversal reason");
+        var existing = ChargeReversals.SingleOrDefault(x => x.IdempotencyKey == idempotencyKey);
+        if (existing is not null)
+        {
+            if (existing.RepaymentInstallmentId == installmentId &&
+                existing.ReversalDate == reversalDate &&
+                existing.RequestedByUserId == requestedByUserId &&
+                existing.Reason == normalizedReason)
+            {
+                return existing;
+            }
+            throw new InvalidOperationException("This charge reversal key was already used with different details.");
+        }
+        if (requestedByUserId == Guid.Empty)
+        {
+            throw new InvalidOperationException("A reversal requester is required.");
+        }
+        var reversal = new LoanChargeReversal
+        {
+            OrganizationId = OrganizationId,
+            LoanApplicationId = Id,
+            LoanAccountId = LoanAccount.Id,
+            RepaymentInstallmentId = installmentId,
+            IdempotencyKey = idempotencyKey,
+            Amount = installment.LateFeeAmount,
+            ReversalDate = reversalDate,
+            Reason = normalizedReason,
+            RequestedByUserId = requestedByUserId,
+            RequestedAt = requestedAt
+        };
+        ChargeReversals.Add(reversal);
+        Revision++;
+        return reversal;
+    }
+
+    public LoanChargeReversal ApproveChargeReversal(
+        Guid reversalId,
+        Guid approvedByUserId,
+        DateTimeOffset approvedAt,
+        string? approvalNotes)
+    {
+        var reversal = ChargeReversals.SingleOrDefault(x => x.Id == reversalId);
+        if (reversal is null)
+        {
+            throw new InvalidOperationException("Select a charge reversal from this application.");
+        }
+        if (reversal.Status != LoanChargeReversalStatus.Pending)
+        {
+            throw new InvalidOperationException("This charge reversal is already resolved.");
+        }
+        if (approvedByUserId == Guid.Empty ||
+            approvedByUserId == reversal.RequestedByUserId)
+        {
+            throw new InvalidOperationException("The charge reversal approver must be separate from the requester.");
+        }
+        EnsureDifferentFromPriorLoanActors(approvedByUserId, "approve a charge reversal");
+
+        reversal.Status = LoanChargeReversalStatus.Approved;
+        reversal.ApprovedByUserId = approvedByUserId;
+        reversal.ApprovedAt = approvedAt;
+        reversal.ApprovalNotes = NormalizeRequiredLoanNotes(
+            approvalNotes,
+            "Charge reversal approval notes");
+        Revision++;
+        return reversal;
     }
 
     public LoanApplicationRestructuringRequest RecordRestructuringRequest(

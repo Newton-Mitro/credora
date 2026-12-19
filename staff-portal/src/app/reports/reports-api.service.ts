@@ -42,6 +42,34 @@ export interface BranchReportSummary {
   acceptedCashTransferAmount: string;
 }
 
+export interface LoanArrearsBucket {
+  label: string;
+  accountCount: number;
+  amount: string;
+}
+
+export interface LoanPortfolioReport {
+  branchId: string | null;
+  branchCode: string | null;
+  branchName: string;
+  asOfDate: string;
+  activeAccountCount: number;
+  closedAccountCount: number;
+  overdueAccountCount: number;
+  disbursedPrincipal: string;
+  principalOutstanding: string;
+  accruedInterest: string;
+  outstandingCharges: string;
+  totalOutstanding: string;
+  confirmedCollections: string;
+  overduePrincipal: string;
+  overdueInterest: string;
+  overdueCharges: string;
+  ledgerReceivableBalance: string;
+  ledgerReconciled: boolean;
+  arrearsBuckets: LoanArrearsBucket[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class ReportsApiService {
   private readonly http = inject(HttpClient);
@@ -66,6 +94,34 @@ export class ReportsApiService {
 
   getAllBranchesSummary(): Observable<BranchReportSummary> {
     return this.http.get<BranchReportSummary>('/api/v1/reports/branches/summary');
+  }
+
+  getLoanPortfolio(
+    branchId = '',
+    includeAllBranches = false,
+    asOfDate = '',
+  ): Observable<LoanPortfolioReport> {
+    let params = new HttpParams();
+    if (includeAllBranches) params = params.set('includeAllBranches', true);
+    if (branchId) params = params.set('branchId', branchId);
+    if (asOfDate) params = params.set('asOfDate', asOfDate);
+    return this.http.get<LoanPortfolioReport>('/api/v1/reports/loans', { params });
+  }
+
+  exportLoanPortfolio(
+    branchId = '',
+    includeAllBranches = false,
+    asOfDate = '',
+  ): Observable<HttpResponse<Blob>> {
+    let params = new HttpParams();
+    if (includeAllBranches) params = params.set('includeAllBranches', true);
+    if (branchId) params = params.set('branchId', branchId);
+    if (asOfDate) params = params.set('asOfDate', asOfDate);
+    return this.http.get('/api/v1/reports/exports/loan-portfolio.csv', {
+      params,
+      observe: 'response',
+      responseType: 'blob',
+    });
   }
 
   exportTrialBalance(

@@ -29,6 +29,9 @@ import {
   LoanApplicationRepaymentEntryPayload,
   LoanApplicationRepaymentInstallment,
   LoanApplicationRepaymentReceiptConfirmationPayload,
+  LoanApplicationRepaymentReversalPayload,
+  LoanApplicationRepaymentReversalApprovalPayload,
+  LoanApplicationRepaymentReversalStatus,
   LoanApplicationRepaymentSchedulePayload,
   LoanApplicationRestructuringAssessmentPayload,
   LoanApplicationRestructuringStatus,
@@ -147,6 +150,9 @@ export class LoanApplicationsPageComponent {
   protected readonly canConfirmRepaymentPermission = computed(() =>
     this.auth.hasActiveOrganizationPermission('loan-applications.confirm-repayment'),
   );
+  protected readonly canReverseRepaymentPermission = computed(() =>
+    this.auth.hasActiveOrganizationPermission('loan-applications.reverse-repayment'),
+  );
   protected readonly canRecordRestructuringRequestPermission = computed(() =>
     this.auth.hasActiveOrganizationPermission('loan-applications.record-restructuring-request'),
   );
@@ -202,6 +208,9 @@ export class LoanApplicationsPageComponent {
   protected readonly canConfirmRepayment = computed(() =>
     this.canConfirmRepaymentPermission() && this.canReadApplications() &&
       this.canReadCustomers() && this.canAccessLoanProducts(),
+  );
+  protected readonly canReverseRepayment = computed(() =>
+    this.canReverseRepaymentPermission() && this.canReadApplications(),
   );
   protected readonly canRecordRestructuringRequest = computed(() =>
     this.canRecordRestructuringRequestPermission() && this.canReadApplications() &&

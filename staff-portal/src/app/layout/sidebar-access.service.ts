@@ -47,8 +47,14 @@ export class SidebarAccessService {
       'loan-applications.record-repayment-schedule',
       'loan-applications.record-repayment',
       'loan-applications.confirm-repayment',
+      'loan-applications.accrue-interest',
+      'loan-applications.assess-late-fee',
       'loan-applications.record-restructuring-request',
       'loan-applications.assess-restructuring-request',
+      'loan-applications.approve-restructuring',
+      'loan-applications.manage-lifecycle',
+      'loan-applications.reverse-repayment',
+      'loan-applications.reverse-charge',
     );
   }
 

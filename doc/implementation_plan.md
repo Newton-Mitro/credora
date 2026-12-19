@@ -456,36 +456,39 @@ assessment, and approval history.
 
 **Loan lifecycle still outstanding:**
 
-- Maintain principal, interest, and charge balances. Interest accrual and
-  grace-period late-fee assessment are staff-triggered and atomic; automatic
-  workers, arrears aging reports, and charge reversals are not yet implemented.
+- Add arrears-aging trend reports and charge-reversal audit UI. Controlled retry
+  persistence is implemented for due-date interest and late-fee jobs, and the
+  worker now refreshes daily arrears snapshots for active accounts. Late-fee
+  reversals have separate requester/approver actors, open-period and account
+  validation, compensating ledger/subledger entries, and idempotent audit
+  history.
 - Reconcile repayments against external bank or teller evidence and add
-  exceptions/reversals. Teller-cash and bank-transfer repayments can now be
-  recorded with a funding account and confirmed atomically, posting debit
-  funding/credit receivable entries and reducing principal and interest balances
-  exactly once. Unconfirmed entries remain tracking-only.
-- Complete arrears collection workflows and policy exceptions. Overdue status
-  now uses the schedule grace period, and authorized staff can assess a
-  one-time late fee once an installment has passed its grace period. Late fees
-  are calculated from the remaining scheduled principal and interest, posted
-  with debit receivable/credit late-fee-income journal lines, and recorded in
-  the charge subledger. Collections and payment reversals remain outstanding.
-- Add payoff/settlement accounting and revaluation of restructuring changes.
-  Restructuring requests and assessments are retained, and assessed requests
-  now require an independent approver before the replacement principal and term
-  update the sanction, servicing principal, and repayment schedule.
-- Add settlement waivers and reject/reversal workflows for lifecycle actions.
-  Recovery, payoff, and full write-off actions now have request/approval
-  separation, idempotency, audit history, open-period validation, and atomic
-  journal/subledger posting. Approved payoff/write-off actions close the
-  servicing account; recovery reduces outstanding balances.
+  exception/reversal workflows. Teller-cash and bank-transfer repayments support
+  idempotent recording and separate receipt confirmation. Confirmed repayment
+  reversals now have request/approval separation and post compensating
+  receivable/funding journal lines while restoring principal and interest.
+  Unconfirmed entries remain tracking-only.
+- Complete arrears collection workflows and policy exceptions, including
+  repayment reversals and lifecycle reject/reversal history. Overdue reporting
+  uses policy grace periods and 1-30, 31-60, 61-90, and over-90-day buckets.
+- Add settlement waivers and lifecycle reject/reversal workflows. Recovery,
+  payoff, and write-off requests now support independent approval, idempotency,
+  audit history, open-period validation, and atomic journal/subledger posting;
+  payoff/write-off close the account and recovery reduces balances.
 - Define and enforce organization-approved eligibility/affordability checks,
   and verify guarantor and collateral eligibility, ownership, valuation, and
   enforceability. Current eligibility decisions and security capture are
   manual and informational.
-- Provide operational loan reporting for portfolio balances, disbursements,
-  collections, arrears aging, recoveries, settlements, write-offs, and
-  reconciliation to the ledger.
+- Complete loan export detail and transaction-level reconciliation. The
+  portfolio report and CSV now include active/closed account counts,
+  disbursements, outstanding principal/interest/charges, confirmed collections,
+  policy-grace-period arrears buckets, and receivable-ledger reconciliation.
+
+**Next loan implementation target:** add arrears-aging trend reports and
+charge-reversal audit UI. Worker retry persistence, daily arrears snapshots,
+and approved late-fee reversal posting are implemented. Remaining work includes
+trend visualization, lifecycle reject history, settlement waivers, and
+external payment reconciliation.
 
 **Policy configuration decision:** the initial regulatory profile targets
 Bangladesh co-operative societies. Financial product policies are configurable

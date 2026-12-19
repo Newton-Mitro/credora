@@ -55,6 +55,8 @@ public static class OrganizationPermissionCatalog
         PermissionCodes.LoanApplicationAssessRestructuringRequest,
         PermissionCodes.LoanApplicationApproveRestructuring,
         PermissionCodes.LoanApplicationManageLifecycle,
+        PermissionCodes.LoanApplicationReverseRepayment,
+        PermissionCodes.LoanApplicationReverseCharge,
         PermissionCodes.ChartOfAccountsRead,
         PermissionCodes.ChartOfAccountsManage,
         PermissionCodes.JournalVouchersRead,

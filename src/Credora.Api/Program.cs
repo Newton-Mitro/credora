@@ -6,6 +6,7 @@ using Credora.Api.Documents;
 using Credora.Api.Audit;
 using Credora.Api.Email;
 using Credora.Api.Notifications;
+using Credora.Api.Loans;
 using Credora.Application.Abstractions;
 using Credora.Infrastructure.Data;
 using Credora.Infrastructure.Audit;
@@ -67,6 +68,8 @@ builder.Services.AddDbContext<CredoraDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Credora")));
 builder.Services.AddScoped<NotificationDispatchService>();
 builder.Services.AddHostedService<NotificationDeliveryWorker>();
+builder.Services.AddScoped<LoanDueDateAutomationService>();
+builder.Services.AddHostedService<LoanDueDateAutomationWorker>();
 builder.Services.AddIdentityCore<CredoraUser>(options =>
     {
         options.User.RequireUniqueEmail = true;
@@ -199,6 +202,18 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAuthenticatedUser()
             .RequireClaim("organization_id")
             .RequireClaim("permission", PermissionCodes.LoanApplicationManageLifecycle)
+            .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead));
+    options.AddPolicy(PermissionCodes.LoanApplicationRepaymentReversalAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.LoanApplicationReverseRepayment)
+            .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead));
+    options.AddPolicy(PermissionCodes.LoanApplicationChargeReversalAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.LoanApplicationReverseCharge)
             .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
             .RequireClaim("permission", PermissionCodes.CustomerRead));
     options.AddPolicy(PermissionCodes.LoanApplicationSubmitAccess, policy =>

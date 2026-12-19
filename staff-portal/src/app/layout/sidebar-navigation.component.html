@@ -59,13 +59,13 @@
 
   @if (access.hasLoanProductAccess() || access.hasLoanApplicationAccess()) {
     <div>
-      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Lending</p>
+      <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Lending &amp; loan servicing</p>
       <div class="space-y-0.5">
         @if (access.hasLoanProductAccess()) {
           <app-sidebar-nav-link route="/loan-products/index" icon="moneyWave" [active]="active('loan-products')" title="Loan products">Loan products</app-sidebar-nav-link>
         }
         @if (access.hasLoanApplicationAccess()) {
-          <app-sidebar-nav-link route="/loan-applications/index" icon="fileCheck" [active]="active('loan-applications')" title="Loan applications">Loan applications</app-sidebar-nav-link>
+          <app-sidebar-nav-link route="/loan-applications/index" icon="fileCheck" [active]="active('loan-applications')" title="Loan applications and servicing">Loan applications</app-sidebar-nav-link>
         }
       </div>
     </div>

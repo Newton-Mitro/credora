@@ -300,6 +300,127 @@ public sealed class LoanAccount : OrganizationScopedEntity
         return entry;
     }
 
+    public LoanAccountSubledgerEntry ReverseConfirmedRepayment(
+        LoanApplicationRepaymentEntry repaymentEntry,
+        LoanApplicationRepaymentReversal reversal,
+        Guid journalPostingId,
+        Guid postedByUserId,
+        DateTimeOffset postedAt)
+    {
+        if (Status != LoanAccountStatus.Active ||
+            repaymentEntry.Amount <= 0 ||
+            repaymentEntry.ReceiptConfirmation is null ||
+            repaymentEntry.IsReversed ||
+            reversal.Status != LoanApplicationRepaymentReversalStatus.Approved ||
+            journalPostingId == Guid.Empty ||
+            postedByUserId == Guid.Empty)
+        {
+            throw new InvalidOperationException("A pending confirmed repayment and approved reversal are required.");
+        }
+        if (SubledgerEntries.Any(x =>
+                x.RepaymentEntryId == repaymentEntry.Id &&
+                x.Type == LoanAccountSubledgerEntryType.Reversal))
+        {
+            throw new InvalidOperationException("This repayment has already been reversed.");
+        }
+        var originalEntry = SubledgerEntries.SingleOrDefault(x =>
+            x.RepaymentEntryId == repaymentEntry.Id &&
+            x.Type == LoanAccountSubledgerEntryType.PrincipalRepayment);
+        if (originalEntry is null)
+        {
+            throw new InvalidOperationException("The original repayment subledger posting was not found.");
+        }
+
+        var principalRestored = -originalEntry.PrincipalDelta;
+        var interestRestored = -originalEntry.InterestDelta;
+        PrincipalOutstanding = decimal.Round(PrincipalOutstanding + principalRestored, 4);
+        AccruedInterest = decimal.Round(AccruedInterest + interestRestored, 4);
+        repaymentEntry.IsReversed = true;
+        repaymentEntry.ReversalJournalPostingId = journalPostingId;
+        repaymentEntry.ReversedByUserId = postedByUserId;
+        repaymentEntry.ReversedAt = postedAt;
+        Revision++;
+
+        var entry = new LoanAccountSubledgerEntry
+        {
+            OrganizationId = OrganizationId,
+            LoanAccountId = Id,
+            RepaymentEntryId = repaymentEntry.Id,
+            RepaymentInstallmentId = repaymentEntry.InstallmentId,
+            IdempotencyKey = reversal.IdempotencyKey,
+            Type = LoanAccountSubledgerEntryType.Reversal,
+            Amount = repaymentEntry.Amount,
+            PrincipalDelta = principalRestored,
+            InterestDelta = interestRestored,
+            ChargesDelta = 0m,
+            CurrencyCode = CurrencyCode,
+            TransactionDate = reversal.ReversalDate,
+            JournalPostingId = journalPostingId,
+            PostedByUserId = postedByUserId,
+            PostedAt = postedAt,
+            Notes = $"Confirmed repayment reversed: {reversal.Reason}"
+        };
+        SubledgerEntries.Add(entry);
+        return entry;
+    }
+
+    public LoanAccountSubledgerEntry ReverseLateFee(
+        LoanApplicationRepaymentInstallment installment,
+        Guid idempotencyKey,
+        Guid journalPostingId,
+        Guid postedByUserId,
+        DateTimeOffset postedAt,
+        string reason)
+    {
+        if (Status != LoanAccountStatus.Active ||
+            installment.LateFeeAmount <= 0 ||
+            idempotencyKey == Guid.Empty ||
+            journalPostingId == Guid.Empty ||
+            postedByUserId == Guid.Empty)
+        {
+            throw new InvalidOperationException("A positive assessed late fee is required.");
+        }
+        var originalEntry = SubledgerEntries.SingleOrDefault(x =>
+            x.RepaymentInstallmentId == installment.Id &&
+            x.Type == LoanAccountSubledgerEntryType.ChargeAssessment);
+        if (originalEntry is null)
+        {
+            throw new InvalidOperationException("The original late-fee subledger posting was not found.");
+        }
+        if (SubledgerEntries.Any(x =>
+                x.RepaymentInstallmentId == installment.Id &&
+                x.Type == LoanAccountSubledgerEntryType.ChargeReversal))
+        {
+            throw new InvalidOperationException("This late fee has already been reversed.");
+        }
+
+        var reversedAmount = originalEntry.ChargesDelta;
+        OutstandingCharges = decimal.Round(
+            decimal.Max(0m, OutstandingCharges - reversedAmount),
+            4);
+        installment.LateFeeAmount = 0m;
+        Revision++;
+
+        var entry = new LoanAccountSubledgerEntry
+        {
+            OrganizationId = OrganizationId,
+            LoanAccountId = Id,
+            RepaymentInstallmentId = installment.Id,
+            IdempotencyKey = idempotencyKey,
+            Type = LoanAccountSubledgerEntryType.ChargeReversal,
+            Amount = reversedAmount,
+            ChargesDelta = -reversedAmount,
+            CurrencyCode = CurrencyCode,
+            TransactionDate = installment.DueDate,
+            JournalPostingId = journalPostingId,
+            PostedByUserId = postedByUserId,
+            PostedAt = postedAt,
+            Notes = $"Late fee reversed: {reason}"
+        };
+        SubledgerEntries.Add(entry);
+        return entry;
+    }
+
     public LoanAccountSubledgerEntry ApplyLifecycleAction(
         LoanAccountLifecycleAction action,
         Guid journalPostingId,

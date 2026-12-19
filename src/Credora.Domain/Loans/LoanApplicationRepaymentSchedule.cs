@@ -77,6 +77,35 @@ public sealed class LoanApplicationRepaymentEntry : OrganizationScopedEntity
     public string? BankTransferReference { get; set; }
     public string Notes { get; set; } = string.Empty;
     public LoanApplicationRepaymentReceiptConfirmation? ReceiptConfirmation { get; set; }
+    public bool IsReversed { get; set; }
+    public Guid? ReversalJournalPostingId { get; set; }
+    public Guid? ReversedByUserId { get; set; }
+    public DateTimeOffset? ReversedAt { get; set; }
+}
+
+public sealed class LoanApplicationRepaymentReversal : OrganizationScopedEntity
+{
+    public Guid LoanApplicationId { get; set; }
+    public Guid RepaymentEntryId { get; set; }
+    public Guid IdempotencyKey { get; set; }
+    public decimal Amount { get; set; }
+    public DateOnly ReversalDate { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public LoanApplicationRepaymentReversalStatus Status { get; set; } =
+        LoanApplicationRepaymentReversalStatus.Pending;
+    public Guid RequestedByUserId { get; set; }
+    public DateTimeOffset RequestedAt { get; set; }
+    public Guid? ApprovedByUserId { get; set; }
+    public DateTimeOffset? ApprovedAt { get; set; }
+    public string? ApprovalNotes { get; set; }
+    public Guid? JournalPostingId { get; set; }
+}
+
+public enum LoanApplicationRepaymentReversalStatus
+{
+    Pending,
+    Approved,
+    Rejected
 }
 
 public sealed class LoanApplicationRepaymentReceiptConfirmation : OrganizationScopedEntity

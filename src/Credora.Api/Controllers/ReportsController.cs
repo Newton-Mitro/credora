@@ -233,6 +233,230 @@ public sealed class ReportsController(
             FormatAmount(acceptedTransfers));
     }
 
+    [HttpGet("loans")]
+    [Authorize(Policy = PermissionCodes.ReportAccess)]
+    public async Task<ActionResult<LoanPortfolioReportResponse>> LoanPortfolio(
+        CancellationToken cancellationToken,
+        [FromQuery] Guid? branchId = null,
+        [FromQuery] bool includeAllBranches = false,
+        [FromQuery] DateOnly? asOfDate = null)
+    {
+        if (!organization.OrganizationId.HasValue)
+            return BadRequest("X-Organization-Id is required.");
+        if (!CanReadBranches() || includeAllBranches && !CanManageBranches())
+            return Forbid();
+        if (branchId.HasValue &&
+            !OrganizationBranchAssignment.CanSelect(branchId, organization.AssignedBranchId, User))
+            return Forbid();
+
+        var effectiveBranchId = branchId ??
+            (includeAllBranches && CanManageBranches() ? null : organization.AssignedBranchId);
+        if (effectiveBranchId.HasValue &&
+            !await db.Branches.AnyAsync(x => x.Id == effectiveBranchId.Value, cancellationToken))
+        {
+            return NotFound("Branch was not found in the active organization.");
+        }
+        var reportDate = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var accountQuery = db.LoanAccounts.AsNoTracking()
+            .Include(x => x.SubledgerEntries)
+            .Include(x => x.LoanApplication)
+                .ThenInclude(application => application.RepaymentSchedule)
+                    .ThenInclude(schedule => schedule!.Installments)
+                        .ThenInclude(installment => installment.RepaymentEntries)
+                            .ThenInclude(entry => entry.ReceiptConfirmation)
+            .Where(x => DateOnly.FromDateTime(x.OpenedAt.UtcDateTime) <= reportDate);
+        if (effectiveBranchId.HasValue)
+            accountQuery = accountQuery.Where(x => x.BranchId == effectiveBranchId);
+
+        var accounts = await accountQuery.ToListAsync(cancellationToken);
+        var activeAccounts = accounts.Where(x => x.Status == LoanAccountStatus.Active).ToList();
+        var closedAccounts = accounts.Where(x => x.Status == LoanAccountStatus.Closed).ToList();
+
+        var disbursedPrincipal = accounts.Sum(x => x.DisbursedPrincipal);
+        var principalOutstanding = activeAccounts.Sum(x => x.PrincipalOutstanding);
+        var accruedInterest = activeAccounts.Sum(x => x.AccruedInterest);
+        var outstandingCharges = activeAccounts.Sum(x => x.OutstandingCharges);
+        var totalOutstanding = principalOutstanding + accruedInterest + outstandingCharges;
+
+        var confirmedCollections = accounts
+            .SelectMany(x => x.SubledgerEntries)
+            .Where(x =>
+                x.Type == LoanAccountSubledgerEntryType.PrincipalRepayment &&
+                x.TransactionDate <= reportDate)
+            .Sum(x => x.Amount);
+
+        decimal overduePrincipal = 0m;
+        decimal overdueInterest = 0m;
+        decimal overdueCharges = 0m;
+        var overdueAccountCount = 0;
+        var bucketAmounts = new decimal[4];
+        var bucketAccountIds = new HashSet<Guid>[4]
+        {
+            [], [], [], []
+        };
+
+        foreach (var account in activeAccounts)
+        {
+            var schedule = account.LoanApplication.RepaymentSchedule;
+            if (schedule is null) continue;
+            var accountOverdue = false;
+            foreach (var installment in schedule.Installments)
+            {
+                var overdueDate = installment.DueDate.AddDays(schedule.GracePeriodDays);
+                if (overdueDate >= reportDate) continue;
+
+                var confirmedAmount = installment.RepaymentEntries
+                    .Where(x =>
+                        x.ReceiptConfirmation is not null &&
+                        x.PaymentDate <= reportDate)
+                    .Sum(x => x.Amount);
+                var remainingScheduled = decimal.Max(
+                    0m,
+                    installment.ScheduledAmount - confirmedAmount);
+                if (remainingScheduled <= 0) continue;
+
+                var interestRemaining = decimal.Max(
+                    0m,
+                    installment.InterestAmount -
+                    decimal.Min(confirmedAmount, installment.InterestAmount));
+                var principalRemaining = decimal.Max(
+                    0m,
+                    installment.PrincipalAmount -
+                    decimal.Max(0m, confirmedAmount - installment.InterestAmount));
+                var chargeRemaining = installment.LateFeeAmount;
+
+                overduePrincipal += principalRemaining;
+                overdueInterest += interestRemaining;
+                overdueCharges += chargeRemaining;
+                accountOverdue = true;
+
+                var daysPastGrace = reportDate.DayNumber - overdueDate.DayNumber;
+                var bucket = daysPastGrace switch
+                {
+                    <= 30 => 0,
+                    <= 60 => 1,
+                    <= 90 => 2,
+                    _ => 3
+                };
+                bucketAmounts[bucket] += principalRemaining + interestRemaining + chargeRemaining;
+                bucketAccountIds[bucket].Add(account.Id);
+            }
+            if (accountOverdue) overdueAccountCount++;
+        }
+
+        var receivableIds = accounts
+            .Where(x => x.LoanReceivableAccountId.HasValue)
+            .Select(x => x.LoanReceivableAccountId!.Value)
+            .Distinct()
+            .ToArray();
+        var ledgerReceivableBalance = await db.JournalLedgerEntries.AsNoTracking()
+            .Join(
+                db.JournalPostings.AsNoTracking(),
+                entry => new { entry.JournalPostingId, entry.OrganizationId },
+                posting => new { JournalPostingId = posting.Id, posting.OrganizationId },
+                (entry, posting) => new { entry, posting })
+            .Where(x =>
+                receivableIds.Contains(x.entry.ChartOfAccountId) &&
+                x.posting.PostingDate <= reportDate &&
+                (!effectiveBranchId.HasValue ||
+                 x.entry.BranchId == effectiveBranchId))
+            .SumAsync(x =>
+                (decimal?)(
+                    x.entry.Side == JournalEntrySide.Debit
+                        ? x.entry.Amount
+                        : -x.entry.Amount),
+                cancellationToken) ?? 0m;
+
+        var branchName = "All branches";
+        string? branchCode = null;
+        if (effectiveBranchId.HasValue)
+        {
+            var branch = await db.Branches.AsNoTracking()
+                .SingleAsync(x => x.Id == effectiveBranchId.Value, cancellationToken);
+            branchCode = branch.Code;
+            branchName = branch.Name;
+        }
+
+        var buckets = new[]
+        {
+            new LoanArrearsBucketResponse("1-30 days", bucketAccountIds[0].Count, FormatAmount(bucketAmounts[0])),
+            new LoanArrearsBucketResponse("31-60 days", bucketAccountIds[1].Count, FormatAmount(bucketAmounts[1])),
+            new LoanArrearsBucketResponse("61-90 days", bucketAccountIds[2].Count, FormatAmount(bucketAmounts[2])),
+            new LoanArrearsBucketResponse("Over 90 days", bucketAccountIds[3].Count, FormatAmount(bucketAmounts[3]))
+        };
+
+        return Ok(new LoanPortfolioReportResponse(
+            effectiveBranchId,
+            branchCode,
+            branchName,
+            reportDate,
+            activeAccounts.Count,
+            closedAccounts.Count,
+            overdueAccountCount,
+            FormatAmount(disbursedPrincipal),
+            FormatAmount(principalOutstanding),
+            FormatAmount(accruedInterest),
+            FormatAmount(outstandingCharges),
+            FormatAmount(totalOutstanding),
+            FormatAmount(confirmedCollections),
+            FormatAmount(overduePrincipal),
+            FormatAmount(overdueInterest),
+            FormatAmount(overdueCharges),
+            FormatAmount(ledgerReceivableBalance),
+            decimal.Round(ledgerReceivableBalance, 4) == decimal.Round(totalOutstanding, 4),
+            buckets));
+    }
+
+    [HttpGet("exports/loan-portfolio.csv")]
+    [Authorize(Policy = PermissionCodes.ReportExport)]
+    public async Task<IActionResult> ExportLoanPortfolio(
+        [FromQuery] Guid? branchId,
+        [FromQuery] bool includeAllBranches,
+        [FromQuery] DateOnly? asOfDate,
+        CancellationToken cancellationToken)
+    {
+        var result = await LoanPortfolio(cancellationToken, branchId, includeAllBranches, asOfDate);
+        if (result.Result is not OkObjectResult ok ||
+            ok.Value is not LoanPortfolioReportResponse report)
+        {
+            return result.Result ?? NotFound();
+        }
+
+        var csv = new StringBuilder();
+        csv.AppendLine("Metric,Value");
+        csv.AppendLine(string.Join(',', Escape("As of date"), Escape(report.AsOfDate.ToString("yyyy-MM-dd"))));
+        csv.AppendLine(string.Join(',', Escape("Branch"), Escape(report.BranchName)));
+        csv.AppendLine(string.Join(',', Escape("Active account count"), report.ActiveAccountCount));
+        csv.AppendLine(string.Join(',', Escape("Closed account count"), report.ClosedAccountCount));
+        csv.AppendLine(string.Join(',', Escape("Overdue account count"), report.OverdueAccountCount));
+        csv.AppendLine(string.Join(',', Escape("Disbursed principal"), report.DisbursedPrincipal));
+        csv.AppendLine(string.Join(',', Escape("Principal outstanding"), report.PrincipalOutstanding));
+        csv.AppendLine(string.Join(',', Escape("Accrued interest"), report.AccruedInterest));
+        csv.AppendLine(string.Join(',', Escape("Outstanding charges"), report.OutstandingCharges));
+        csv.AppendLine(string.Join(',', Escape("Total outstanding"), report.TotalOutstanding));
+        csv.AppendLine(string.Join(',', Escape("Confirmed collections"), report.ConfirmedCollections));
+        csv.AppendLine(string.Join(',', Escape("Overdue principal"), report.OverduePrincipal));
+        csv.AppendLine(string.Join(',', Escape("Overdue interest"), report.OverdueInterest));
+        csv.AppendLine(string.Join(',', Escape("Overdue charges"), report.OverdueCharges));
+        csv.AppendLine(string.Join(',', Escape("Ledger receivable balance"), report.LedgerReceivableBalance));
+        csv.AppendLine(string.Join(',', Escape("Ledger reconciled"), report.LedgerReconciled));
+        csv.AppendLine();
+        csv.AppendLine("Arrears bucket,Account count,Amount");
+        foreach (var bucket in report.ArrearsBuckets)
+        {
+            csv.AppendLine(string.Join(',',
+                Escape(bucket.Label),
+                bucket.AccountCount,
+                bucket.Amount));
+        }
+
+        return File(
+            Encoding.UTF8.GetBytes(csv.ToString()),
+            "text/csv",
+            $"loan-portfolio-{report.AsOfDate:yyyy-MM-dd}.csv");
+    }
+
     [HttpGet("exports/trial-balance.csv")]
     [Authorize(Policy = PermissionCodes.ReportExport)]
     public async Task<IActionResult> ExportTrialBalance(

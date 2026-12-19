@@ -21,6 +21,8 @@ public static class DefaultOrganizationRoleCatalog
             PermissionCodes.TellerSessionsTransfer,
             PermissionCodes.LoanApplicationApproveRestructuring,
             PermissionCodes.LoanApplicationManageLifecycle,
+            PermissionCodes.LoanApplicationReverseRepayment,
+            PermissionCodes.LoanApplicationReverseCharge,
             PermissionCodes.ReportRead
         ]),
         new("TELLER_CASHIER", "Teller / Cashier",
@@ -113,6 +115,9 @@ public static class DefaultOrganizationRoleCatalog
             PermissionCodes.PaymentsRead,
             PermissionCodes.PaymentsRecord,
             PermissionCodes.PaymentsReconcile,
+            PermissionCodes.LoanApplicationApproveRestructuring,
+            PermissionCodes.LoanApplicationManageLifecycle,
+            PermissionCodes.LoanApplicationReverseRepayment,
             PermissionCodes.ReportRead,
             PermissionCodes.ReportExport,
             PermissionCodes.AuditRead

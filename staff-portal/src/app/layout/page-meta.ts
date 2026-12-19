@@ -20,7 +20,7 @@ const pageMeta: { path: string; meta: PageMeta }[] = [
   { path: '/deposit-products', meta: { title: 'Deposit products', icon: 'piggyBank', createTitle: 'Create deposit product', editTitle: 'Edit deposit product' } },
   { path: '/deposit-accounts', meta: { title: 'Deposit accounts', icon: 'wallet', createTitle: 'Open deposit account' } },
   { path: '/loan-products', meta: { title: 'Loan products', icon: 'moneyWave', createTitle: 'Create loan product', editTitle: 'Edit loan product' } },
-  { path: '/loan-applications', meta: { title: 'Loan applications', icon: 'fileCheck', createTitle: 'Create loan application', editTitle: 'Edit loan application' } },
+  { path: '/loan-applications', meta: { title: 'Loan applications & servicing', icon: 'fileCheck', createTitle: 'Create loan application', editTitle: 'Edit loan application' } },
   { path: '/payments', meta: { title: 'Payments', icon: 'moneyTransfer' } },
   { path: '/accounting/chart-of-accounts', meta: { title: 'Chart of accounts', icon: 'bookOpen' } },
   { path: '/accounting/journal-vouchers', meta: { title: 'Journal vouchers', icon: 'fileCheck', createTitle: 'Create journal voucher', editTitle: 'Edit journal voucher' } },

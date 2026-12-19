@@ -28,9 +28,7 @@ public sealed class LoanAccountSubledgerEntryConfiguration :
         builder.HasIndex(x => new { x.OrganizationId, x.RepaymentInstallmentId })
             .IsUnique()
             .HasFilter("\"RepaymentInstallmentId\" IS NOT NULL");
-        builder.HasIndex(x => new { x.OrganizationId, x.RepaymentEntryId })
-            .IsUnique()
-            .HasFilter("\"RepaymentEntryId\" IS NOT NULL");
+        builder.HasIndex(x => new { x.OrganizationId, x.RepaymentEntryId, x.Type });
         builder.HasOne<JournalPosting>().WithMany()
             .HasForeignKey(x => new { x.JournalPostingId, x.OrganizationId })
             .HasPrincipalKey(x => new { x.Id, x.OrganizationId })

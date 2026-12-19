@@ -27,4 +27,6 @@ public sealed record LoanApplicationResponse(
     DateTimeOffset CreatedAt,
     Guid? BranchId = null,
     LoanAccountResponse? LoanAccount = null,
-    LoanProductPolicyVersionResponse? EffectivePolicy = null);
+    LoanProductPolicyVersionResponse? EffectivePolicy = null,
+    IReadOnlyList<LoanApplicationRepaymentReversalResponse>? RepaymentReversals = null,
+    IReadOnlyList<LoanChargeReversalResponse>? ChargeReversals = null);

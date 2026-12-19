@@ -84,6 +84,10 @@ public static class PermissionCodes
     public const string LoanApplicationRestructuringApprovalAccess = "loan-applications.restructuring-approval-access";
     public const string LoanApplicationManageLifecycle = "loan-applications.manage-lifecycle";
     public const string LoanApplicationLifecycleAccess = "loan-applications.lifecycle-access";
+    public const string LoanApplicationReverseRepayment = "loan-applications.reverse-repayment";
+    public const string LoanApplicationRepaymentReversalAccess = "loan-applications.repayment-reversal-access";
+    public const string LoanApplicationReverseCharge = "loan-applications.reverse-charge";
+    public const string LoanApplicationChargeReversalAccess = "loan-applications.charge-reversal-access";
     public const string LoanApplicationDraftCreate = "loan-applications.create-draft-access";
     public const string ChartOfAccountsRead = "accounting.chart-of-accounts.read";
     public const string ChartOfAccountsManage = "accounting.chart-of-accounts.manage";
