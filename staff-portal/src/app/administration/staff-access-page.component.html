@@ -144,12 +144,12 @@
               </div>
             </div>
             <form #existingOwnerForm="ngForm" class="grid gap-4 p-5" (ngSubmit)="addExistingOwner(existingOwnerForm)">
-              <app-text-field id="existing-owner-email" name="existingOwnerEmail" label="Existing owner work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="existingOwnerEmail" />
+              <app-text-field id="existing-owner-email" name="existingOwnerEmail" label="Existing owner work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="existingOwnerEmail" (ngModelChange)="clearFieldError('existingOwnerEmail')" [invalid]="fieldErrors()['existingOwnerEmail'] !== undefined" />
               <p class="m-0 flex items-start gap-2 text-xs leading-5 text-muted">
                 <app-icon name="check" class="mt-0.5 shrink-0 text-success" />
                 The account must be active, verified, and not already assigned to this organization.
               </p>
-              <button type="submit" [disabled]="existingOwnerForm.invalid || addingExistingOwner() || loadingCapacity() || !capacity()?.availableSeats" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-success bg-success px-5 py-2.5 text-sm font-semibold text-success-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-sm disabled:translate-y-0 disabled:opacity-50">
+              <button type="submit" [disabled]="addingExistingOwner() || loadingCapacity() || !capacity()?.availableSeats" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-success bg-success px-5 py-2.5 text-sm font-semibold text-success-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-sm disabled:translate-y-0 disabled:opacity-50">
                 <app-icon [name]="addingExistingOwner() ? 'clock' : 'userCheck'" />
                 {{ addingExistingOwner() ? 'Adding owner…' : 'Add existing owner' }}
               </button>
@@ -169,14 +169,18 @@
               </div>
             </div>
             <form #ownerInvitationForm="ngForm" class="grid gap-4 p-5 sm:grid-cols-2" (ngSubmit)="createOwnerInvitation(ownerInvitationForm)">
-              <app-text-field class="sm:col-span-2" id="owner-invite-name" name="displayName" label="Owner name" required minlength="2" maxlength="100" autocomplete="name" [(ngModel)]="displayName" />
-              <app-text-field class="sm:col-span-2" id="owner-invite-email" name="email" label="Owner work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="email" />
+              <div class="sm:col-span-2">
+                <app-text-field id="owner-invite-name" name="displayName" label="Owner name" required minlength="2" maxlength="100" autocomplete="name" [(ngModel)]="displayName" (ngModelChange)="clearFieldError('ownerName')" [invalid]="fieldErrors()['ownerName'] !== undefined" />
+              </div>
+              <div class="sm:col-span-2">
+                <app-text-field id="owner-invite-email" name="email" label="Owner work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="email" (ngModelChange)="clearFieldError('ownerEmail')" [invalid]="fieldErrors()['ownerEmail'] !== undefined" />
+              </div>
               <div class="flex flex-col gap-4 border-t border-border pt-4 sm:col-span-2">
                 <p class="m-0 flex items-center gap-2 text-xs leading-5 text-muted">
                   <app-icon name="clock" class="text-primary" />
                   Invitation expires after seven days and reserves one staff seat.
                 </p>
-                <button type="submit" [disabled]="ownerInvitationForm.invalid || submittingInvitation() || loadingCapacity() || !capacity()?.availableSeats" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-sm disabled:translate-y-0 disabled:opacity-50">
+                <button type="submit" [disabled]="submittingInvitation() || loadingCapacity() || !capacity()?.availableSeats" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-sm disabled:translate-y-0 disabled:opacity-50">
                   <app-icon [name]="submittingInvitation() ? 'clock' : 'envelope'" />
                   {{ submittingInvitation() ? 'Sending invitation…' : 'Invite owner' }}
                 </button>
@@ -268,7 +272,9 @@
                 </div>
               </div>
               <form #existingStaffForm="ngForm" class="grid gap-4" (ngSubmit)="addExistingStaff(existingStaffForm)">
-                <app-text-field id="existing-staff-email" name="existingStaffEmail" label="Existing staff work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="existingStaffEmail" />
+                <div>
+                  <app-text-field id="existing-staff-email" name="existingStaffEmail" label="Existing staff work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="existingStaffEmail" (ngModelChange)="clearFieldError('existingStaffEmail')" [invalid]="fieldErrors()['existingStaffEmail'] !== undefined" />
+                </div>
                 <fieldset class="grid gap-2" [disabled]="loadingRoles() || roleOptions().length === 0">
                   <legend class="text-xs font-semibold uppercase tracking-wide text-muted">Choose one or more roles</legend>
                   @if (loadingRoles()) {
@@ -278,22 +284,33 @@
                   } @else {
                     <div class="grid gap-2 sm:grid-cols-2">
                       @for (role of roleOptions(); track role.value) {
-                        <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground transition hover:border-primary/40 hover:bg-accent/30"
-                          [class.border-primary]="selectedExistingRoleIds.includes(role.value)"
-                          [class.bg-accent]="selectedExistingRoleIds.includes(role.value)">
-                          <input type="checkbox" class="size-4 shrink-0 accent-primary" [checked]="selectedExistingRoleIds.includes(role.value)" (change)="toggleExistingRole(role.value, $event)" />
-                          <span class="font-medium">{{ role.label }}</span>
-                        </label>
+                        <app-checkbox-field
+                          [id]="'existing-role-' + role.value"
+                          [name]="'existingRole-' + role.value"
+                          [label]="role.label"
+                          [labelClass]="('flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2 text-sm font-medium text-foreground transition hover:border-primary/40 hover:bg-accent/30 ' + (selectedExistingRoleIds.includes(role.value) ? 'border-primary bg-accent' : '')).trim()"
+                          controlClass="size-4 shrink-0 accent-primary"
+                          [ngModel]="selectedExistingRoleIds.includes(role.value)"
+                          (ngModelChange)="toggleExistingRole(role.value, $event)"
+                          [disabled]="loadingRoles() || roleOptions().length === 0"
+                        />
                       }
                     </div>
                   }
+                  @if (existingStaffForm.submitted && selectedExistingRoleIds.length === 0 && !loadingRoles() && roleOptions().length > 0) {
+                    <p class="m-0 text-xs leading-5 text-secondary" role="alert">Select at least one organization role.</p>
+                  } @else if (fieldErrors()['existingStaffRoles']; as error) {
+                    <p class="m-0 text-xs leading-5 text-secondary" role="alert">{{ error }}</p>
+                  }
                 </fieldset>
-                <app-select-field id="existing-staff-branch" name="branchId" label="Assigned branch (optional)" [options]="staffBranchOptions()" [placeholder]="loadingStaffBranches() ? 'Loading branches…' : 'Choose a branch'" [(ngModel)]="existingStaffBranchId" [disabled]="loadingStaffBranches()" />
+                <div>
+                  <app-select-field id="existing-staff-branch" name="branchId" label="Assigned branch (optional)" [options]="staffBranchOptions()" [placeholder]="loadingStaffBranches() ? 'Loading branches…' : 'Choose a branch'" [(ngModel)]="existingStaffBranchId" (ngModelChange)="clearFieldError('existingStaffBranch')" [disabled]="loadingStaffBranches()" [invalid]="fieldErrors()['existingStaffBranch'] !== undefined" />
+                </div>
                 <div class="flex items-start gap-2 rounded-xl border border-success/20 bg-success/10 px-3 py-3 text-xs leading-5 text-muted">
                   <app-icon name="check" class="mt-0.5 shrink-0 text-success" />
                   <span>Only active accounts with a verified email address can be added.</span>
                 </div>
-                <button type="submit" [disabled]="existingStaffForm.invalid || selectedExistingRoleIds.length === 0 || addingExistingStaff() || loadingRoles() || loadingCapacity() || roleOptions().length === 0 || !capacity()?.availableSeats" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-success bg-success px-5 py-2.5 text-sm font-semibold text-success-foreground transition hover:brightness-95 disabled:opacity-50">
+                <button type="submit" [disabled]="addingExistingStaff() || loadingRoles() || loadingCapacity() || roleOptions().length === 0 || !capacity()?.availableSeats" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-success bg-success px-5 py-2.5 text-sm font-semibold text-success-foreground transition hover:brightness-95 disabled:opacity-50">
                   <app-icon [name]="addingExistingStaff() ? 'clock' : 'userCheck'" />
                   {{ addingExistingStaff() ? 'Adding staff…' : 'Add existing staff' }}
                 </button>
@@ -312,15 +329,23 @@
                 </div>
               </div>
               <form #invitationForm="ngForm" class="grid gap-4" (ngSubmit)="createInvitation(invitationForm)">
-                <app-text-field id="invite-name" name="displayName" label="Invitee name" required minlength="2" maxlength="100" autocomplete="name" [(ngModel)]="displayName" />
-                <app-text-field id="invite-email" name="email" label="Work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="email" />
-                <app-select-field id="invite-role" name="roleId" label="Organization role" [options]="roleOptions()" [placeholder]="loadingRoles() ? 'Loading roles…' : 'Choose a role'" [(ngModel)]="selectedRoleId" [disabled]="loadingRoles() || roleOptions().length === 0" required />
-                <app-select-field id="invite-branch" name="branchId" label="Assigned branch (optional)" [options]="staffBranchOptions()" [placeholder]="loadingStaffBranches() ? 'Loading branches…' : 'Choose a branch'" [(ngModel)]="invitationBranchId" [disabled]="loadingStaffBranches()" />
+                <div>
+                  <app-text-field id="invite-name" name="displayName" label="Invitee name" required minlength="2" maxlength="100" autocomplete="name" [(ngModel)]="displayName" (ngModelChange)="clearFieldError('inviteName')" [invalid]="fieldErrors()['inviteName'] !== undefined" />
+                </div>
+                <div>
+                  <app-text-field id="invite-email" name="email" label="Work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="email" (ngModelChange)="clearFieldError('inviteEmail')" [invalid]="fieldErrors()['inviteEmail'] !== undefined" />
+                </div>
+                <div>
+                  <app-select-field id="invite-role" name="roleId" label="Organization role" [options]="roleOptions()" [placeholder]="loadingRoles() ? 'Loading roles…' : 'Choose a role'" [(ngModel)]="selectedRoleId" (ngModelChange)="clearFieldError('inviteRole')" [disabled]="loadingRoles() || roleOptions().length === 0" required [invalid]="fieldErrors()['inviteRole'] !== undefined" />
+                </div>
+                <div>
+                  <app-select-field id="invite-branch" name="branchId" label="Assigned branch (optional)" [options]="staffBranchOptions()" [placeholder]="loadingStaffBranches() ? 'Loading branches…' : 'Choose a branch'" [(ngModel)]="invitationBranchId" (ngModelChange)="clearFieldError('inviteBranch')" [disabled]="loadingStaffBranches()" [invalid]="fieldErrors()['inviteBranch'] !== undefined" />
+                </div>
                 <div class="flex items-start gap-2 rounded-xl border border-primary/15 bg-accent/50 px-3 py-3 text-xs leading-5 text-muted">
                   <app-icon name="clock" class="mt-0.5 shrink-0 text-primary" />
                   <span>Invitation links expire after seven days and reserve one staff seat.</span>
                 </div>
-                <button type="submit" [disabled]="invitationForm.invalid || submittingInvitation() || loadingRoles() || loadingCapacity() || roleOptions().length === 0 || !capacity()?.availableSeats" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-95 disabled:opacity-50">
+                <button type="submit" [disabled]="submittingInvitation() || loadingRoles() || loadingCapacity() || roleOptions().length === 0 || !capacity()?.availableSeats" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-95 disabled:opacity-50">
                   <app-icon [name]="submittingInvitation() ? 'clock' : 'envelope'" />
                   {{ submittingInvitation() ? 'Sending invitation…' : 'Send staff invitation' }}
                 </button>
@@ -580,20 +605,16 @@
                                 <span class="size-1.5 rounded-full" [class.bg-success]="assignmentAccessValue(assignment)" [class.bg-muted]="!assignmentAccessValue(assignment)" aria-hidden="true"></span>
                                 {{ assignmentAccessValue(assignment) ? 'Active' : 'Disabled' }}
                               </span>
-                              <label class="inline-flex shrink-0 cursor-pointer items-center" title="Grant organization access">
-                                <input
-                                  type="checkbox"
-                                  class="peer sr-only"
-                                  [attr.aria-label]="'Grant organization access for ' + assignment.displayName"
-                                  [checked]="assignmentAccessValue(assignment)"
-                                  [disabled]="updatingAssignmentId() !== null || (!assignment.isActive && !canActivateAssignment(assignment))"
-                                  (change)="toggleAssignmentAccess(assignment, $event)"
-                                />
-                                <span
-                                  class="relative h-4 w-8 rounded-full bg-muted transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-3.5 after:rounded-full after:bg-surface after:shadow-sm after:transition-transform after:content-[''] peer-checked:bg-primary peer-checked:after:translate-x-3 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary peer-disabled:cursor-not-allowed peer-disabled:opacity-50"
-                                  aria-hidden="true"
-                                ></span>
-                              </label>
+                              <app-checkbox-field
+                                class="shrink-0"
+                                [id]="'assignment-access-' + assignment.userId"
+                                [name]="'assignmentAccess-' + assignment.userId"
+                                [switch]="true"
+                                [ariaLabel]="'Grant organization access for ' + assignment.displayName"
+                                [ngModel]="assignmentAccessValue(assignment)"
+                                (ngModelChange)="toggleAssignmentAccess(assignment, $event)"
+                                [disabled]="updatingAssignmentId() !== null || (!assignment.isActive && !canActivateAssignment(assignment))"
+                              />
                               <button
                                 type="button"
                                 class="inline-flex min-h-6 w-fit min-w-0 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-primary/25 bg-accent/40 px-1.5 py-0.5 text-[10px] font-semibold text-primary transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
@@ -637,16 +658,15 @@
                             </div>
                             <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                               @for (role of roleOptions(); track role.value) {
-                                <label class="flex min-w-0 items-start gap-2.5 rounded-lg border border-border bg-background/60 p-2.5 text-xs leading-5 text-foreground">
-                                  <input
-                                    type="checkbox"
-                                    class="mt-0.5 size-4 shrink-0 rounded border-border accent-primary"
-                                    [checked]="assignmentRoleIds(assignment).includes(role.value)"
-                                    [disabled]="loadingRoles() || updatingAssignmentId() !== null"
-                                    (change)="toggleAssignmentRole(assignment, role.value, $event)"
-                                  />
-                                  <span class="min-w-0">{{ role.label }}</span>
-                                </label>
+                                <app-checkbox-field
+                                  [id]="'assignment-role-' + assignment.userId + '-' + role.value"
+                                  [name]="'assignmentRole-' + assignment.userId + '-' + role.value"
+                                  [label]="role.label"
+                                  labelClass="flex min-w-0 items-start gap-2.5 rounded-lg border border-border bg-background/60 p-2.5 text-xs leading-5 text-foreground"
+                                  [ngModel]="assignmentRoleIds(assignment).includes(role.value)"
+                                  (ngModelChange)="toggleAssignmentRole(assignment, role.value, $event)"
+                                  [disabled]="loadingRoles() || updatingAssignmentId() !== null"
+                                />
                               }
                             </div>
                             @if (assignmentRoleIds(assignment).length === 0) {

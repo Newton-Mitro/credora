@@ -6,6 +6,8 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin, finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
 import { UserFeedbackService } from '../shared/user-feedback.service';
@@ -26,7 +28,14 @@ interface PurchaseOrderFormLine {
 
 @Component({
   selector: 'app-inventory-purchase-orders-page',
-  imports: [DatePipe, FormsModule, PaginationComponent, RouterLink],
+  imports: [
+    DatePipe,
+    FormsModule,
+    PaginationComponent,
+    RouterLink,
+    SelectFieldComponent,
+    TextFieldComponent,
+  ],
   templateUrl: './inventory-purchase-orders-page.component.html',
 })
 export class InventoryPurchaseOrdersPageComponent {
@@ -54,6 +63,12 @@ export class InventoryPurchaseOrdersPageComponent {
   protected readonly successMessage = signal('');
   protected readonly showForm = signal(false);
   protected readonly lines = signal<PurchaseOrderFormLine[]>([{ inventoryItemId: '', quantity: '', unitPrice: '' }]);
+  protected readonly supplierOptions = computed<SelectFieldOption[]>(() =>
+    this.suppliers().map((supplier) => ({
+      value: supplier.id,
+      label: `${supplier.code} · ${supplier.name}`,
+    })),
+  );
   protected readonly InventoryPurchaseOrderStatus = InventoryPurchaseOrderStatus;
   protected readonly canRecord = computed(() =>
     this.auth.hasActiveOrganizationPermission('inventory.manage') ||
@@ -136,6 +151,13 @@ export class InventoryPurchaseOrdersPageComponent {
         .filter(Boolean),
     );
     return this.items().filter((item) => !selectedIds.has(item.id));
+  }
+
+  protected availableItemOptions(lineIndex: number): SelectFieldOption[] {
+    return this.availableItems(lineIndex).map((item) => ({
+      value: item.id,
+      label: `${item.code} · ${item.name} (${item.unitCode})`,
+    }));
   }
 
   protected async approveOrder(order: InventoryPurchaseOrder): Promise<void> {

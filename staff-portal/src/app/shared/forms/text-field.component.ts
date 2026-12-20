@@ -1,10 +1,14 @@
 import {
   booleanAttribute,
   Component,
+  ElementRef,
   EventEmitter,
   forwardRef,
+  inject,
+  Injector,
   Input,
   numberAttribute,
+  OnInit,
   OnChanges,
   Output,
   SimpleChanges,
@@ -18,6 +22,8 @@ import {
   Validator,
   Validators,
 } from '@angular/forms';
+import { FieldValidationState } from './field-validation';
+import { FormValidationService } from './form-validation.service';
 
 export type TextFieldType =
   | 'text'
@@ -47,7 +53,7 @@ export type TextFieldType =
   }],
   host: { class: 'block min-w-0', '[attr.id]': 'null' },
 })
-export class TextFieldComponent implements ControlValueAccessor, Validator, OnChanges {
+export class TextFieldComponent implements ControlValueAccessor, Validator, OnChanges, OnInit {
   @Input({ required: true }) id = '';
   @Input() name = '';
   @Input() label = '';
@@ -71,6 +77,11 @@ export class TextFieldComponent implements ControlValueAccessor, Validator, OnCh
   @Input() pattern = '';
   @Input() step: string | number | null = null;
   @Output() inputEvent = new EventEmitter<Event>();
+  protected readonly validationState = new FieldValidationState(
+    inject(Injector),
+    inject(ElementRef),
+    inject(FormValidationService),
+  );
 
   protected value = '';
   private controlDisabled = false;
@@ -83,8 +94,16 @@ export class TextFieldComponent implements ControlValueAccessor, Validator, OnCh
   }
 
   protected get describedByIds(): string | null {
-    const ids = [this.describedBy, this.hint ? `${this.id}-hint` : ''].filter(Boolean);
+    const ids = [
+      this.describedBy,
+      this.hint ? `${this.id}-hint` : '',
+      this.validationState.message ? `${this.id}-error` : '',
+    ].filter(Boolean);
     return ids.length ? ids.join(' ') : null;
+  }
+
+  ngOnInit(): void {
+    this.validationState.initialize();
   }
 
   ngOnChanges(changes: SimpleChanges): void {

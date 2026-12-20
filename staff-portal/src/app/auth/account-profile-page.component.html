@@ -35,26 +35,31 @@
                 <app-icon name="user" />
                 {{ savingPhoto() ? 'Uploading…' : auth.profilePhotoUrl() ? 'Change photo' : 'Add photo' }}
               </label>
-              <input
-                id="profile-photo-file"
+              <app-file-field
                 class="sr-only"
-                type="file"
+                id="profile-photo-file"
                 accept="image/jpeg,image/png"
+                name="profilePhoto"
+                ariaLabel="Select profile photo"
                 [disabled]="savingPhoto()"
-                (change)="onPhotoSelected($event)"
+                [(ngModel)]="selectedPhoto"
+                (ngModelChange)="onPhotoSelected($event)"
               />
               @if (auth.profilePhotoUrl()) {
                 <button type="button" class="min-h-10 rounded-xl border border-border bg-surface/80 px-4 py-2 text-sm font-semibold text-foreground transition hover:border-secondary/40 hover:bg-secondary/10" [disabled]="savingPhoto()" (click)="deletePhoto()">Remove photo</button>
               }
             </div>
-            <p class="mb-0 mt-2 text-xs text-muted">JPEG or PNG · Maximum 3 MiB</p>
+            <p id="profile-photo-hint" class="mb-0 mt-2 text-xs text-muted">JPEG or PNG · Maximum 3 MiB</p>
+            @if (photoError() || auth.profilePhotoError()) {
+              <p id="profile-photo-error" class="mb-0 mt-2 text-xs leading-5 text-secondary" role="alert">{{ photoError() ?? auth.profilePhotoError() }}</p>
+            }
           </div>
         </div>
       </section>
 
-      @if (profileError() || auth.profilePhotoError()) {
+      @if (profileError()) {
         <div class="rounded-2xl border border-secondary/40 bg-secondary/10 px-4 py-3 text-sm text-foreground" role="alert">
-          {{ profileError() ?? auth.profilePhotoError() }}
+          {{ profileError() }}
         </div>
       }
 

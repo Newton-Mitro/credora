@@ -6,7 +6,16 @@ public sealed record CreateOrganizationInvitationRequest(
     [param: Required, EmailAddress, StringLength(256)] string Email,
     [param: Required, StringLength(100, MinimumLength = 2)] string DisplayName,
     Guid RoleId,
-    Guid? BranchId = null);
+    Guid? BranchId = null) : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (RoleId == Guid.Empty)
+        {
+            yield return new ValidationResult("Select an organization role.", [nameof(RoleId)]);
+        }
+    }
+}
 
 public sealed record CreateOrganizationOwnerInvitationRequest(
     [param: Required, EmailAddress, StringLength(256)] string Email,

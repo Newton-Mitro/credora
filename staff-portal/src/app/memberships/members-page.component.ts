@@ -1,16 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { Member, MemberPortalAccountSummary, MembersApiService } from './members-api.service';
 
 @Component({
   selector: 'app-members-page',
-  imports: [DatePipe, PaginationComponent, RouterLink],
+  imports: [DatePipe, FormsModule, PaginationComponent, RouterLink, TextFieldComponent],
   templateUrl: './members-page.component.html',
 })
 export class MembersPageComponent {
@@ -29,6 +31,8 @@ export class MembersPageComponent {
   protected readonly portalAccountSuccess = signal<string | null>(null);
   protected readonly provisioningMemberId = signal<string | null>(null);
   protected readonly portalUserIds = signal<Record<string, string>>({});
+  protected readonly memberPortalUserIdPattern =
+    '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
   protected readonly canReadCertificate = computed(() =>
     this.auth.hasActiveOrganizationPermission('customers.read'),
   );
@@ -52,19 +56,16 @@ export class MembersPageComponent {
     return this.portalAccounts().find((account) => account.memberId === memberId);
   }
 
-  protected setPortalUserId(memberId: string, event: Event): void {
-    const userId = (event.target as HTMLInputElement).value;
+  protected setPortalUserId(memberId: string, userId: string): void {
     this.portalUserIds.update((ids) => ({ ...ids, [memberId]: userId }));
+    this.portalAccountActionError.set(null);
   }
 
-  protected provisionPortalAccount(member: Member): void {
+  protected provisionPortalAccount(member: Member, form: NgForm): void {
     if (!this.canManagePortalAccounts() || member.status !== 1 || this.provisioningMemberId()) return;
+    if (form.invalid) return;
 
     const userId = this.portalUserIds()[member.id]?.trim() ?? '';
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
-      this.portalAccountActionError.set('Enter a valid user ID.');
-      return;
-    }
 
     this.portalAccountActionError.set(null);
     this.portalAccountSuccess.set(null);

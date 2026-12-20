@@ -151,10 +151,7 @@
           <p class="mb-0 mt-1 text-xs text-muted">Balances, collections, overdue aging, and receivable ledger reconciliation.</p>
         </div>
         <div class="flex flex-wrap items-end gap-2">
-          <label class="grid gap-1 text-xs font-medium text-muted" for="loan-report-as-of">
-            As of
-            <input id="loan-report-as-of" type="date" [value]="loanAsOfDate()" (input)="updateLoanAsOfDate($event)" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
-          </label>
+          <app-text-field id="loan-report-as-of" name="loanAsOfDate" label="As of" type="date" [ngModel]="loanAsOfDate()" (ngModelChange)="updateLoanAsOfDate($event)" />
           @if (canExport()) {
             <button type="button" (click)="exportLoanPortfolio()" [disabled]="exportingLoanPortfolio()" class="min-h-10 rounded-xl border border-border px-3.5 py-2 text-sm font-semibold disabled:opacity-60">
               {{ exportingLoanPortfolio() ? 'Exporting…' : 'Export CSV' }}
@@ -223,14 +220,8 @@
           <p class="mb-0 mt-1 text-xs text-muted">Daily overdue principal, interest, charges, and aging buckets.</p>
         </div>
         <div class="flex flex-wrap items-end gap-2">
-          <label class="grid gap-1 text-xs font-medium text-muted" for="arrears-from-date">
-            From
-            <input id="arrears-from-date" type="date" [value]="arrearsFromDate()" (input)="updateArrearsFromDate($event)" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
-          </label>
-          <label class="grid gap-1 text-xs font-medium text-muted" for="arrears-to-date">
-            To
-            <input id="arrears-to-date" type="date" [value]="arrearsToDate()" (input)="updateArrearsToDate($event)" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
-          </label>
+          <app-text-field id="arrears-from-date" name="arrearsFromDate" label="From" type="date" [ngModel]="arrearsFromDate()" (ngModelChange)="updateArrearsFromDate($event)" />
+          <app-text-field id="arrears-to-date" name="arrearsToDate" label="To" type="date" [ngModel]="arrearsToDate()" (ngModelChange)="updateArrearsToDate($event)" />
           @if (canExport()) {
             <button type="button" (click)="exportArrearsTrend()" [disabled]="exportingArrearsTrend()" class="min-h-10 rounded-xl border border-border px-3.5 py-2 text-sm font-semibold disabled:opacity-60">
               {{ exportingArrearsTrend() ? 'Exporting…' : 'Export CSV' }}
@@ -488,14 +479,8 @@
         <p class="mb-0 mt-1 text-xs text-muted">Download account debit and credit totals as a CSV file.</p>
       </div>
       <div class="flex flex-wrap items-end gap-3">
-        <label class="grid gap-1.5 text-xs font-medium">
-          From date
-          <input type="date" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm max-[600px]:text-base text-foreground focus-visible:outline-2 focus-visible:outline-primary" [value]="fromDate()" (change)="updateFromDate($event)">
-        </label>
-        <label class="grid gap-1.5 text-xs font-medium">
-          To date
-          <input type="date" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm max-[600px]:text-base text-foreground focus-visible:outline-2 focus-visible:outline-primary" [value]="toDate()" (change)="updateToDate($event)">
-        </label>
+        <app-text-field id="trial-balance-from-date" name="fromDate" label="From date" type="date" [ngModel]="fromDate()" (ngModelChange)="updateFromDate($event)" />
+        <app-text-field id="trial-balance-to-date" name="toDate" label="To date" type="date" [ngModel]="toDate()" (ngModelChange)="updateToDate($event)" />
         <button type="button" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" [disabled]="invalidExportDates() || exporting()" (click)="exportTrialBalance()">
           <app-icon name="arrowRight" />
           {{ exporting() ? 'Preparing download…' : 'Download CSV' }}

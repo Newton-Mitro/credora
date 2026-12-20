@@ -15,10 +15,11 @@
       [attr.aria-expanded]="isOpen"
       [attr.aria-controls]="id + '-listbox'"
       [attr.aria-activedescendant]="!showSearch && isOpen ? activeOptionId : null"
-      [attr.aria-describedby]="hint ? id + '-hint' : null"
+      [attr.aria-describedby]="describedByIds"
+      [attr.aria-invalid]="invalid || validationState.invalid ? 'true' : null"
       [attr.aria-required]="required"
       [attr.aria-label]="label ? null : (ariaLabel || id)"
-      [class]="('block min-h-[2.625rem] w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground transition-[border-color,box-shadow] duration-150 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary disabled:cursor-not-allowed disabled:text-muted disabled:opacity-70 flex items-center justify-between gap-3 text-left ' + controlClass).trim()"
+      [class]="('block min-h-[2.625rem] w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground transition-[border-color,box-shadow] duration-150 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary disabled:cursor-not-allowed disabled:text-muted disabled:opacity-70 flex items-center justify-between gap-3 text-left ' + (invalid || validationState.invalid ? 'border-secondary focus-visible:border-secondary focus-visible:ring-secondary ' : '') + controlClass).trim()"
       [disabled]="isDisabled"
       (click)="toggleDropdown()"
       (keydown)="handleTriggerKeydown($event)"
@@ -83,5 +84,8 @@
   </div>
   @if (hint) {
     <span [id]="id + '-hint'" class="mt-1.5 block text-xs font-normal leading-5 text-muted">{{ hint }}</span>
+  }
+  @if (validationState.message; as error) {
+    <span [id]="id + '-error'" class="mt-1.5 block text-xs font-normal leading-5 text-secondary" role="alert">{{ error }}</span>
   }
 </div>

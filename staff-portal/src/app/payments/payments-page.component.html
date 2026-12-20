@@ -50,42 +50,22 @@
         <div class="mb-4 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ createError() }}</div>
       }
       <form #paymentForm="ngForm" (ngSubmit)="submitCreate(paymentForm)" class="grid gap-4 md:grid-cols-2">
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Method</span>
-          <select name="method" [(ngModel)]="createMethod" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-            @for (method of methods; track method.value) {
-              <option [ngValue]="method.value">{{ method.label }}</option>
-            }
-          </select>
-        </label>
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Amount *</span>
-          <input name="amount" [(ngModel)]="createAmount" required pattern="^[0-9]+(?:\.[0-9]{1,4})?$" maxlength="19" inputmode="decimal" placeholder="0.00" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-        </label>
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Currency code *</span>
-          <input name="currencyCode" [(ngModel)]="createCurrencyCode" required pattern="^[A-Za-z]{3}$" maxlength="3" placeholder="USD" class="rounded-xl border border-border bg-background px-3 py-2.5 uppercase text-foreground">
-        </label>
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Customer ID <span class="text-muted">(optional)</span></span>
-          <input name="customerId" [(ngModel)]="createCustomerId" placeholder="UUID" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-        </label>
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Deposit account ID <span class="text-muted">(optional)</span></span>
-          <input name="depositAccountId" [(ngModel)]="createDepositAccountId" placeholder="UUID" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-        </label>
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Provider name <span class="text-muted">(optional)</span></span>
-          <input name="providerName" [(ngModel)]="createProviderName" maxlength="100" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-        </label>
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Provider reference <span class="text-muted">(optional)</span></span>
-          <input name="providerReference" [(ngModel)]="createProviderReference" maxlength="200" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-        </label>
-        <label class="grid gap-1.5 text-sm md:col-span-2">
-          <span class="font-medium">Notes <span class="text-muted">(optional)</span></span>
-          <textarea name="notes" [(ngModel)]="createNotes" maxlength="1000" rows="3" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground"></textarea>
-        </label>
+        <app-select-field
+          id="payment-method"
+          name="method"
+          label="Method"
+          [options]="methods"
+          [(ngModel)]="createMethod"
+          required
+          [searchable]="false"
+        />
+        <app-text-field id="payment-amount" name="amount" label="Amount" [(ngModel)]="createAmount" required pattern="^[0-9]+(?:\.[0-9]{1,4})?$" maxlength="19" inputMode="decimal" placeholder="0.00" />
+        <app-text-field id="payment-currency-code" name="currencyCode" label="Currency code" [(ngModel)]="createCurrencyCode" required pattern="^[A-Za-z]{3}$" maxlength="3" placeholder="USD" [uppercase]="true" />
+        <app-text-field id="payment-customer-id" name="customerId" label="Customer ID (optional)" [(ngModel)]="createCustomerId" placeholder="UUID" />
+        <app-text-field id="payment-deposit-account-id" name="depositAccountId" label="Deposit account ID (optional)" [(ngModel)]="createDepositAccountId" placeholder="UUID" />
+        <app-text-field id="payment-provider-name" name="providerName" label="Provider name (optional)" [(ngModel)]="createProviderName" maxlength="100" />
+        <app-text-field id="payment-provider-reference" name="providerReference" label="Provider reference (optional)" [(ngModel)]="createProviderReference" maxlength="200" />
+        <app-textarea-field class="md:col-span-2" id="payment-notes" name="notes" label="Notes (optional)" [(ngModel)]="createNotes" maxlength="1000" [rows]="3" />
         <div class="flex flex-wrap justify-end gap-2 md:col-span-2">
           <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium" (click)="showCreateForm.set(false)">Cancel</button>
           <button type="submit" [disabled]="paymentForm.invalid || isCreating()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">

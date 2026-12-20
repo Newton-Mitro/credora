@@ -6,6 +6,9 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { forkJoin, finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppIconComponent } from '../shared/app-icon.component';
+import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
+import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
 import { UserFeedbackService } from '../shared/user-feedback.service';
@@ -24,7 +27,15 @@ import {
 
 @Component({
   selector: 'app-inventory-stock-page',
-  imports: [DatePipe, FormsModule, AppIconComponent, PaginationComponent],
+  imports: [
+    DatePipe,
+    FormsModule,
+    AppIconComponent,
+    PaginationComponent,
+    SelectFieldComponent,
+    TextareaFieldComponent,
+    TextFieldComponent,
+  ],
   templateUrl: './inventory-stock-page.component.html',
 })
 export class InventoryStockPageComponent {
@@ -58,7 +69,7 @@ export class InventoryStockPageComponent {
   protected readonly showForm = signal(false);
   protected readonly InventoryStockMovementType = InventoryStockMovementType;
   protected readonly InventoryStockMovementStatus = InventoryStockMovementStatus;
-  protected readonly movementTypes = [
+  protected readonly movementTypes: readonly SelectFieldOption[] = [
     { value: InventoryStockMovementType.SupplierReceipt, label: 'Supplier receipt' },
     { value: InventoryStockMovementType.Issue, label: 'Issue' },
     { value: InventoryStockMovementType.Transfer, label: 'Transfer' },
@@ -67,6 +78,31 @@ export class InventoryStockPageComponent {
     { value: InventoryStockMovementType.SupplierReturn, label: 'Supplier return' },
     { value: InventoryStockMovementType.CustomerReturn, label: 'Customer return' },
   ];
+  protected readonly purchaseOrderLineOptions = computed<SelectFieldOption[]>(() => [
+    { value: '', label: 'Direct receipt without purchase order' },
+    ...this.openPurchaseOrderLines().map((line) => ({
+      value: line.purchaseOrderLineId,
+      label: `${line.purchaseOrderReference} · ${line.itemCode} · ${line.remainingQuantity} ${line.unitCode} remaining`,
+    })),
+  ]);
+  protected readonly inventoryItemOptions = computed<SelectFieldOption[]>(() =>
+    this.items().map((item) => ({
+      value: item.id,
+      label: `${item.code} · ${item.name} (${item.unitCode})`,
+    })),
+  );
+  protected readonly locationOptions = computed<SelectFieldOption[]>(() =>
+    this.locations().map((location) => ({
+      value: location.id,
+      label: `${location.code} · ${location.name}`,
+    })),
+  );
+  protected readonly supplierOptions = computed<SelectFieldOption[]>(() =>
+    this.suppliers().map((supplier) => ({
+      value: supplier.id,
+      label: `${supplier.code} · ${supplier.name}`,
+    })),
+  );
 
   protected readonly canRecord = computed(() =>
     this.auth.hasActiveOrganizationPermission('inventory.manage') ||

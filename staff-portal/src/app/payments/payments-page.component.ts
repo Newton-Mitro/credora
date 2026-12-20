@@ -5,6 +5,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
 import { finalize, Observable } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
+import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { AppIconComponent } from '../shared/app-icon.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
@@ -19,7 +22,15 @@ import {
 
 @Component({
   selector: 'app-payments-page',
-  imports: [DatePipe, FormsModule, AppIconComponent, PaginationComponent],
+  imports: [
+    DatePipe,
+    FormsModule,
+    AppIconComponent,
+    PaginationComponent,
+    SelectFieldComponent,
+    TextareaFieldComponent,
+    TextFieldComponent,
+  ],
   templateUrl: './payments-page.component.html',
 })
 export class PaymentsPageComponent {
@@ -46,7 +57,7 @@ export class PaymentsPageComponent {
   protected readonly showCreateForm = signal(false);
   protected readonly PaymentMethod = PaymentMethod;
   protected readonly PaymentStatus = PaymentStatus;
-  protected readonly methods = [
+  protected readonly methods: readonly SelectFieldOption[] = [
     { value: PaymentMethod.Cash, label: 'Cash' },
     { value: PaymentMethod.Bank, label: 'Bank' },
     { value: PaymentMethod.Cheque, label: 'Cheque' },

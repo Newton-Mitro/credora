@@ -4,12 +4,13 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { CheckboxFieldComponent } from '../shared/forms/checkbox-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { BranchesApiService, UpdateBranchPayload } from './branches-api.service';
 
 @Component({
   selector: 'app-branch-edit-page',
-  imports: [FormsModule, RouterLink, TextFieldComponent],
+  imports: [FormsModule, RouterLink, CheckboxFieldComponent, TextFieldComponent],
   templateUrl: './branch-edit-page.component.html',
 })
 export class BranchEditPageComponent {

@@ -16,12 +16,16 @@
     [required]="required"
     [disabled]="isDisabled"
     [attr.aria-label]="ariaLabel || null"
-    [attr.aria-describedby]="hint ? id + '-hint' : null"
-    [class]="('block min-h-[2.625rem] w-full min-w-0 resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm max-[600px]:text-base text-foreground transition-[border-color,box-shadow] duration-150 placeholder:text-muted focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary disabled:cursor-not-allowed disabled:text-muted disabled:opacity-70 ' + controlClass).trim()"
+    [attr.aria-describedby]="describedByIds"
+    [attr.aria-invalid]="validationState.invalid ? 'true' : null"
+    [class]="('block min-h-[2.625rem] w-full min-w-0 resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm max-[600px]:text-base text-foreground transition-[border-color,box-shadow] duration-150 placeholder:text-muted focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary disabled:cursor-not-allowed disabled:text-muted disabled:opacity-70 ' + (validationState.invalid ? 'border-secondary focus-visible:border-secondary focus-visible:ring-secondary ' : '') + controlClass).trim()"
     (input)="updateValue($event)"
     (blur)="markTouched()"
   ></textarea>
   @if (hint) {
     <span [id]="id + '-hint'" class="mt-1.5 block text-xs font-normal leading-5 text-muted">{{ hint }}</span>
+  }
+  @if (validationState.message; as error) {
+    <span [id]="id + '-error'" class="mt-1.5 block text-xs font-normal leading-5 text-secondary" role="alert">{{ error }}</span>
   }
 </div>

@@ -73,13 +73,17 @@ public sealed class OrganizationInvitationsController(
         if (organizationContext.OrganizationId != organizationId) return NotFound();
         if (!await OrganizationBranchValidator.IsValidAsync(db, request.BranchId, cancellationToken))
         {
-            return BadRequest("The selected branch was not found in the active organization.");
+            return ApiValidationResponses.FieldError(
+                nameof(request.BranchId),
+                "The selected branch was not found in this organization.");
         }
 
         var role = await db.OrganizationRoles
             .SingleOrDefaultAsync(x => x.Id == request.RoleId, cancellationToken);
-        if (role is null) return NotFound("Role was not found in the organization.");
-        if (role.Code == "OWNER") return BadRequest("Staff invitations cannot use the organization owner role.");
+        if (role is null || role.Code == "OWNER")
+        {
+            return ApiValidationResponses.FieldError(nameof(request.RoleId), "Select a valid staff role.");
+        }
 
         return await CreateInvitationAsync(
             organizationId,
@@ -108,10 +112,18 @@ public sealed class OrganizationInvitationsController(
 
         var email = emailAddress.Trim();
         var normalizedEmail = users.NormalizeEmail(email);
-        if (normalizedEmail is null) return BadRequest("Email address is invalid.");
+        if (normalizedEmail is null)
+        {
+            return ApiValidationResponses.FieldError(
+                nameof(CreateOrganizationInvitationRequest.Email),
+                "Enter a valid email address.");
+        }
         if (await users.FindByEmailAsync(email) is not null)
         {
-            return Conflict("An account already exists for this email address.");
+            return ApiValidationResponses.FieldError(
+                nameof(CreateOrganizationInvitationRequest.Email),
+                "An account already exists for this email address.",
+                StatusCodes.Status409Conflict);
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -208,7 +220,10 @@ public sealed class OrganizationInvitationsController(
                 cancellationToken);
         if (hasPendingInvitation)
         {
-            return Conflict("A pending invitation already exists for this email address.");
+            return ApiValidationResponses.FieldError(
+                nameof(CreateOrganizationInvitationRequest.Email),
+                "A pending invitation already exists for this email address.",
+                StatusCodes.Status409Conflict);
         }
 
         if (isOwner)

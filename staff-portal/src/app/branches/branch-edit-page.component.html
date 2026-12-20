@@ -25,10 +25,7 @@
       <app-text-field id="branch-name" name="name" label="Name" required minlength="2" maxlength="200" [(ngModel)]="draft.name" />
       <app-text-field class="sm:col-span-2" id="branch-address" name="address" label="Address" maxlength="300" [(ngModel)]="draft.address" />
       <app-text-field id="branch-phone" name="phone" label="Phone" type="tel" maxlength="50" [(ngModel)]="draft.phone" />
-      <label class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 py-2.5 text-sm font-medium text-foreground">
-        <input id="branch-active" name="isActive" type="checkbox" class="size-4 accent-primary" [(ngModel)]="draft.isActive" />
-        Active branch
-      </label>
+      <app-checkbox-field class="self-start rounded-xl border border-border px-3 py-2.5" id="branch-active" name="isActive" label="Active branch" [(ngModel)]="draft.isActive" />
       <div class="flex justify-end gap-2 border-t border-border pt-4 sm:col-span-2">
         <a routerLink="/branches/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
         <button type="submit" [disabled]="branchForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{{ saving() ? 'Updating…' : 'Update branch' }}</button>

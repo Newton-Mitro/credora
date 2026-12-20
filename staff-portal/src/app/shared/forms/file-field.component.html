@@ -10,18 +10,23 @@
     [accept]="accept"
     [disabled]="isDisabled"
     [attr.aria-label]="ariaLabel || null"
-    [attr.aria-describedby]="hint ? id + '-hint' : null"
-    class="block w-full min-w-0 text-xs text-foreground file:mr-2 file:cursor-pointer file:rounded-lg file:border-0 file:bg-accent file:px-3 file:py-2 file:text-xs file:font-semibold file:text-primary"
+    [required]="required"
+    [attr.aria-describedby]="describedByIds"
+    [attr.aria-invalid]="validationState.invalid ? 'true' : null"
+    [class]="validationState.invalid ? 'block w-full min-w-0 rounded-lg outline outline-1 outline-secondary text-xs text-foreground file:mr-2 file:cursor-pointer file:rounded-lg file:border-0 file:bg-accent file:px-3 file:py-2 file:text-xs file:font-semibold file:text-primary' : 'block w-full min-w-0 text-xs text-foreground file:mr-2 file:cursor-pointer file:rounded-lg file:border-0 file:bg-accent file:px-3 file:py-2 file:text-xs file:font-semibold file:text-primary'"
     (change)="updateValue($event)"
     (blur)="markTouched()"
   >
   @if (hint) {
     <span [id]="id + '-hint'" class="mt-1.5 block text-xs font-normal leading-5 text-muted">{{ hint }}</span>
   }
+  @if (validationState.message; as error) {
+    <span [id]="id + '-error'" class="mt-1.5 block text-xs font-normal leading-5 text-secondary" role="alert">{{ error }}</span>
+  }
   @if (value) {
     <div class="mt-2 flex items-center justify-between gap-3 text-xs">
       <span class="min-w-0 truncate text-muted">{{ value.name }}</span>
-      <button type="button" class="shrink-0 font-medium text-primary hover:underline" [disabled]="isDisabled" (click)="clearValue()">Remove file</button>
+      <button type="button" class="shrink-0 font-medium text-primary hover:underline" [disabled]="isDisabled" (click)="clear()">Remove file</button>
     </div>
   }
 </div>

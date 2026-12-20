@@ -7,7 +7,9 @@ using Credora.Infrastructure.Identity;
 using Credora.Infrastructure.Organization;
 using Credora.Domain.Organizations;
 using Credora.Domain.Accounting;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,6 +17,39 @@ namespace Credora.Tests;
 
 public sealed class AccessAdministrationTests
 {
+    [Fact]
+    public void StaffInvitationRequestsValidateEmailNameAndRoleOnTheServer()
+    {
+        var staffInvitation = new CreateOrganizationInvitationRequest("", "A", Guid.Empty);
+        var staffValidationResults = new List<ValidationResult>();
+
+        var isStaffInvitationValid = Validator.TryValidateObject(
+            staffInvitation,
+            new ValidationContext(staffInvitation),
+            staffValidationResults,
+            validateAllProperties: true);
+
+        Assert.False(isStaffInvitationValid);
+        Assert.Contains(
+            staffValidationResults,
+            result => result.ErrorMessage == "Select an organization role." &&
+                      result.MemberNames.Contains(nameof(staffInvitation.RoleId)));
+
+        var missingStaffRoles = new AddExistingOrganizationStaffRequest("staff@example.com");
+        var roleValidationResults = new List<ValidationResult>();
+        var isExistingStaffRequestValid = Validator.TryValidateObject(
+            missingStaffRoles,
+            new ValidationContext(missingStaffRoles),
+            roleValidationResults,
+            validateAllProperties: true);
+
+        Assert.False(isExistingStaffRequestValid);
+        Assert.Contains(
+            roleValidationResults,
+            result => result.ErrorMessage == "Select at least one organization role." &&
+                      result.MemberNames.Contains(nameof(missingStaffRoles.RoleIds)));
+    }
+
     [Fact]
     public async Task UpdateRoleReconcilesPermissionsForExistingRole()
     {
@@ -356,9 +391,11 @@ public sealed class AccessAdministrationTests
                 fixture.AlternateRoleId),
             CancellationToken.None);
 
+        var error = Assert.IsType<ValidationProblemDetails>(Assert.IsType<ObjectResult>(result.Result).Value);
         Assert.Equal(
-            "This staff member already has an assignment in the organization.",
-            Assert.IsType<ConflictObjectResult>(result.Result).Value);
+            "This staff member already has access to the organization.",
+            Assert.Single(error.Errors[nameof(AddExistingOrganizationStaffRequest.Email)]));
+        Assert.Equal(StatusCodes.Status409Conflict, error.Status);
     }
 
     [Fact]
@@ -665,9 +702,11 @@ public sealed class AccessAdministrationTests
             new AddExistingOrganizationOwnerRequest("staff@example.test"),
             CancellationToken.None);
 
+        var error = Assert.IsType<ValidationProblemDetails>(Assert.IsType<ObjectResult>(result.Result).Value);
         Assert.Equal(
-            "This staff member already has an assignment in the organization.",
-            Assert.IsType<ConflictObjectResult>(result.Result).Value);
+            "This staff member already has access to the organization.",
+            Assert.Single(error.Errors[nameof(AddExistingOrganizationOwnerRequest.Email)]));
+        Assert.Equal(StatusCodes.Status409Conflict, error.Status);
     }
 
     [Fact]

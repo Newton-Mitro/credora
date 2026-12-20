@@ -277,26 +277,41 @@ public sealed class AccessAdministrationController(
         organizationContext.SetOrganization(organizationId);
         if (!await OrganizationBranchValidator.IsValidAsync(db, request.BranchId, cancellationToken))
         {
-            return BadRequest("The selected branch was not found in the active organization.");
+            return ApiValidationResponses.FieldError(
+                nameof(request.BranchId),
+                "The selected branch was not found in this organization.");
         }
 
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
         var user = await db.Users.IgnoreQueryFilters()
             .SingleOrDefaultAsync(x => x.NormalizedEmail == normalizedEmail, cancellationToken);
-        if (user is null) return NotFound("No existing staff account was found for this email address.");
+        if (user is null)
+        {
+            return ApiValidationResponses.FieldError(
+                nameof(request.Email),
+                "No existing staff account was found for this email address.",
+                StatusCodes.Status404NotFound);
+        }
         if (!user.IsActive || !user.EmailConfirmed)
         {
-            return Conflict("Only active users with verified email addresses can be added to an organization.");
+            return ApiValidationResponses.FieldError(
+                nameof(request.Email),
+                "Only active users with verified email addresses can be added.",
+                StatusCodes.Status409Conflict);
         }
 
         var requestedRoleIds = GetRequestedRoleIds(request.RoleIds, request.RoleId);
         if (requestedRoleIds.Length == 0)
         {
-            return BadRequest("At least one organization role must be selected.");
+            return ApiValidationResponses.FieldError(
+                nameof(request.RoleIds),
+                "Select at least one organization role.");
         }
         if (requestedRoleIds.Distinct().Count() != requestedRoleIds.Length)
         {
-            return BadRequest("An organization role cannot be selected more than once.");
+            return ApiValidationResponses.FieldError(
+                nameof(request.RoleIds),
+                "An organization role cannot be selected more than once.");
         }
 
         var roles = await db.OrganizationRoles
@@ -304,11 +319,16 @@ public sealed class AccessAdministrationController(
             .ToListAsync(cancellationToken);
         if (roles.Count != requestedRoleIds.Length)
         {
-            return NotFound("One or more roles were not found in the organization.");
+            return ApiValidationResponses.FieldError(
+                nameof(request.RoleIds),
+                "One or more selected roles are no longer available.");
         }
         if (roles.Any(x => x.Code == "OWNER"))
         {
-            return Conflict("The organization owner role can only be assigned through the owner invitation process.");
+            return ApiValidationResponses.FieldError(
+                nameof(request.RoleIds),
+                "The organization owner role can only be assigned through the owner invitation process.",
+                StatusCodes.Status409Conflict);
         }
         var rolesById = roles.ToDictionary(x => x.Id);
         var orderedRoles = requestedRoleIds.Select(id => rolesById[id]).ToArray();
@@ -317,7 +337,10 @@ public sealed class AccessAdministrationController(
         if (await db.OrganizationUserAssignments.IgnoreQueryFilters()
                 .AnyAsync(x => x.OrganizationId == organizationId && x.UserId == user.Id, cancellationToken))
         {
-            return Conflict("This staff member already has an assignment in the organization.");
+            return ApiValidationResponses.FieldError(
+                nameof(request.Email),
+                "This staff member already has access to the organization.",
+                StatusCodes.Status409Conflict);
         }
 
         var capacity = await OrganizationStaffSeatCapacity.GetAsync(

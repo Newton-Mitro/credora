@@ -54,19 +54,16 @@
         <div class="mb-4 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ formError() }}</div>
       }
       <form #orderForm="ngForm" (ngSubmit)="submitCreate(orderForm)" class="grid gap-4 md:grid-cols-2">
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Supplier *</span>
-          <select name="supplierId" [(ngModel)]="supplierId" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-            <option value="">Select a supplier</option>
-            @for (supplier of suppliers(); track supplier.id) {
-              <option [value]="supplier.id">{{ supplier.code }} · {{ supplier.name }}</option>
-            }
-          </select>
-        </label>
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Notes <span class="text-muted">(optional)</span></span>
-          <input name="notes" [(ngModel)]="notes" maxlength="500" placeholder="Delivery or order context" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-        </label>
+        <app-select-field
+          id="purchase-order-supplier"
+          name="supplierId"
+          label="Supplier"
+          [options]="supplierOptions()"
+          [(ngModel)]="supplierId"
+          required
+          placeholder="Select a supplier"
+        />
+        <app-text-field id="purchase-order-notes" name="notes" label="Notes (optional)" [(ngModel)]="notes" maxlength="500" placeholder="Delivery or order context" />
 
         <div class="grid gap-3 md:col-span-2">
           <div class="flex items-center justify-between gap-3">
@@ -74,25 +71,19 @@
             <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold" [disabled]="lines().length >= 50" (click)="addLine()">Add item</button>
           </div>
           @for (line of lines(); track $index; let index = $index) {
-            <div class="grid items-end gap-3 rounded-xl border border-border p-3 md:grid-cols-[minmax(0,1fr)_12rem_auto]">
-              <label class="grid gap-1.5 text-sm">
-                <span class="font-medium">Inventory item *</span>
-                <select [name]="'inventoryItemId-' + index" [(ngModel)]="line.inventoryItemId" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-                  <option value="">Select an item</option>
-                  @for (item of availableItems(index); track item.id) {
-                    <option [value]="item.id">{{ item.code }} · {{ item.name }} ({{ item.unitCode }})</option>
-                  }
-                </select>
-              </label>
-              <label class="grid gap-1.5 text-sm">
-                <span class="font-medium">Quantity *</span>
-                <input [name]="'quantity-' + index" [(ngModel)]="line.quantity" required pattern="^[0-9]+(?:\.[0-9]{1,4})?$" maxlength="19" inputmode="decimal" placeholder="0.00" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-              </label>
-              <label class="grid gap-1.5 text-sm">
-                <span class="font-medium">Unit price *</span>
-                <input [name]="'unitPrice-' + index" [(ngModel)]="line.unitPrice" required pattern="^[0-9]+(?:\.[0-9]{1,4})?$" maxlength="19" inputmode="decimal" placeholder="0.0000" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-              </label>
-              <button type="button" class="rounded-lg border border-border px-3 py-2.5 text-xs font-medium disabled:opacity-50" [disabled]="lines().length <= 1" (click)="removeLine(index)">Remove</button>
+            <div class="grid items-start gap-3 rounded-xl border border-border p-3 md:grid-cols-[minmax(0,1fr)_12rem_auto]">
+              <app-select-field
+                [id]="'purchase-order-item-' + index"
+                [name]="'inventoryItemId-' + index"
+                label="Inventory item"
+                [options]="availableItemOptions(index)"
+                [(ngModel)]="line.inventoryItemId"
+                required
+                placeholder="Select an item"
+              />
+              <app-text-field class="min-w-0" [id]="'purchase-order-quantity-' + index" [name]="'quantity-' + index" label="Quantity" [(ngModel)]="line.quantity" required pattern="^[0-9]+(?:\.[0-9]{1,4})?$" maxlength="19" inputMode="decimal" placeholder="0.00" />
+              <app-text-field class="min-w-0" [id]="'purchase-order-unit-price-' + index" [name]="'unitPrice-' + index" label="Unit price" [(ngModel)]="line.unitPrice" required pattern="^[0-9]+(?:\.[0-9]{1,4})?$" maxlength="19" inputMode="decimal" placeholder="0.0000" />
+              <button type="button" class="self-end rounded-lg border border-border px-3 py-2.5 text-xs font-medium disabled:opacity-50" [disabled]="lines().length <= 1" (click)="removeLine(index)">Remove</button>
             </div>
           }
         </div>

@@ -1,9 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
+import { Component, computed, inject, signal, ViewChild } from '@angular/core';
+import {
+  FormControl,
+  FormGroup,
+  FormsModule,
+  ReactiveFormsModule,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
 import { Router } from '@angular/router';
 import { finalize, switchMap } from 'rxjs';
 import { AppIconComponent } from '../shared/app-icon.component';
+import { FileFieldComponent } from '../shared/forms/file-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { AuthService } from './auth.service';
 
@@ -18,18 +26,21 @@ const passwordGroupValidator: ValidatorFn = (control) => {
 
 @Component({
   selector: 'app-account-profile-page',
-  imports: [ReactiveFormsModule, AppIconComponent, TextFieldComponent],
+  imports: [FormsModule, ReactiveFormsModule, AppIconComponent, FileFieldComponent, TextFieldComponent],
   templateUrl: './account-profile-page.component.html',
 })
 export class AccountProfilePageComponent {
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
+  @ViewChild(FileFieldComponent) private profilePhotoField?: FileFieldComponent;
   protected readonly saving = signal(false);
   protected readonly savingProfile = signal(false);
   protected readonly savingPhoto = signal(false);
+  protected selectedPhoto: File | null = null;
   protected readonly requestingEmailChange = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly profileError = signal<string | null>(null);
+  protected readonly photoError = signal<string | null>(null);
   protected readonly emailMessage = signal<string | null>(null);
   protected readonly accountType = computed(() =>
     this.auth.currentUser()?.isPlatformAdministrator ? 'Platform administrator' : 'Organization staff',
@@ -92,39 +103,38 @@ export class AccountProfilePageComponent {
       });
   }
 
-  protected onPhotoSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const photo = input.files?.[0];
-    input.value = '';
+  protected onPhotoSelected(photo: File | null): void {
     if (!photo) return;
+    this.profilePhotoField?.clear();
+    this.selectedPhoto = null;
     if (!['image/jpeg', 'image/png'].includes(photo.type)) {
-      this.profileError.set('Choose a JPEG or PNG image.');
+      this.photoError.set('Choose a JPEG or PNG image.');
       return;
     }
     if (photo.size === 0 || photo.size > 3 * 1024 * 1024) {
-      this.profileError.set('The profile photo must be smaller than 3 MiB.');
+      this.photoError.set('The profile photo must be smaller than 3 MiB.');
       return;
     }
 
-    this.profileError.set(null);
+    this.photoError.set(null);
     this.savingPhoto.set(true);
     this.auth.uploadProfilePhoto(photo)
       .pipe(finalize(() => this.savingPhoto.set(false)))
       .subscribe({
         next: () => this.auth.refreshProfilePhoto(),
-        error: (error: unknown) => this.profileError.set(this.describeError(error, 'The photo could not be updated.')),
+        error: (error: unknown) => this.photoError.set(this.describeError(error, 'The photo could not be updated.')),
       });
   }
 
   protected deletePhoto(): void {
     if (this.savingPhoto()) return;
-    this.profileError.set(null);
+    this.photoError.set(null);
     this.savingPhoto.set(true);
     this.auth.deleteProfilePhoto()
       .pipe(finalize(() => this.savingPhoto.set(false)))
       .subscribe({
         next: () => this.auth.clearProfilePhoto(),
-        error: (error: unknown) => this.profileError.set(this.describeError(error, 'The photo could not be removed.')),
+        error: (error: unknown) => this.photoError.set(this.describeError(error, 'The photo could not be removed.')),
       });
   }
 

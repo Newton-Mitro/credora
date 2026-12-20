@@ -33,17 +33,15 @@
   } @else if (activeTab() === 'requests') {
     @if (canReadAll()) {
       <div class="max-w-sm">
-        <label for="leave-balance-employee" class="mb-1.5 block text-sm font-medium text-foreground">Balances for</label>
-        <select
+        <app-select-field
           id="leave-balance-employee"
-          class="min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
-          [value]="selectedEmployeeId()"
-          (change)="selectEmployee($any($event.target).value)"
-        >
-          @for (employee of employees(); track employee.id) {
-            <option [value]="employee.id">{{ employee.employeeNumber }} — {{ employee.displayName }}</option>
-          }
-        </select>
+          name="leaveBalanceEmployee"
+          label="Balances for"
+          [options]="employeeOptions()"
+          [ngModel]="selectedEmployeeId()"
+          (ngModelChange)="selectEmployee($event)"
+          placeholder="Choose an employee"
+        />
       </div>
     }
 
@@ -84,37 +82,30 @@
       @if (activeLeaveTypes().length) {
         <form #leaveForm="ngForm" class="grid gap-3 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-2 xl:grid-cols-5" (ngSubmit)="submitRequest(leaveForm)">
           @if (canManage()) {
-            <label class="block text-sm font-medium text-foreground">
-              Employee
-              <select name="employeeId" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="requestDraft.employeeId" required>
-                <option value="" disabled>Select employee</option>
-                @for (employee of employees(); track employee.id) {
-                  <option [value]="employee.id">{{ employee.employeeNumber }} — {{ employee.displayName }}</option>
-                }
-              </select>
-            </label>
+            <app-select-field
+              class="min-w-0"
+              id="leave-request-employee"
+              name="employeeId"
+              label="Employee"
+              [options]="employeeOptions()"
+              [(ngModel)]="requestDraft.employeeId"
+              required
+              placeholder="Select employee"
+            />
           }
-          <label class="block text-sm font-medium text-foreground">
-            Leave type
-            <select name="leaveTypeId" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="requestDraft.leaveTypeId" required>
-              <option value="" disabled>Select leave type</option>
-              @for (type of activeLeaveTypes(); track type.id) {
-                <option [value]="type.id">{{ type.name }}</option>
-              }
-            </select>
-          </label>
-          <label class="block text-sm font-medium text-foreground">
-            Start date
-            <input name="startDate" type="date" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="requestDraft.startDate" required>
-          </label>
-          <label class="block text-sm font-medium text-foreground">
-            End date
-            <input name="endDate" type="date" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="requestDraft.endDate" required>
-          </label>
-          <label class="block text-sm font-medium text-foreground sm:col-span-2 xl:col-span-1">
-            Reason
-            <input name="reason" type="text" maxlength="1000" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="requestDraft.reason" required>
-          </label>
+          <app-select-field
+            class="min-w-0"
+            id="leave-request-type"
+            name="leaveTypeId"
+            label="Leave type"
+            [options]="leaveTypeOptions()"
+            [(ngModel)]="requestDraft.leaveTypeId"
+            required
+            placeholder="Select leave type"
+          />
+          <app-text-field id="leave-request-start-date" name="startDate" label="Start date" type="date" [(ngModel)]="requestDraft.startDate" required />
+          <app-text-field id="leave-request-end-date" name="endDate" label="End date" type="date" [(ngModel)]="requestDraft.endDate" required />
+          <app-text-field class="sm:col-span-2 xl:col-span-1" id="leave-request-reason" name="reason" label="Reason" maxlength="1000" [(ngModel)]="requestDraft.reason" required />
           <button type="submit" class="min-h-11 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:col-span-2 xl:col-span-5" [disabled]="isSaving() || !activeLeaveTypes().length || (canManage() && !employees().length)">
             {{ isSaving() ? 'Submitting…' : 'Submit leave request' }}
           </button>
@@ -153,15 +144,31 @@
                 <p class="mb-0">{{ request.reason }}</p>
                 @if (request.resolutionNotes) { <p class="mb-0 mt-1 text-xs text-muted">Review: {{ request.resolutionNotes }}</p> }
                 @if (canReview(request)) {
-                  <textarea name="review-{{request.id}}" rows="2" maxlength="500" class="mt-2 w-full rounded-lg border border-border bg-background px-2.5 py-2 text-xs text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="reviewNotes[request.id]" placeholder="Review note; required to reject"></textarea>
+                  <form
+                    #reviewForm="ngForm"
+                    [id]="'leave-review-' + request.id"
+                    class="mt-2"
+                    (ngSubmit)="resolveRequest(request, $event, reviewForm)"
+                  >
+                    <app-textarea-field
+                      [id]="'leave-review-notes-' + request.id"
+                      name="resolutionNotes"
+                      label="Review note"
+                      labelClass="sr-only"
+                      [maxlength]="500"
+                      [(ngModel)]="reviewNotes[request.id]"
+                      placeholder="Required to reject"
+                      controlClass="min-h-16 rounded-lg px-2.5 py-2 text-xs"
+                    />
+                  </form>
                 }
               </td>
               @if (canApprove()) {
                 <td class="whitespace-nowrap px-4 py-3">
                   @if (canReview(request)) {
                     <div class="flex gap-2">
-                      <button type="button" class="rounded-lg bg-success px-3 py-2 text-xs font-semibold text-success-foreground disabled:opacity-50" [disabled]="isSaving()" (click)="resolveRequest(request, 'approve')">Approve</button>
-                      <button type="button" class="rounded-lg border border-danger/30 px-3 py-2 text-xs font-semibold text-danger disabled:opacity-50" [disabled]="isSaving()" (click)="resolveRequest(request, 'reject')">Reject</button>
+                      <button type="submit" [attr.form]="'leave-review-' + request.id" value="approve" class="rounded-lg bg-success px-3 py-2 text-xs font-semibold text-success-foreground disabled:opacity-50" [disabled]="isSaving()">Approve</button>
+                      <button type="submit" [attr.form]="'leave-review-' + request.id" value="reject" class="rounded-lg border border-danger/30 px-3 py-2 text-xs font-semibold text-danger disabled:opacity-50" [disabled]="isSaving()">Reject</button>
                     </div>
                   } @else { <span class="text-muted">{{ request.status === 'Submitted' ? 'Submitted by you' : '—' }}</span> }
                 </td>
@@ -176,30 +183,13 @@
   } @else if (activeTab() === 'types' && canManage()) {
     <p class="m-0 text-sm leading-5 text-muted">Annual and sick leave start inactive until you set their entitlements. Unpaid leave is available by default without balance tracking.</p>
     <form #typeForm="ngForm" class="grid gap-3 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-2 xl:grid-cols-4" (ngSubmit)="saveLeaveType(typeForm)">
-      <label class="block text-sm font-medium text-foreground">Code
-        <input name="code" maxlength="30" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm uppercase text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="typeDraft.code" required>
-      </label>
-      <label class="block text-sm font-medium text-foreground">Name
-        <input name="name" maxlength="100" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="typeDraft.name" required>
-      </label>
-      <label class="block text-sm font-medium text-foreground">Annual entitlement (days)
-        <input name="annualEntitlementDays" type="number" min="0.01" max="365" step="0.01" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="typeDraft.annualEntitlementDays" [required]="typeDraft.tracksBalance" [disabled]="!typeDraft.tracksBalance">
-      </label>
-      <label class="block text-sm font-medium text-foreground">Carryover cap (days)
-        <input name="carryoverCapDays" type="number" min="0" max="365" step="0.01" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="typeDraft.carryoverCapDays" [disabled]="!typeDraft.tracksBalance">
-      </label>
-      <label class="flex items-center gap-2 text-sm text-foreground">
-        <input type="checkbox" name="isPaid" class="size-4 accent-primary" [(ngModel)]="typeDraft.isPaid">
-        Paid leave
-      </label>
-      <label class="flex items-center gap-2 text-sm text-foreground">
-        <input type="checkbox" name="tracksBalance" class="size-4 accent-primary" [ngModel]="typeDraft.tracksBalance" (ngModelChange)="setTracksBalance($event)">
-        Track accrued balance
-      </label>
-      <label class="flex items-center gap-2 text-sm text-foreground">
-        <input type="checkbox" name="isActive" class="size-4 accent-primary" [(ngModel)]="typeDraft.isActive">
-        Active for new requests
-      </label>
+      <app-text-field id="leave-type-code" name="code" label="Code" maxlength="30" [(ngModel)]="typeDraft.code" required [uppercase]="true" />
+      <app-text-field id="leave-type-name" name="name" label="Name" maxlength="100" [(ngModel)]="typeDraft.name" required />
+      <app-text-field id="leave-type-entitlement" name="annualEntitlementDays" label="Annual entitlement (days)" type="number" min="0.01" max="365" step="0.01" [(ngModel)]="typeDraft.annualEntitlementDays" [required]="typeDraft.tracksBalance" [disabled]="!typeDraft.tracksBalance" />
+      <app-text-field id="leave-type-carryover-cap" name="carryoverCapDays" label="Carryover cap (days)" type="number" min="0" max="365" step="0.01" [(ngModel)]="typeDraft.carryoverCapDays" [disabled]="!typeDraft.tracksBalance" />
+      <app-checkbox-field id="leave-type-paid" name="isPaid" label="Paid leave" [(ngModel)]="typeDraft.isPaid" />
+      <app-checkbox-field id="leave-type-tracks-balance" name="tracksBalance" label="Track accrued balance" [ngModel]="typeDraft.tracksBalance" (ngModelChange)="setTracksBalance($event)" />
+      <app-checkbox-field id="leave-type-active" name="isActive" label="Active for new requests" [(ngModel)]="typeDraft.isActive" />
       <div class="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-4">
         <button type="submit" class="min-h-11 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" [disabled]="isSaving()">
           {{ isSaving() ? 'Saving…' : editingLeaveTypeId ? 'Update leave type' : 'Add leave type' }}
@@ -238,10 +228,14 @@
       </div>
       <div class="flex flex-wrap gap-x-5 gap-y-3">
         @for (day of weekdays; track day.index) {
-          <label class="flex items-center gap-2 text-sm text-foreground">
-            <input type="checkbox" class="size-4 accent-primary" [checked]="isWorkingDay(day.index)" (change)="toggleWorkingDay(day.index, $any($event.target).checked)">
-            {{ day.label }}
-          </label>
+          <app-checkbox-field
+            class="w-fit"
+            [id]="'working-day-' + day.index"
+            [name]="'workingDay-' + day.index"
+            [label]="day.label"
+            [ngModel]="isWorkingDay(day.index)"
+            (ngModelChange)="toggleWorkingDay(day.index, $event)"
+          />
         }
       </div>
       <button type="button" class="min-h-11 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" [disabled]="isSaving()" (click)="saveCalendar()">Save working days</button>
@@ -253,12 +247,8 @@
         <p class="mb-0 mt-1 text-sm text-muted">These dates do not use leave balance for any employee.</p>
       </div>
       <form #holidayForm="ngForm" class="grid gap-3 sm:grid-cols-[1fr_2fr_auto]" (ngSubmit)="addHoliday(holidayForm)">
-        <label class="block text-sm font-medium text-foreground">Date
-          <input name="date" type="date" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="holidayDraft.date" required>
-        </label>
-        <label class="block text-sm font-medium text-foreground">Holiday name
-          <input name="name" maxlength="100" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="holidayDraft.name" required>
-        </label>
+        <app-text-field id="leave-holiday-date" name="date" label="Date" type="date" [(ngModel)]="holidayDraft.date" required />
+        <app-text-field id="leave-holiday-name" name="name" label="Holiday name" maxlength="100" [(ngModel)]="holidayDraft.name" required />
         <button type="submit" class="min-h-11 self-end rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" [disabled]="isSaving()">Add holiday</button>
       </form>
       <div class="divide-y divide-border">

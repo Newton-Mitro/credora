@@ -5,13 +5,17 @@ import {
   forwardRef,
   HostListener,
   inject,
+  Injector,
   Input,
+  OnInit,
   OnChanges,
   OnDestroy,
   SimpleChanges,
   ViewChild,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { FieldValidationState } from './field-validation';
+import { FormValidationService } from './form-validation.service';
 
 export interface SelectFieldOption {
   label: string;
@@ -37,7 +41,7 @@ interface IndexedSelectFieldOption {
   ],
   host: { class: 'block min-w-0', '[attr.id]': 'null' },
 })
-export class SelectFieldComponent implements ControlValueAccessor, OnChanges, OnDestroy {
+export class SelectFieldComponent implements ControlValueAccessor, OnChanges, OnDestroy, OnInit {
   @Input({ required: true }) id = '';
   @Input() name = '';
   @Input() label = '';
@@ -47,8 +51,10 @@ export class SelectFieldComponent implements ControlValueAccessor, OnChanges, On
   @Input() searchPlaceholder = 'Filter options…';
   @Input() noResultsText = 'No matching options.';
   @Input() hint = '';
+  @Input() describedBy = '';
   @Input() ariaLabel = '';
   @Input() controlClass = '';
+  @Input({ transform: booleanAttribute }) invalid = false;
   @Input({ transform: booleanAttribute }) searchable = true;
   @Input({ transform: booleanAttribute }) required = false;
   @Input({ transform: booleanAttribute }) disabled = false;
@@ -63,6 +69,11 @@ export class SelectFieldComponent implements ControlValueAccessor, OnChanges, On
   private controlDisabled = false;
   private positionListenersAttached = false;
   private readonly host = inject(ElementRef<HTMLElement>);
+  protected readonly validationState = new FieldValidationState(
+    inject(Injector),
+    this.host,
+    inject(FormValidationService),
+  );
   private readonly repositionDropdown = (): void => this.updateDropdownPosition();
   private onChange: (value: unknown) => void = () => {};
   private onTouched: () => void = () => {};
@@ -73,6 +84,19 @@ export class SelectFieldComponent implements ControlValueAccessor, OnChanges, On
 
   protected get isDisabled(): boolean {
     return this.disabled || this.controlDisabled;
+  }
+
+  protected get describedByIds(): string | null {
+    const ids = [
+      this.describedBy,
+      this.hint ? `${this.id}-hint` : '',
+      this.validationState.message ? `${this.id}-error` : '',
+    ].filter(Boolean);
+    return ids.length ? ids.join(' ') : null;
+  }
+
+  ngOnInit(): void {
+    this.validationState.initialize();
   }
 
   ngOnChanges(changes: SimpleChanges): void {

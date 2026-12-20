@@ -7,6 +7,7 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppIconComponent } from '../shared/app-icon.component';
 import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import {
   BranchReportOption,
   BranchReportSummary,
@@ -32,7 +33,14 @@ interface SummaryMetric {
 
 @Component({
   selector: 'app-reports-page',
-  imports: [AppIconComponent, DecimalPipe, FormsModule, RouterLink, SelectFieldComponent],
+  imports: [
+    AppIconComponent,
+    DecimalPipe,
+    FormsModule,
+    RouterLink,
+    SelectFieldComponent,
+    TextFieldComponent,
+  ],
   templateUrl: './reports-page.component.html',
 })
 export class ReportsPageComponent {
@@ -357,24 +365,24 @@ export class ReportsPageComponent {
     this.refreshVersion.update((version) => version + 1);
   }
 
-  protected updateFromDate(event: Event): void {
-    this.fromDate.set((event.target as HTMLInputElement).value);
+  protected updateFromDate(value: string): void {
+    this.fromDate.set(value);
   }
 
-  protected updateToDate(event: Event): void {
-    this.toDate.set((event.target as HTMLInputElement).value);
+  protected updateToDate(value: string): void {
+    this.toDate.set(value);
   }
 
-  protected updateLoanAsOfDate(event: Event): void {
-    this.loanAsOfDate.set((event.target as HTMLInputElement).value);
+  protected updateLoanAsOfDate(value: string): void {
+    this.loanAsOfDate.set(value);
   }
 
-  protected updateArrearsFromDate(event: Event): void {
-    this.arrearsFromDate.set((event.target as HTMLInputElement).value);
+  protected updateArrearsFromDate(value: string): void {
+    this.arrearsFromDate.set(value);
   }
 
-  protected updateArrearsToDate(event: Event): void {
-    this.arrearsToDate.set((event.target as HTMLInputElement).value);
+  protected updateArrearsToDate(value: string): void {
+    this.arrearsToDate.set(value);
   }
 
   protected exportArrearsTrend(): void {

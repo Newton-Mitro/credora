@@ -21,7 +21,16 @@ public sealed record AddExistingOrganizationStaffRequest(
     [param: Required, EmailAddress, StringLength(256)] string Email,
     Guid? RoleId = null,
     Guid? BranchId = null,
-    IReadOnlyList<Guid>? RoleIds = null);
+    IReadOnlyList<Guid>? RoleIds = null) : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (RoleId is null && (RoleIds is null || RoleIds.Count == 0))
+        {
+            yield return new ValidationResult("Select at least one organization role.", [nameof(RoleIds)]);
+        }
+    }
+}
 
 public sealed record OrganizationStaffBranchOption(Guid Id, string Code, string Name);
 

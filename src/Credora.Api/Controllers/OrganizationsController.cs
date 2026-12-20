@@ -158,17 +158,26 @@ public sealed class OrganizationsController(
             .SingleOrDefaultAsync(x => x.NormalizedEmail == normalizedEmail, cancellationToken);
         if (user is null)
         {
-            return NotFound("No existing staff account was found for this email address.");
+            return ApiValidationResponses.FieldError(
+                nameof(request.Email),
+                "No existing staff account was found for this email address.",
+                StatusCodes.Status404NotFound);
         }
         if (!user.IsActive || !user.EmailConfirmed)
         {
-            return Conflict("Only active users with verified email addresses can be added as an organization owner.");
+            return ApiValidationResponses.FieldError(
+                nameof(request.Email),
+                "Only active users with verified email addresses can be added.",
+                StatusCodes.Status409Conflict);
         }
 
         if (await db.OrganizationUserAssignments.IgnoreQueryFilters()
                 .AnyAsync(x => x.OrganizationId == id && x.UserId == user.Id, cancellationToken))
         {
-            return Conflict("This staff member already has an assignment in the organization.");
+            return ApiValidationResponses.FieldError(
+                nameof(request.Email),
+                "This staff member already has access to the organization.",
+                StatusCodes.Status409Conflict);
         }
         if (await db.OrganizationUserAssignments.IgnoreQueryFilters()
                 .AnyAsync(x => x.OrganizationId == id && x.RoleId == ownerRole.Id, cancellationToken))

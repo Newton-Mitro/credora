@@ -115,6 +115,7 @@ export class StaffAccessPageComponent {
   protected readonly updatingAssignmentId = signal<string | null>(null);
   protected readonly pageError = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
+  protected readonly fieldErrors = signal<Record<string, string>>({});
   protected selectedOrganizationId = '';
   protected selectedRoleId = '';
   protected selectedExistingRoleIds: string[] = [];
@@ -286,6 +287,7 @@ export class StaffAccessPageComponent {
     this.editingRolePermissions.set([]);
     this.successMessage.set(null);
     this.pageError.set(null);
+    this.fieldErrors.set({});
     if (organizationId) {
       if (this.activeSection() === 'invitations') this.loadCapacity(organizationId);
       if (this.isAdministrator() && this.activeSection() === 'invitations') {
@@ -317,6 +319,14 @@ export class StaffAccessPageComponent {
     this.editingRolePermissions.update((items) =>
       checked ? [...new Set([...items, permission])] : items.filter((item) => item !== permission),
     );
+  }
+
+  protected clearFieldError(fieldKey: string): void {
+    this.fieldErrors.update((errors) => {
+      if (!(fieldKey in errors)) return errors;
+      const { [fieldKey]: _removed, ...remaining } = errors;
+      return remaining;
+    });
   }
 
   protected setOwnerPermission(permission: string, checked: boolean): void {
@@ -468,11 +478,10 @@ export class StaffAccessPageComponent {
   protected toggleAssignmentRole(
     assignment: OrganizationStaffAssignment,
     roleId: string,
-    event: Event,
+    checked: boolean,
   ): void {
-    if (!(event.target instanceof HTMLInputElement)) return;
     const current = this.assignmentRoleIds(assignment);
-    const roleIds = event.target.checked
+    const roleIds = checked
       ? [...new Set([...current, roleId])]
       : current.filter((selectedRoleId) => selectedRoleId !== roleId);
     this.assignmentRoleDrafts.update((drafts) => ({ ...drafts, [assignment.userId]: roleIds }));
@@ -496,9 +505,8 @@ export class StaffAccessPageComponent {
     this.assignmentAccessDrafts.update((drafts) => ({ ...drafts, [assignment.userId]: isActive }));
   }
 
-  protected toggleAssignmentAccess(assignment: OrganizationStaffAssignment, event: Event): void {
-    if (!(event.target instanceof HTMLInputElement)) return;
-    this.setAssignmentAccess(assignment, event.target.checked);
+  protected toggleAssignmentAccess(assignment: OrganizationStaffAssignment, isActive: boolean): void {
+    this.setAssignmentAccess(assignment, isActive);
   }
 
   protected searchAssignments(): void {
@@ -548,8 +556,8 @@ export class StaffAccessPageComponent {
     }
   }
 
-  protected toggleExistingRole(roleId: string, event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
+  protected toggleExistingRole(roleId: string, checked: boolean): void {
+    this.clearFieldError('existingStaffRoles');
     this.selectedExistingRoleIds = checked
       ? [...this.selectedExistingRoleIds, roleId]
       : this.selectedExistingRoleIds.filter((selectedRoleId) => selectedRoleId !== roleId);
@@ -599,6 +607,7 @@ export class StaffAccessPageComponent {
     this.submittingInvitation.set(true);
     this.pageError.set(null);
     this.successMessage.set(null);
+    this.fieldErrors.set({});
     this.api.createOwnerInvitation(this.selectedOrganizationId, {
       email: this.email.trim(),
       displayName: this.displayName.trim(),
@@ -610,7 +619,10 @@ export class StaffAccessPageComponent {
         this.successMessage.set(`Owner invitation sent to ${invitation.email}.`);
         this.loadCapacity(this.selectedOrganizationId);
       },
-      error: (error: unknown) => this.pageError.set(this.describeError(error)),
+      error: (error: unknown) => this.showFormError(error, {
+        email: 'ownerEmail',
+        displayname: 'ownerName',
+      }),
     });
   }
 
@@ -630,6 +642,7 @@ export class StaffAccessPageComponent {
     this.addingExistingOwner.set(true);
     this.pageError.set(null);
     this.successMessage.set(null);
+    this.fieldErrors.set({});
     this.api.addExistingOwner(organizationId, this.existingOwnerEmail.trim())
       .pipe(finalize(() => this.addingExistingOwner.set(false)))
       .subscribe({
@@ -639,7 +652,7 @@ export class StaffAccessPageComponent {
           this.successMessage.set(`${assignment.displayName} was added as the organization owner.`);
           this.loadCapacity(organizationId);
         },
-        error: (error: unknown) => this.pageError.set(this.describeError(error)),
+        error: (error: unknown) => this.showFormError(error, { email: 'existingOwnerEmail' }),
       });
   }
 
@@ -665,6 +678,7 @@ export class StaffAccessPageComponent {
     this.submittingInvitation.set(true);
     this.pageError.set(null);
     this.successMessage.set(null);
+    this.fieldErrors.set({});
     this.api.createInvitation(this.selectedOrganizationId, payload).pipe(finalize(() => this.submittingInvitation.set(false))).subscribe({
       next: (invitation) => {
         this.email = '';
@@ -674,7 +688,12 @@ export class StaffAccessPageComponent {
         this.successMessage.set(`Invitation sent to ${invitation.email}.`);
         this.loadCapacity(this.selectedOrganizationId);
       },
-      error: (error: unknown) => this.pageError.set(this.describeError(error)),
+      error: (error: unknown) => this.showFormError(error, {
+        email: 'inviteEmail',
+        displayname: 'inviteName',
+        roleid: 'inviteRole',
+        branchid: 'inviteBranch',
+      }),
     });
   }
 
@@ -700,6 +719,7 @@ export class StaffAccessPageComponent {
     this.addingExistingStaff.set(true);
     this.pageError.set(null);
     this.successMessage.set(null);
+    this.fieldErrors.set({});
     this.api.addExistingStaff(organizationId, payload)
       .pipe(finalize(() => this.addingExistingStaff.set(false)))
       .subscribe({
@@ -717,7 +737,12 @@ export class StaffAccessPageComponent {
           this.successMessage.set(`${assignment.displayName} was added to this organization.`);
           this.loadCapacity(organizationId);
         },
-        error: (error: unknown) => this.pageError.set(this.describeError(error)),
+        error: (error: unknown) => this.showFormError(error, {
+          email: 'existingStaffEmail',
+          roleids: 'existingStaffRoles',
+          roleid: 'existingStaffRoles',
+          branchid: 'existingStaffBranch',
+        }),
       });
   }
 
@@ -832,6 +857,29 @@ export class StaffAccessPageComponent {
           }
         },
       });
+  }
+
+  private showFormError(error: unknown, fieldMap: Record<string, string>): void {
+    if (error instanceof HttpErrorResponse) {
+      const body = error.error as { errors?: Record<string, string[]> } | null;
+      const errors = body?.errors;
+      if (errors) {
+        const mappedErrors: Record<string, string> = {};
+        for (const [serverField, messages] of Object.entries(errors)) {
+          const field = serverField.split('.').at(-1)?.toLowerCase() ?? '';
+          const fieldKey = fieldMap[field];
+          const message = messages?.find((item) => item.trim());
+          if (fieldKey && message) mappedErrors[fieldKey] = message;
+        }
+        if (Object.keys(mappedErrors).length > 0) {
+          this.fieldErrors.set(mappedErrors);
+          this.pageError.set(null);
+          return;
+        }
+      }
+    }
+
+    this.pageError.set(this.describeError(error));
   }
 
   private describeError(error: unknown): string {

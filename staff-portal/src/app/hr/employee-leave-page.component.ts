@@ -2,6 +2,10 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { finalize, forkJoin, of } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { CheckboxFieldComponent } from '../shared/forms/checkbox-field.component';
+import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
+import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
 import {
   EmployeeLeaveBalance,
   EmployeeLeaveCalendar,
@@ -15,7 +19,13 @@ type LeaveTab = 'requests' | 'types' | 'calendar';
 
 @Component({
   selector: 'app-employee-leave-page',
-  imports: [FormsModule],
+  imports: [
+    FormsModule,
+    CheckboxFieldComponent,
+    SelectFieldComponent,
+    TextFieldComponent,
+    TextareaFieldComponent,
+  ],
   templateUrl: './employee-leave-page.component.html',
 })
 export class EmployeeLeavePageComponent {
@@ -74,6 +84,15 @@ export class EmployeeLeavePageComponent {
   protected readonly currentUserId = computed(() => this.auth.currentUser()?.id ?? '');
   protected readonly activeLeaveTypes = computed(() =>
     this.leaveTypes().filter((type) => type.isActive),
+  );
+  protected readonly employeeOptions = computed<SelectFieldOption[]>(() =>
+    this.employees().map((employee) => ({
+      value: employee.id,
+      label: `${employee.employeeNumber} — ${employee.displayName}`,
+    })),
+  );
+  protected readonly leaveTypeOptions = computed<SelectFieldOption[]>(() =>
+    this.activeLeaveTypes().map((type) => ({ value: type.id, label: type.name })),
   );
 
   constructor() {
@@ -236,13 +255,20 @@ export class EmployeeLeavePageComponent {
     });
   }
 
-  protected resolveRequest(request: EmployeeLeaveRequest, action: 'approve' | 'reject'): void {
+  protected resolveRequest(request: EmployeeLeaveRequest, event: Event, form: NgForm): void {
+    const submitter = (event as SubmitEvent).submitter;
+    const action = submitter instanceof HTMLButtonElement ? submitter.value : '';
+    if (action !== 'approve' && action !== 'reject') return;
     if (!this.canApprove() || this.isSaving()) return;
     const notes = (this.reviewNotes[request.id] ?? '').trim();
     if (action === 'reject' && !notes) {
-      this.error.set('Add a reason before rejecting a leave request.');
+      const control = form.controls['resolutionNotes'];
+      control?.setErrors({ ...control.errors, required: true });
+      control?.markAsTouched();
       return;
     }
+    this.error.set(null);
+    this.success.set(null);
     this.startSave();
     const resolve = action === 'approve'
       ? this.api.approveEmployeeLeave(request.id, notes)

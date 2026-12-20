@@ -1,11 +1,17 @@
 import {
   booleanAttribute,
   Component,
+  ElementRef,
   forwardRef,
+  inject,
+  Injector,
   Input,
   numberAttribute,
+  OnInit,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { FieldValidationState } from './field-validation';
+import { FormValidationService } from './form-validation.service';
 
 @Component({
   selector: 'app-textarea-field',
@@ -18,7 +24,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
   }],
   host: { class: 'block min-w-0', '[attr.id]': 'null' },
 })
-export class TextareaFieldComponent implements ControlValueAccessor {
+export class TextareaFieldComponent implements ControlValueAccessor, OnInit {
   @Input({ required: true }) id = '';
   @Input() name = '';
   @Input() label = '';
@@ -32,6 +38,11 @@ export class TextareaFieldComponent implements ControlValueAccessor {
   @Input({ transform: numberAttribute }) maxlength: number | null = null;
   @Input({ transform: booleanAttribute }) required = false;
   @Input({ transform: booleanAttribute }) disabled = false;
+  protected readonly validationState = new FieldValidationState(
+    inject(Injector),
+    inject(ElementRef),
+    inject(FormValidationService),
+  );
 
   protected value = '';
   private controlDisabled = false;
@@ -40,6 +51,18 @@ export class TextareaFieldComponent implements ControlValueAccessor {
 
   protected get isDisabled(): boolean {
     return this.disabled || this.controlDisabled;
+  }
+
+  protected get describedByIds(): string | null {
+    const ids = [
+      this.hint ? `${this.id}-hint` : '',
+      this.validationState.message ? `${this.id}-error` : '',
+    ].filter(Boolean);
+    return ids.length ? ids.join(' ') : null;
+  }
+
+  ngOnInit(): void {
+    this.validationState.initialize();
   }
 
   writeValue(value: unknown): void {

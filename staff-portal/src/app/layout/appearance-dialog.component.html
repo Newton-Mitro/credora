@@ -81,15 +81,16 @@
                 <span class="block break-words text-sm font-medium">{{ color.label }}</span>
                 <code class="mt-1 block text-xs text-muted">{{ theme.colors()[color.key] }}</code>
               </span>
-              <input
+              <app-text-field
                 [id]="'theme-color-' + color.key"
+                [name]="'theme-color-' + color.key"
                 type="color"
-                [value]="theme.colors()[color.key]"
-                [attr.aria-label]="color.label + ' color picker'"
-                class="size-11 shrink-0 cursor-pointer rounded-lg border border-border bg-surface p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                (input)="updateColor(color.key, $event)"
-                (change)="updateColor(color.key, $event)"
-              >
+                [ariaLabel]="color.label + ' color picker'"
+                [ngModel]="theme.colors()[color.key]"
+                (ngModelChange)="updateColor(color.key, $event)"
+                class="size-11 shrink-0"
+                controlClass="size-11 cursor-pointer rounded-lg border border-border bg-surface p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              />
             </label>
           }
         </div>

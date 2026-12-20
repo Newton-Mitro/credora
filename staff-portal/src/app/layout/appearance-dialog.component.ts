@@ -1,18 +1,19 @@
 import { Component, HostListener, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { AppIconComponent } from '../shared/app-icon.component';
+import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { ColorKey, ThemeMode, ThemeService } from '../theme/theme.service';
 
 @Component({
   selector: 'app-appearance-dialog',
-  imports: [AppIconComponent],
+  imports: [AppIconComponent, FormsModule, TextFieldComponent],
   templateUrl: './appearance-dialog.component.html',
 })
 export class AppearanceDialogComponent {
   protected readonly theme = inject(ThemeService);
 
-  protected updateColor(key: ColorKey, event: Event): void {
-    if (!(event.currentTarget instanceof HTMLInputElement)) return;
-    this.theme.updateColor(key, event.currentTarget.value);
+  protected updateColor(key: ColorKey, value: string): void {
+    this.theme.updateColor(key, value);
   }
 
   @HostListener('document:keydown.escape')

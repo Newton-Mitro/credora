@@ -1,12 +1,24 @@
 <section class="mb-6">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
-      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Accounting setup</p>
-      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Chart of accounts</h1>
-      <p class="mb-0 mt-2 text-sm text-muted">Manage the account tree and posting eligibility. Change an account’s parent from its dropdown.</p>
+      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">
+        Accounting setup
+      </p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">
+        Chart of accounts
+      </h1>
+      <p class="mb-0 mt-2 text-sm text-muted">
+        Manage the account tree and posting eligibility. Change an account’s parent from its
+        dropdown.
+      </p>
     </div>
     @if (canManage()) {
-      <button type="button" [disabled]="!!updatingParentId()" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-60" (click)="openCreate()">
+      <button
+        type="button"
+        [disabled]="!!updatingParentId()"
+        class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
+        (click)="openCreate()"
+      >
         <app-icon name="plus" />
         Create account
       </button>
@@ -14,50 +26,75 @@
   </div>
 </section>
 
-<div class="mb-5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-muted">
-  This is setup only. It does not create balances, journal entries, or financial transactions.
-</div>
-@if (canManage()) {
-  <div class="mb-5 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted">
-    Drag an account onto another account of the same type to make it a child. Drop it on its category heading to make it top-level. You can also change the parent from the dropdown.
+@if (errorMessage()) {
+  <div
+    class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm"
+    role="alert"
+  >
+    {{ errorMessage() }}
+  </div>
+}
+@if (successMessage()) {
+  <div
+    class="mb-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success"
+    role="status"
+  >
+    {{ successMessage() }}
   </div>
 }
 
-@if (errorMessage()) {
-  <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
-}
-@if (successMessage()) {
-  <div class="mb-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success" role="status">{{ successMessage() }}</div>
-}
-
-<section class="overflow-hidden rounded-2xl border border-border bg-surface p-5 shadow-sm">
+<section
+  class="overflow-hidden rounded-2xl border border-border bg-surface p-5 shadow-sm max-[600px]:p-3"
+>
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
     <div>
       <h2 class="m-0 text-lg font-semibold">Account hierarchy</h2>
-      <p class="mb-0 mt-1 text-xs text-muted">{{ accounts().length }} accounts · parent and child relationships</p>
+      <p class="mb-0 mt-1 text-xs text-muted">
+        {{ accounts().length }} accounts · parent and child relationships
+      </p>
     </div>
     @if (!loading() && accounts().length > 0) {
       <div class="flex items-center gap-2">
-        <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-medium text-foreground transition hover:bg-background" (click)="expandAll()">Expand all</button>
-        <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-medium text-foreground transition hover:bg-background" (click)="collapseAll()">Collapse all</button>
+        <button
+          type="button"
+          class="rounded-lg border border-border px-3 py-2 text-xs font-medium text-foreground transition hover:bg-background"
+          (click)="expandAll()"
+        >
+          Expand all
+        </button>
+        <button
+          type="button"
+          class="rounded-lg border border-border px-3 py-2 text-xs font-medium text-foreground transition hover:bg-background"
+          (click)="collapseAll()"
+        >
+          Collapse all
+        </button>
       </div>
     }
   </div>
 
   @if (loading()) {
-    <div class="grid min-h-48 place-items-center text-sm text-muted">Loading chart of accounts…</div>
+    <div class="grid min-h-48 place-items-center text-sm text-muted">
+      Loading chart of accounts…
+    </div>
   } @else {
     <div class="table-responsive relative w-full min-w-0 max-w-full">
       <table class="w-full border-collapse text-left text-sm">
         <thead class="bg-background/70 text-xs text-muted">
           <tr>
-            <th class="min-w-[280px] px-4 py-3 font-medium">Account hierarchy</th>
-            <th class="px-4 py-3 font-medium">Type</th>
-            <th class="px-4 py-3 font-medium">Normal balance</th>
-            <th class="px-4 py-3 font-medium">Direct posting</th>
-            <th class="px-4 py-3 font-medium">Status</th>
+            <th [style.width.%]="canManage() ? 38 : 44" class="px-4 py-3 font-medium">
+              Account hierarchy
+            </th>
+            <th [style.width.%]="canManage() ? 11 : 12" class="px-4 py-3 font-medium">Type</th>
+            <th [style.width.%]="canManage() ? 15 : 17" class="px-4 py-3 font-medium">
+              Normal balance
+            </th>
+            <th [style.width.%]="canManage() ? 16 : 17" class="px-4 py-3 font-medium">
+              Direct posting
+            </th>
+            <th [style.width.%]="10" class="px-4 py-3 font-medium">Status</th>
             @if (canManage()) {
-              <th class="px-4 py-3 text-right font-medium">Action</th>
+              <th [style.width.%]="10" class="px-4 py-3 text-right font-medium">Action</th>
             }
           </tr>
         </thead>
@@ -75,17 +112,38 @@
                   <button
                     type="button"
                     class="inline-flex items-center gap-2 rounded-md text-left font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    [attr.aria-label]="(category.expanded ? 'Collapse ' : 'Expand ') + category.label + ' accounts'"
+                    [attr.aria-label]="
+                      (category.expanded ? 'Collapse ' : 'Expand ') + category.label + ' accounts'
+                    "
                     [attr.aria-expanded]="category.expanded"
                     (click)="toggleCategory(category.type)"
                   >
-                    <svg aria-hidden="true" class="size-4 transition-transform" [class.rotate-90]="category.expanded" viewBox="0 0 16 16" fill="none">
-                      <path d="m6 3.5 4.5 4.5L6 12.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+                    <svg
+                      aria-hidden="true"
+                      class="size-4 transition-transform"
+                      [class.rotate-90]="category.expanded"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                    >
+                      <path
+                        d="m6 3.5 4.5 4.5L6 12.5"
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="1.5"
+                      />
                     </svg>
-                    <span>{{ category.label }} accounts <span class="ml-1 text-xs font-normal text-muted">({{ category.accountCount }})</span></span>
+                    <span
+                      >{{ category.label }} accounts
+                      <span class="ml-1 text-xs font-normal text-muted"
+                        >({{ category.accountCount }})</span
+                      ></span
+                    >
                   </button>
                   @if (canManage()) {
-                    <span class="text-xs font-normal text-muted">Drop here to make an account top-level</span>
+                    <span class="text-xs font-normal text-muted"
+                      >Drop here to make an account top-level</span
+                    >
                   }
                 </div>
               </th>
@@ -93,7 +151,9 @@
             @if (category.expanded) {
               @if (category.accountCount === 0) {
                 <tr class="border-b border-border">
-                  <td [attr.colspan]="canManage() ? 6 : 5" class="px-5 py-4 text-sm text-muted">No {{ category.label.toLowerCase() }} accounts yet.</td>
+                  <td [attr.colspan]="canManage() ? 6 : 5" class="px-5 py-4 text-sm text-muted">
+                    No {{ category.label.toLowerCase() }} accounts yet.
+                  </td>
                 </tr>
               } @else {
                 @for (row of category.rows; track row.account.id) {
@@ -107,68 +167,118 @@
                     (dragover)="allowAccountDrop($event, row.account)"
                     (drop)="dropOnAccount($event, row.account)"
                   >
-                  <td class="px-4 py-3">
-                    <div class="flex min-w-0 items-center gap-2" [style.padding-left.px]="row.depth * 24">
-                      @if (canManage()) {
-                        <span
-                          class="grid size-7 shrink-0 cursor-grab place-items-center rounded-md text-muted hover:bg-background active:cursor-grabbing"
-                          [draggable]="!updatingParentId()"
-                          [attr.title]="'Drag ' + row.account.name + ' to change its parent'"
-                          aria-hidden="true"
-                          (dragstart)="startAccountDrag(row.account, $event)"
-                          (dragend)="endAccountDrag()"
-                        >
-                          <svg aria-hidden="true" class="size-4" viewBox="0 0 12 16" fill="currentColor">
-                            <circle cx="4" cy="3" r="1" />
-                            <circle cx="8" cy="3" r="1" />
-                            <circle cx="4" cy="8" r="1" />
-                            <circle cx="8" cy="8" r="1" />
-                            <circle cx="4" cy="13" r="1" />
-                            <circle cx="8" cy="13" r="1" />
-                          </svg>
-                        </span>
-                      }
-                      @if (row.hasChildren) {
+                    <td class="px-4 py-3" data-no-mobile-label>
+                      <span class="hidden text-[11px] font-semibold text-muted max-[1100px]:block"
+                        >Account hierarchy</span
+                      >
+                      <div
+                        class="flex min-w-0 items-center gap-2"
+                        [style.padding-left.px]="row.depth * 24"
+                      >
+                        @if (canManage()) {
+                          <span
+                            class="grid size-7 shrink-0 cursor-grab place-items-center rounded-md text-muted hover:bg-background active:cursor-grabbing"
+                            [draggable]="!updatingParentId()"
+                            [attr.title]="'Drag ' + row.account.name + ' to change its parent'"
+                            aria-hidden="true"
+                            (dragstart)="startAccountDrag(row.account, $event)"
+                            (dragend)="endAccountDrag()"
+                          >
+                            <svg
+                              aria-hidden="true"
+                              class="size-4"
+                              viewBox="0 0 12 16"
+                              fill="currentColor"
+                            >
+                              <circle cx="4" cy="3" r="1" />
+                              <circle cx="8" cy="3" r="1" />
+                              <circle cx="4" cy="8" r="1" />
+                              <circle cx="8" cy="8" r="1" />
+                              <circle cx="4" cy="13" r="1" />
+                              <circle cx="8" cy="13" r="1" />
+                            </svg>
+                          </span>
+                        }
+                        @if (row.hasChildren) {
+                          <button
+                            type="button"
+                            class="grid size-8 shrink-0 place-items-center rounded-lg border border-border text-muted transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                            [attr.aria-label]="
+                              (row.expanded ? 'Collapse ' : 'Expand ') +
+                              row.account.name +
+                              ' account group'
+                            "
+                            [attr.aria-expanded]="row.expanded"
+                            (click)="toggleExpanded(row.account.id)"
+                          >
+                            <svg
+                              aria-hidden="true"
+                              class="size-4 transition-transform"
+                              [class.rotate-90]="row.expanded"
+                              viewBox="0 0 16 16"
+                              fill="none"
+                            >
+                              <path
+                                d="m6 3.5 4.5 4.5L6 12.5"
+                                stroke="currentColor"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="1.5"
+                              />
+                            </svg>
+                          </button>
+                        } @else {
+                          <span class="size-8 shrink-0" aria-hidden="true"></span>
+                        }
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs text-muted">{{ row.account.code }}</span>
+                            @if (row.hasChildren) {
+                              <span
+                                class="rounded-full border border-border px-2 py-0.5 text-[10px] text-muted"
+                                >Group · {{ row.childCount }}</span
+                              >
+                            }
+                          </div>
+                          <p
+                            class="m-0 truncate font-medium"
+                            [class.font-semibold]="row.hasChildren"
+                          >
+                            {{ row.account.name }}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="px-4 py-3 text-muted">
+                      {{ accountTypeLabel(row.account.accountType) }}
+                    </td>
+                    <td class="px-4 py-3 text-muted">
+                      {{ normalBalanceLabel(row.account.normalBalance) }}
+                    </td>
+                    <td class="px-4 py-3">
+                      {{ row.account.allowDirectPosting ? 'Allowed' : 'Disabled' }}
+                    </td>
+                    <td class="px-4 py-3">
+                      <span
+                        class="rounded-full border border-border px-2 py-1 text-[11px]"
+                        [class.text-success]="row.account.isActive"
+                      >
+                        {{ row.account.isActive ? 'Active' : 'Inactive' }}
+                      </span>
+                    </td>
+                    @if (canManage()) {
+                      <td class="px-4 py-3 text-right">
                         <button
                           type="button"
-                          class="grid size-8 shrink-0 place-items-center rounded-lg border border-border text-muted transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                          [attr.aria-label]="(row.expanded ? 'Collapse ' : 'Expand ') + row.account.name + ' account group'"
-                          [attr.aria-expanded]="row.expanded"
-                          (click)="toggleExpanded(row.account.id)"
+                          [disabled]="!!updatingParentId()"
+                          class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-60"
+                          [attr.aria-label]="'Edit ' + row.account.code + ' ' + row.account.name"
+                          (click)="edit(row.account)"
                         >
-                          <svg aria-hidden="true" class="size-4 transition-transform" [class.rotate-90]="row.expanded" viewBox="0 0 16 16" fill="none">
-                            <path d="m6 3.5 4.5 4.5L6 12.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
-                          </svg>
+                          Edit
                         </button>
-                      } @else {
-                        <span class="size-8 shrink-0" aria-hidden="true"></span>
-                      }
-                      <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                          <span class="font-mono text-xs text-muted">{{ row.account.code }}</span>
-                          @if (row.hasChildren) {
-                            <span class="rounded-full border border-border px-2 py-0.5 text-[10px] text-muted">Group · {{ row.childCount }}</span>
-                          }
-                        </div>
-                        <p class="m-0 truncate font-medium" [class.font-semibold]="row.hasChildren">{{ row.account.name }}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="px-4 py-3 text-muted">{{ accountTypeLabel(row.account.accountType) }}</td>
-                  <td class="px-4 py-3 text-muted">{{ normalBalanceLabel(row.account.normalBalance) }}</td>
-                  <td class="px-4 py-3">{{ row.account.allowDirectPosting ? 'Allowed' : 'Disabled' }}</td>
-                  <td class="px-4 py-3">
-                    <span class="rounded-full border border-border px-2 py-1 text-[11px]" [class.text-success]="row.account.isActive">
-                      {{ row.account.isActive ? 'Active' : 'Inactive' }}
-                    </span>
-                  </td>
-                  @if (canManage()) {
-                    <td class="px-4 py-3 text-right">
-                      <button type="button" [disabled]="!!updatingParentId()" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-60" [attr.aria-label]="'Edit ' + row.account.code + ' ' + row.account.name" (click)="edit(row.account)">
-                        Edit
-                      </button>
-                    </td>
-                  }
+                      </td>
+                    }
                   </tr>
                 }
               }
@@ -181,7 +291,11 @@
 </section>
 
 @if (editorOpen()) {
-  <div class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4" role="presentation" (click)="closeEditor()">
+  <div
+    class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4"
+    role="presentation"
+    (click)="closeEditor()"
+  >
     <section
       class="max-h-[calc(100dvh-32px)] w-full max-w-3xl overflow-auto rounded-2xl border border-border bg-surface p-6 text-foreground shadow-sm max-[520px]:p-4"
       role="dialog"
@@ -192,9 +306,15 @@
     >
       <div class="mb-5 flex items-start justify-between gap-4">
         <div>
-          <p class="mb-1 text-xs font-medium uppercase tracking-[.14em] text-primary">Chart of accounts</p>
-          <h2 id="chart-account-editor-title" class="m-0 text-xl font-semibold">{{ editingId() ? 'Edit account' : 'Create account' }}</h2>
-          <p class="mb-0 mt-1 text-sm text-muted">Set account details and choose its parent in the hierarchy.</p>
+          <p class="mb-1 text-xs font-medium uppercase tracking-[.14em] text-primary">
+            Chart of accounts
+          </p>
+          <h2 id="chart-account-editor-title" class="m-0 text-xl font-semibold">
+            {{ editingId() ? 'Edit account' : 'Create account' }}
+          </h2>
+          <p class="mb-0 mt-1 text-sm text-muted">
+            Set account details and choose its parent in the hierarchy.
+          </p>
         </div>
         <button
           type="button"
@@ -209,12 +329,42 @@
       </div>
 
       @if (errorMessage()) {
-        <div class="mb-4 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+        <div
+          class="mb-4 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm"
+          role="alert"
+        >
+          {{ errorMessage() }}
+        </div>
       }
 
-      <form #accountForm="ngForm" class="grid gap-4 sm:grid-cols-[minmax(10rem,.7fr)_minmax(0,1.3fr)]" (ngSubmit)="save(accountForm)">
-        <app-text-field class="min-w-0" id="chart-account-code" name="code" label="Account code" [(ngModel)]="draft.code" required minlength="2" maxlength="30" [disabled]="!!editingId()" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
-        <app-text-field class="min-w-0" id="chart-account-name" name="name" label="Account name" [(ngModel)]="draft.name" required minlength="2" maxlength="150" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
+      <form
+        #accountForm="ngForm"
+        class="grid gap-4 sm:grid-cols-[minmax(10rem,.7fr)_minmax(0,1.3fr)]"
+        (ngSubmit)="save(accountForm)"
+      >
+        <app-text-field
+          class="min-w-0"
+          id="chart-account-code"
+          name="code"
+          label="Account code"
+          [(ngModel)]="draft.code"
+          required
+          minlength="2"
+          maxlength="30"
+          [disabled]="!!editingId()"
+          controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+        />
+        <app-text-field
+          class="min-w-0"
+          id="chart-account-name"
+          name="name"
+          label="Account name"
+          [(ngModel)]="draft.name"
+          required
+          minlength="2"
+          maxlength="150"
+          controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+        />
         <app-select-field
           id="chart-account-type"
           name="accountType"
@@ -241,13 +391,36 @@
           [options]="parentAccountOptions()"
           [(ngModel)]="draft.parentAccountId"
         />
-        <app-checkbox-field class="self-end rounded-xl border border-border px-3 py-2.5" id="allow-direct-posting" name="allowDirectPosting" label="Allow direct posting" [(ngModel)]="draft.allowDirectPosting" />
+        <app-checkbox-field
+          class="self-end rounded-xl border border-border px-3 py-2.5"
+          id="allow-direct-posting"
+          name="allowDirectPosting"
+          label="Allow direct posting"
+          [(ngModel)]="draft.allowDirectPosting"
+        />
         @if (editingId()) {
-          <app-checkbox-field class="self-end rounded-xl border border-border px-3 py-2.5" id="chart-account-active" name="isActive" label="Account is active" [(ngModel)]="draft.isActive" />
+          <app-checkbox-field
+            class="self-end rounded-xl border border-border px-3 py-2.5"
+            id="chart-account-active"
+            name="isActive"
+            label="Account is active"
+            [(ngModel)]="draft.isActive"
+          />
         }
         <div class="flex justify-end gap-2 border-t border-border pt-4 sm:col-span-2">
-          <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium" [disabled]="saving()" (click)="closeEditor()">Cancel</button>
-          <button type="submit" [disabled]="accountForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          <button
+            type="button"
+            class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium"
+            [disabled]="saving()"
+            (click)="closeEditor()"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            [disabled]="accountForm.invalid || saving()"
+            class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+          >
             {{ saving() ? 'Saving…' : editingId() ? 'Save changes' : 'Create account' }}
           </button>
         </div>

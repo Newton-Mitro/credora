@@ -52,81 +52,75 @@
         <div class="mb-4 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ createError() }}</div>
       }
       <form #movementForm="ngForm" (ngSubmit)="submitCreate(movementForm)" class="grid gap-4 md:grid-cols-2">
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Movement type</span>
-          <select name="movementType" [(ngModel)]="movementType" (ngModelChange)="movementTypeChanged($event)" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-            @for (movement of movementTypes; track movement.value) {
-              <option [ngValue]="movement.value">{{ movement.label }}</option>
-            }
-          </select>
-        </label>
+        <app-select-field
+          id="stock-movement-type"
+          name="movementType"
+          label="Movement type"
+          [options]="movementTypes"
+          [(ngModel)]="movementType"
+          (ngModelChange)="movementTypeChanged($event)"
+          required
+          [searchable]="false"
+        />
         @if (movementType === InventoryStockMovementType.SupplierReceipt) {
-          <label class="grid gap-1.5 text-sm md:col-span-2">
-            <span class="font-medium">Purchase order <span class="text-muted">(optional)</span></span>
-            <select name="purchaseOrderLineId" [(ngModel)]="purchaseOrderLineId" (ngModelChange)="purchaseOrderLineChanged($event)" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-              <option value="">Direct receipt without purchase order</option>
-              @for (line of openPurchaseOrderLines(); track line.purchaseOrderLineId) {
-                <option [value]="line.purchaseOrderLineId">
-                  {{ line.purchaseOrderReference }} · {{ line.itemCode }} · {{ line.remainingQuantity }} {{ line.unitCode }} remaining
-                </option>
-              }
-            </select>
-          </label>
+          <app-select-field
+            class="md:col-span-2"
+            id="stock-purchase-order-line"
+            name="purchaseOrderLineId"
+            label="Purchase order (optional)"
+            [options]="purchaseOrderLineOptions()"
+            [(ngModel)]="purchaseOrderLineId"
+            (ngModelChange)="purchaseOrderLineChanged($event)"
+            [searchable]="openPurchaseOrderLines().length > 5"
+          />
         }
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Item *</span>
-          <select name="inventoryItemId" [(ngModel)]="inventoryItemId" [disabled]="!!purchaseOrderLineId" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-            <option value="">Select an item</option>
-            @for (item of items(); track item.id) {
-              <option [value]="item.id">{{ item.code }} · {{ item.name }} ({{ item.unitCode }})</option>
-            }
-          </select>
-        </label>
+        <app-select-field
+          id="stock-inventory-item"
+          name="inventoryItemId"
+          label="Item"
+          [options]="inventoryItemOptions()"
+          [(ngModel)]="inventoryItemId"
+          [disabled]="!!purchaseOrderLineId"
+          required
+          placeholder="Select an item"
+        />
         @if (isSourceRequired(movementType)) {
-          <label class="grid gap-1.5 text-sm">
-            <span class="font-medium">Source location *</span>
-            <select name="sourceLocationId" [(ngModel)]="sourceLocationId" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-              <option value="">Select source</option>
-              @for (location of locations(); track location.id) {
-                <option [value]="location.id">{{ location.code }} · {{ location.name }}</option>
-              }
-            </select>
-          </label>
+          <app-select-field
+            id="stock-source-location"
+            name="sourceLocationId"
+            label="Source location"
+            [options]="locationOptions()"
+            [(ngModel)]="sourceLocationId"
+            required
+            placeholder="Select source"
+          />
         }
         @if (isDestinationRequired(movementType)) {
-          <label class="grid gap-1.5 text-sm">
-            <span class="font-medium">Destination location *</span>
-            <select name="destinationLocationId" [(ngModel)]="destinationLocationId" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-              <option value="">Select destination</option>
-              @for (location of locations(); track location.id) {
-                <option [value]="location.id">{{ location.code }} · {{ location.name }}</option>
-              }
-            </select>
-          </label>
+          <app-select-field
+            id="stock-destination-location"
+            name="destinationLocationId"
+            label="Destination location"
+            [options]="locationOptions()"
+            [(ngModel)]="destinationLocationId"
+            required
+            placeholder="Select destination"
+          />
         }
         @if (isSupplierRequired(movementType)) {
-          <label class="grid gap-1.5 text-sm">
-            <span class="font-medium">Supplier *</span>
-            <select name="supplierId" [(ngModel)]="supplierId" [disabled]="!!purchaseOrderLineId" required class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-              <option value="">Select supplier</option>
-              @for (supplier of suppliers(); track supplier.id) {
-                <option [value]="supplier.id">{{ supplier.code }} · {{ supplier.name }}</option>
-              }
-            </select>
-          </label>
+          <app-select-field
+            id="stock-supplier"
+            name="supplierId"
+            label="Supplier"
+            [options]="supplierOptions()"
+            [(ngModel)]="supplierId"
+            [disabled]="!!purchaseOrderLineId"
+            required
+            placeholder="Select supplier"
+          />
         }
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">Quantity *</span>
-          <input name="quantity" [(ngModel)]="quantity" required pattern="^[0-9]+(?:\.[0-9]{1,4})?$" maxlength="19" inputmode="decimal" placeholder="0.00" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-        </label>
-        <label class="grid gap-1.5 text-sm">
-          <span class="font-medium">External reference <span class="text-muted">(optional)</span></span>
-          <input name="externalReference" [(ngModel)]="externalReference" maxlength="200" placeholder="Supplier document or return reference" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground">
-        </label>
-        <label class="grid gap-1.5 text-sm md:col-span-2">
-          <span class="font-medium">Notes {{ requiresReason(movementType) ? '*' : '(optional)' }}</span>
-          <textarea name="notes" [(ngModel)]="notes" [required]="requiresReason(movementType)" maxlength="500" rows="3" placeholder="Explain the movement or adjustment" class="rounded-xl border border-border bg-background px-3 py-2.5 text-foreground"></textarea>
-        </label>
+        <app-text-field id="stock-quantity" name="quantity" label="Quantity" [(ngModel)]="quantity" required pattern="^[0-9]+(?:\.[0-9]{1,4})?$" maxlength="19" inputMode="decimal" placeholder="0.00" />
+        <app-text-field id="stock-external-reference" name="externalReference" label="External reference (optional)" [(ngModel)]="externalReference" maxlength="200" placeholder="Supplier document or return reference" />
+        <app-textarea-field class="md:col-span-2" id="stock-notes" name="notes" [label]="'Notes ' + (requiresReason(movementType) ? '*' : '(optional)')" [(ngModel)]="notes" [required]="requiresReason(movementType)" maxlength="500" [rows]="3" placeholder="Explain the movement or adjustment" />
         <div class="flex flex-wrap justify-end gap-2 md:col-span-2">
           <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium" (click)="showForm.set(false)">Cancel</button>
           <button type="submit" [disabled]="movementForm.invalid || isSaving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">
