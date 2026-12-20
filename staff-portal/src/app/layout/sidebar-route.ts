@@ -36,7 +36,6 @@ export type SidebarRouteItem =
   | 'hr-salary-structures'
   | 'hr-payroll'
   | 'hr-leave'
-  | 'notification-templates'
   | 'notification-delivery'
   | 'staff-invitations'
   | 'staff-roles'
@@ -86,7 +85,6 @@ const resourceRoutes: Partial<Record<SidebarRouteItem, string>> = {
   'inventory-stock': '/inventory/stock',
   'inventory-purchase-orders': '/inventory/purchase-orders',
   'hr-employees': '/hr/employees',
-  'notification-templates': '/notifications/templates',
   'notification-delivery': '/notifications/delivery',
 };
 

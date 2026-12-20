@@ -42,7 +42,6 @@ export class NotificationEnqueuePageComponent {
     this.saving.set(true);
     this.error.set(null);
     this.api.enqueue({
-      templateId: null,
       ...this.draft,
       idempotencyKey: crypto.randomUUID(),
     }).pipe(finalize(() => this.saving.set(false))).subscribe({

@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import {
@@ -7,7 +7,6 @@ import {
   NotificationDeliveryAttempt,
   NotificationMessage,
   NotificationsApiService,
-  NotificationTemplate,
 } from './notifications-api.service';
 
 @Component({
@@ -18,8 +17,6 @@ import {
 export class NotificationsPageComponent {
   private readonly auth = inject(AuthService);
   private readonly api = inject(NotificationsApiService);
-  private readonly route = inject(ActivatedRoute);
-  protected readonly templates = signal<NotificationTemplate[]>([]);
   protected readonly messages = signal<NotificationMessage[]>([]);
   protected readonly attemptsByMessage = signal<Record<string, NotificationDeliveryAttempt[]>>({});
   protected readonly expandedMessageId = signal<string | null>(null);
@@ -27,10 +24,6 @@ export class NotificationsPageComponent {
   protected readonly attemptErrors = signal<Record<string, string>>({});
   protected readonly retryingMessageId = signal<string | null>(null);
   protected readonly resolvingMessageId = signal<string | null>(null);
-  protected readonly activeSection = signal<'templates' | 'messages'>('templates');
-  protected readonly pageTitle = computed(() =>
-    this.activeSection() === 'templates' ? 'Notification templates' : 'Delivery log',
-  );
   protected readonly error = signal<string | null>(null);
   protected readonly success = signal<string | null>(null);
   protected readonly canManage = computed(() =>
@@ -45,18 +38,12 @@ export class NotificationsPageComponent {
     { value: NotificationChannel.Push, label: 'Push' },
   ];
   constructor() {
-    if (this.route.snapshot.data['section'] === 'messages') {
-      this.activeSection.set('messages');
-    }
     const successMessage = window.history.state?.successMessage;
     if (typeof successMessage === 'string') this.success.set(successMessage);
     effect(() => {
       const organizationId = this.auth.activeOrganizationId();
       if (organizationId && this.canRead()) this.load();
-      else {
-        this.templates.set([]);
-        this.messages.set([]);
-      }
+      else this.messages.set([]);
     });
   }
 
@@ -124,17 +111,10 @@ export class NotificationsPageComponent {
   }
 
   private load(): void {
-    if (this.activeSection() === 'templates') {
-      this.api.templates().subscribe({
-        next: (templates) => this.templates.set(templates),
-        error: (error) => this.error.set(this.describeError(error)),
-      });
-    } else {
-      this.api.messages().subscribe({
-        next: (messages) => this.messages.set(messages),
-        error: (error) => this.error.set(this.describeError(error)),
-      });
-    }
+    this.api.messages().subscribe({
+      next: (messages) => this.messages.set(messages),
+      error: (error) => this.error.set(this.describeError(error)),
+    });
   }
 
   private replaceMessage(updated: NotificationMessage): void {

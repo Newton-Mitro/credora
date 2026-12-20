@@ -121,7 +121,6 @@ public sealed class NotificationRetryTests
 
         var result = await new NotificationsController(db, actor, actor).Enqueue(
             new EnqueueNotificationRequest(
-                null,
                 NotificationChannel.Sms,
                 "recipient@example.test",
                 "Subject",

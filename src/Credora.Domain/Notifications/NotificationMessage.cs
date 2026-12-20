@@ -2,9 +2,15 @@ using Credora.Domain.Common;
 
 namespace Credora.Domain.Notifications;
 
+public enum NotificationChannel
+{
+    Email,
+    Sms,
+    Push
+}
+
 public sealed class NotificationMessage : OrganizationScopedEntity
 {
-    public Guid? TemplateId { get; set; }
     public NotificationChannel Channel { get; set; }
     public string Recipient { get; set; } = string.Empty;
     public string Subject { get; set; } = string.Empty;

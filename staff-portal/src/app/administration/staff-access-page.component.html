@@ -452,9 +452,8 @@
                             @for (permission of group.permissions; track permission.code) {
                               <app-checkbox-field
                                 class="block h-full rounded-xl border border-border bg-surface p-3 transition hover:border-primary/30 hover:bg-accent/30"
-                                [class.border-primary]="editingRolePermissions().includes(permission.code)"
+                                [class.border-primary/40]="editingRolePermissions().includes(permission.code)"
                                 [class.bg-accent]="editingRolePermissions().includes(permission.code)"
-                                [class.ring-1]="editingRolePermissions().includes(permission.code)"
                                 [id]="'edit-role-permission-' + permission.code"
                                 [name]="'edit-permission-' + permission.code"
                                 [label]="permission.label"

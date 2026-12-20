@@ -8,16 +8,6 @@ export enum NotificationChannel {
   Push = 2,
 }
 
-export interface NotificationTemplate {
-  id: string;
-  code: string;
-  name: string;
-  channel: NotificationChannel;
-  subject: string;
-  body: string;
-  isActive: boolean;
-}
-
 export interface NotificationMessage {
   id: string;
   channel: NotificationChannel;
@@ -49,26 +39,11 @@ export class NotificationsApiService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = '/api/v1/notifications';
 
-  templates(): Observable<NotificationTemplate[]> {
-    return this.http.get<NotificationTemplate[]>(`${this.baseUrl}/templates`);
-  }
-
-  createTemplate(payload: {
-    code: string;
-    name: string;
-    channel: NotificationChannel;
-    subject: string;
-    body: string;
-  }): Observable<NotificationTemplate> {
-    return this.http.post<NotificationTemplate>(`${this.baseUrl}/templates`, payload);
-  }
-
   messages(): Observable<NotificationMessage[]> {
     return this.http.get<NotificationMessage[]>(`${this.baseUrl}/messages`);
   }
 
   enqueue(payload: {
-    templateId: string | null;
     channel: NotificationChannel;
     recipient: string;
     subject: string;

@@ -24,9 +24,5 @@ public sealed class NotificationMessageConfiguration : IEntityTypeConfiguration<
         builder.HasOne<OrganizationEntity>().WithMany()
             .HasForeignKey(x => x.OrganizationId)
             .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<NotificationTemplate>().WithMany()
-            .HasForeignKey(x => new { x.TemplateId, x.OrganizationId })
-            .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
-            .OnDelete(DeleteBehavior.Restrict);
     }
 }

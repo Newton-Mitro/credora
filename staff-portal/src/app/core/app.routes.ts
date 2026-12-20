@@ -491,21 +491,19 @@ export const routes: Routes = [
       {
         path: 'notifications',
         children: [
-          { path: '', redirectTo: 'templates', pathMatch: 'full' },
+          { path: '', redirectTo: 'delivery', pathMatch: 'full' },
           {
             path: 'templates',
             children: [
               {
                 path: '',
                 pathMatch: 'full',
-                loadComponent: () => import('../notifications/notifications-page.component')
-                  .then((component) => component.NotificationsPageComponent),
-                data: { section: 'templates' },
+                redirectTo: '/notifications/delivery',
               },
               {
                 path: 'create',
-                loadComponent: () => import('../notifications/notification-template-create-page.component')
-                  .then((component) => component.NotificationTemplateCreatePageComponent),
+                pathMatch: 'full',
+                redirectTo: '/notifications/delivery',
               },
             ],
           },
@@ -517,7 +515,6 @@ export const routes: Routes = [
                 pathMatch: 'full',
                 loadComponent: () => import('../notifications/notifications-page.component')
                   .then((component) => component.NotificationsPageComponent),
-                data: { section: 'messages' },
               },
               {
                 path: 'create',

@@ -129,7 +129,7 @@ export class ThemeService {
       light: {
         background: '#f2f6f9', foreground: '#182631', primary: '#176481',
         secondary: '#e5a84b', accent: '#d9edf3', surface: '#ffffff',
-        muted: '#6f838e', border: '#dce6eb', success: '#23806b',
+        muted: '#6f838e', border: '#c2cacf', success: '#23806b',
         sidebarBackground: '#176481', sidebarForeground: '#ffffff',
       },
       dark: {

@@ -2,17 +2,10 @@
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
       <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">Communications</p>
-      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">{{ pageTitle() }}</h1>
-      <p class="mb-0 mt-2 text-sm leading-6 text-muted">
-        {{ activeSection() === 'templates' ? 'Manage organization notification templates.' : 'Review notification delivery activity.' }}
-      </p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Delivery log</h1>
+      <p class="mb-0 mt-2 text-sm leading-6 text-muted">Review notification delivery activity.</p>
     </div>
-    @if (activeSection() === 'templates' && canManage()) {
-      <a routerLink="/notifications/templates/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90">
-        Create template
-      </a>
-    }
-    @if (activeSection() === 'messages' && canManage()) {
+    @if (canManage()) {
       <a routerLink="/notifications/delivery/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90">
         Queue notification
       </a>
@@ -22,17 +15,7 @@
   @if (error()) { <div class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{{ error() }}</div> }
   @if (success()) { <div class="rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">{{ success() }}</div> }
 
-  @if (activeSection() === 'templates') {
-    <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
-      <table class="w-full text-left text-sm">
-        <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Code</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Channel</th><th class="px-4 py-3">Status</th></tr></thead>
-        <tbody>@for (template of templates(); track template.id) { <tr class="border-b border-border/60"><td class="px-4 py-3 font-semibold">{{ template.code }}</td><td class="px-4 py-3">{{ template.name }}</td><td class="px-4 py-3">{{ channelLabel(template.channel) }}</td><td class="px-4 py-3">{{ template.isActive ? 'Active' : 'Inactive' }}</td></tr> } @empty { <tr><td class="px-4 py-6 text-muted" colspan="4">No notification templates configured.</td></tr> }</tbody>
-      </table>
-    </div>
-  }
-
-  @if (activeSection() === 'messages') {
-    <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
+  <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
       <table class="w-full text-left text-sm">
         <thead class="border-b border-border text-xs uppercase text-muted">
           <tr><th class="px-4 py-3">Recipient</th><th class="px-4 py-3">Channel</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Attempts</th><th class="px-4 py-3">Next attempt</th><th class="px-4 py-3">Delivery result</th><th class="px-4 py-3">Actions</th></tr>
@@ -114,6 +97,5 @@
           }
         </tbody>
       </table>
-    </div>
-  }
+  </div>
 </section>

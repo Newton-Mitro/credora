@@ -41,7 +41,6 @@ const pageMeta: { path: string; meta: PageMeta }[] = [
   { path: '/hr/payroll', meta: { title: 'Payroll', icon: 'moneyTransfer' } },
   { path: '/hr/leave', meta: { title: 'Employee leave', icon: 'calendar' } },
   { path: '/hr', meta: { title: 'HR & payroll', icon: 'peopleGroup' } },
-  { path: '/notifications/templates', meta: { title: 'Notification templates', icon: 'bell', createTitle: 'Create notification template' } },
   { path: '/notifications/delivery', meta: { title: 'Delivery log', icon: 'bell', createTitle: 'Queue notification' } },
   { path: '/reports', meta: { title: 'Reports', icon: 'chartColumn' } },
   { path: '/audit', meta: { title: 'Audit log', icon: 'clock' } },

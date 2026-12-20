@@ -112,7 +112,6 @@ public sealed class CredoraDbContext(
     public DbSet<EmployeeLeaveRequestYearAllocation> EmployeeLeaveRequestYearAllocations =>
         Set<EmployeeLeaveRequestYearAllocation>();
     public DbSet<MemberPortalAccount> MemberPortalAccounts => Set<MemberPortalAccount>();
-    public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();
     public DbSet<NotificationMessage> NotificationMessages => Set<NotificationMessage>();
     public DbSet<NotificationDeliveryAttempt> NotificationDeliveryAttempts => Set<NotificationDeliveryAttempt>();
 
@@ -324,8 +323,6 @@ public sealed class CredoraDbContext(
         modelBuilder.Entity<PayrollRun>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<PayrollRunSalaryLine>().HasQueryFilter(x =>
-            x.OrganizationId == organizationContext.OrganizationId);
-        modelBuilder.Entity<NotificationTemplate>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<NotificationMessage>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);

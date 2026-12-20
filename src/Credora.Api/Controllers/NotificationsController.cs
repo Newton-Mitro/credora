@@ -18,48 +18,6 @@ public sealed class NotificationsController(
     IOrganizationContext organization,
     ICurrentActorContext actor) : ControllerBase
 {
-    [HttpGet("templates")]
-    [Authorize(Policy = PermissionCodes.NotificationsAccess)]
-    public async Task<ActionResult<IReadOnlyList<NotificationTemplate>>> GetTemplates(CancellationToken cancellationToken)
-    {
-        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
-        return Ok(await db.NotificationTemplates.AsNoTracking()
-            .OrderBy(x => x.Name)
-            .ToListAsync(cancellationToken));
-    }
-
-    [HttpPost("templates")]
-    [Authorize(Policy = PermissionCodes.NotificationsManage)]
-    public async Task<ActionResult<NotificationTemplate>> CreateTemplate(
-        CreateNotificationTemplateRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
-        var code = request.Code.Trim().ToUpperInvariant();
-        var name = request.Name.Trim();
-        var subject = request.Subject.Trim();
-        var body = request.Body.Trim();
-        if (code.Length is < 2 or > 50 || name.Length is < 2 or > 200 ||
-            subject.Length is < 1 or > 200 || body.Length is < 1 or > 4000 ||
-            request.Channel != NotificationChannel.Email)
-            return BadRequest("Enter valid template fields. Email is the only supported notification channel.");
-        if (await db.NotificationTemplates.AnyAsync(x => x.Code == code, cancellationToken))
-            return Conflict("A notification template with this code already exists in the organization.");
-
-        var template = new NotificationTemplate
-        {
-            OrganizationId = organization.OrganizationId.Value,
-            Code = code,
-            Name = name,
-            Channel = request.Channel,
-            Subject = subject,
-            Body = body
-        };
-        db.NotificationTemplates.Add(template);
-        await db.SaveChangesAsync(cancellationToken);
-        return Ok(template);
-    }
-
     [HttpGet("messages")]
     [Authorize(Policy = PermissionCodes.NotificationsAccess)]
     public async Task<ActionResult<IReadOnlyList<NotificationMessage>>> GetMessages(CancellationToken cancellationToken)
@@ -91,21 +49,9 @@ public sealed class NotificationsController(
             .SingleOrDefaultAsync(x => x.IdempotencyKey == request.IdempotencyKey, cancellationToken);
         if (existing is not null) return Ok(existing);
 
-        if (request.TemplateId.HasValue)
-        {
-            var template = await db.NotificationTemplates.AsNoTracking()
-                .SingleOrDefaultAsync(
-                    x => x.Id == request.TemplateId.Value && x.IsActive,
-                    cancellationToken);
-            if (template is null) return NotFound("The notification template was not found.");
-            if (template.Channel != request.Channel)
-                return BadRequest("The template channel must match the notification channel.");
-        }
-
         var message = new NotificationMessage
         {
             OrganizationId = organization.OrganizationId.Value,
-            TemplateId = request.TemplateId,
             Channel = request.Channel,
             Recipient = request.Recipient.Trim(),
             Subject = request.Subject.Trim(),

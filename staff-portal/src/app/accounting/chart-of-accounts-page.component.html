@@ -80,7 +80,7 @@
   } @else {
     <div class="table-responsive relative w-full min-w-0 max-w-full">
       <table class="w-full border-collapse text-left text-sm">
-        <thead class="bg-background/70 text-xs text-muted">
+        <thead class="bg-accent/30 text-xs text-muted">
           <tr>
             <th [style.width.%]="canManage() ? 38 : 44" class="px-4 py-3 font-medium">
               Account hierarchy
@@ -101,7 +101,7 @@
         <tbody>
           @for (category of accountGroups(); track category.type) {
             <tr
-              class="border-t border-border bg-background/70 transition-colors"
+              class="border-t border-border bg-accent/35 transition-colors"
               [class.bg-primary/10]="dropTargetId() === 'category:' + category.type"
               (dragover)="allowCategoryDrop($event, category.type)"
               (dragleave)="clearDropTarget('category:' + category.type)"
@@ -159,7 +159,7 @@
                 @for (row of category.rows; track row.account.id) {
                   <tr
                     class="border-t border-border transition-colors hover:bg-background/40"
-                    [class.bg-background/30]="row.depth === 0"
+                    [class.bg-accent/20]="row.depth === 0"
                     [class.opacity-50]="draggedAccountId() === row.account.id"
                     [class.ring-2]="dropTargetId() === 'account:' + row.account.id"
                     [class.ring-inset]="dropTargetId() === 'account:' + row.account.id"
@@ -255,13 +255,22 @@
                     <td class="px-4 py-3 text-muted">
                       {{ normalBalanceLabel(row.account.normalBalance) }}
                     </td>
-                    <td class="px-4 py-3">
+                    <td
+                      class="px-4 py-3"
+                      [class.text-success]="row.account.allowDirectPosting"
+                      [class.text-muted]="!row.account.allowDirectPosting"
+                    >
                       {{ row.account.allowDirectPosting ? 'Allowed' : 'Disabled' }}
                     </td>
                     <td class="px-4 py-3">
                       <span
-                        class="rounded-full border border-border px-2 py-1 text-[11px]"
+                        class="rounded-full border px-2 py-1 text-[11px] font-medium"
+                        [class.border-success/30]="row.account.isActive"
+                        [class.bg-success/10]="row.account.isActive"
                         [class.text-success]="row.account.isActive"
+                        [class.border-border]="!row.account.isActive"
+                        [class.bg-background]="!row.account.isActive"
+                        [class.text-muted]="!row.account.isActive"
                       >
                         {{ row.account.isActive ? 'Active' : 'Inactive' }}
                       </span>

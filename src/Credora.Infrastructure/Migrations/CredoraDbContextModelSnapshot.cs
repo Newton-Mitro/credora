@@ -4647,9 +4647,6 @@ namespace Credora.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<Guid?>("TemplateId")
-                        .HasColumnType("uuid");
-
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -4661,68 +4658,9 @@ namespace Credora.Infrastructure.Migrations
                     b.HasIndex("OrganizationId", "IdempotencyKey")
                         .IsUnique();
 
-                    b.HasIndex("TemplateId", "OrganizationId");
-
                     b.HasIndex("OrganizationId", "Status", "NextAttemptAt");
 
                     b.ToTable("notification_messages", (string)null);
-                });
-
-            modelBuilder.Entity("Credora.Domain.Notifications.NotificationTemplate", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Body")
-                        .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)");
-
-                    b.Property<string>("Channel")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("CreatedById")
-                        .HasColumnType("uuid");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<Guid>("OrganizationId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Subject")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<DateTimeOffset?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("UpdatedById")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("OrganizationId", "Code")
-                        .IsUnique();
-
-                    b.ToTable("notification_templates", (string)null);
                 });
 
             modelBuilder.Entity("Credora.Domain.Organizations.Branch", b =>
@@ -7078,21 +7016,6 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("Credora.Domain.Notifications.NotificationMessage", b =>
-                {
-                    b.HasOne("Credora.Domain.Organizations.Organization", null)
-                        .WithMany()
-                        .HasForeignKey("OrganizationId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Credora.Domain.Notifications.NotificationTemplate", null)
-                        .WithMany()
-                        .HasForeignKey("TemplateId", "OrganizationId")
-                        .HasPrincipalKey("Id", "OrganizationId")
-                        .OnDelete(DeleteBehavior.Restrict);
-                });
-
-            modelBuilder.Entity("Credora.Domain.Notifications.NotificationTemplate", b =>
                 {
                     b.HasOne("Credora.Domain.Organizations.Organization", null)
                         .WithMany()
