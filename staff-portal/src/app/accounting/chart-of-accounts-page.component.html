@@ -6,7 +6,7 @@
       <p class="mb-0 mt-2 text-sm text-muted">Manage the account tree and posting eligibility. Change an account’s parent from its dropdown.</p>
     </div>
     @if (canManage()) {
-      <button type="button" [disabled]="!!updatingParentId()" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60" (click)="openCreate()">
+      <button type="button" [disabled]="!!updatingParentId()" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-60" (click)="openCreate()">
         <app-icon name="plus" />
         Create account
       </button>
@@ -183,7 +183,7 @@
 @if (editorOpen()) {
   <div class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4" role="presentation" (click)="closeEditor()">
     <section
-      class="max-h-[calc(100dvh-32px)] w-full max-w-3xl overflow-auto rounded-2xl border border-border bg-surface p-6 text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_28%)] max-[520px]:p-4"
+      class="max-h-[calc(100dvh-32px)] w-full max-w-3xl overflow-auto rounded-2xl border border-border bg-surface p-6 text-foreground shadow-sm max-[520px]:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="chart-account-editor-title"
@@ -247,7 +247,7 @@
         }
         <div class="flex justify-end gap-2 border-t border-border pt-4 sm:col-span-2">
           <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium" [disabled]="saving()" (click)="closeEditor()">Cancel</button>
-          <button type="submit" [disabled]="accountForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+          <button type="submit" [disabled]="accountForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
             {{ saving() ? 'Saving…' : editingId() ? 'Save changes' : 'Create account' }}
           </button>
         </div>

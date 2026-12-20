@@ -31,7 +31,7 @@
       </label>
       <div class="flex justify-end gap-2 border-t border-border pt-4 sm:col-span-2">
         <a routerLink="/branches/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
-        <button type="submit" [disabled]="branchForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50">{{ saving() ? 'Updating…' : 'Update branch' }}</button>
+        <button type="submit" [disabled]="branchForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{{ saving() ? 'Updating…' : 'Update branch' }}</button>
       </div>
     </form>
   </section>

@@ -1,90 +1,172 @@
-<section class="mb-6">
-  <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Account</p>
-  <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">My profile</h1>
-  <p class="mb-0 mt-2 text-sm text-muted">Review your staff account details and update your password.</p>
+<section class="mb-8 flex flex-wrap items-end justify-between gap-5">
+  <div>
+    <p class="mb-2 text-xs font-semibold uppercase tracking-[.16em] text-primary">Account settings</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight text-foreground max-[600px]:text-2xl">My profile</h1>
+    <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">Manage the personal details and security settings attached to your staff account.</p>
+  </div>
+  <span class="inline-flex items-center gap-2 rounded-full border border-success/25 bg-success/10 px-3 py-1.5 text-xs font-semibold text-success">
+    <span class="size-1.5 rounded-full bg-success"></span>
+    {{ accountType() }}
+  </span>
 </section>
 
-<div class="grid max-w-5xl gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-7">
-    <div class="mb-6 flex items-center gap-4">
-      <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent text-xl text-primary"><app-icon name="addressCard" /></span>
-      <div class="min-w-0">
-        <h2 class="m-0 text-lg font-semibold">Account details</h2>
-        <p class="mb-0 mt-1 text-sm text-muted">Your identity and access are managed by your organization.</p>
-      </div>
-    </div>
-
-    @if (auth.currentUser(); as user) {
-      <dl class="m-0 grid gap-4">
-        <div class="border-b border-border pb-3">
-          <dt class="text-xs font-medium uppercase tracking-wide text-muted">Full name</dt>
-          <dd class="mb-0 mt-1 break-words text-sm font-medium">{{ user.displayName }}</dd>
-        </div>
-        <div class="border-b border-border pb-3">
-          <dt class="text-xs font-medium uppercase tracking-wide text-muted">Email address</dt>
-          <dd class="mb-0 mt-1 break-all text-sm font-medium">{{ user.email }}</dd>
-        </div>
-        <div class="border-b border-border pb-3">
-          <dt class="text-xs font-medium uppercase tracking-wide text-muted">Account type</dt>
-          <dd class="mb-0 mt-1 text-sm font-medium">{{ accountType() }}</dd>
-        </div>
-        @if (user.organizations.length > 0) {
-          <div>
-            <dt class="text-xs font-medium uppercase tracking-wide text-muted">Organization access</dt>
-            <dd class="mb-0 mt-2 grid gap-2">
-              @for (organization of user.organizations; track organization.id) {
-                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2.5">
-                  <span class="text-sm font-medium">{{ organization.name }}</span>
-                  <span class="rounded-full bg-accent px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">{{ organization.roleCode }}</span>
-                </div>
-              }
-            </dd>
+@if (auth.currentUser(); as user) {
+  <div class="grid max-w-7xl items-start gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,.8fr)]">
+    <div class="grid min-w-0 gap-6">
+      <section class="relative isolate overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-surface via-surface to-accent/70 p-5 shadow-sm sm:p-8">
+        <div class="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-primary/5 blur-3xl"></div>
+        <div class="pointer-events-none absolute -bottom-28 left-1/3 size-56 rounded-full bg-secondary/10 blur-3xl"></div>
+        <div class="relative flex flex-wrap items-center gap-5 sm:gap-7">
+          <div class="relative grid size-24 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-primary/75 p-1 shadow-sm shadow-primary/20 sm:size-28">
+            @if (auth.profilePhotoUrl(); as photoUrl) {
+              <img [src]="photoUrl" alt="Your profile photo" class="size-full rounded-full border-4 border-surface object-cover" />
+            } @else {
+              <span class="grid size-full place-items-center rounded-full border-4 border-surface bg-accent text-3xl font-bold text-primary">
+                {{ user.displayName.slice(0, 1).toUpperCase() }}
+              </span>
+            }
           </div>
-        }
-      </dl>
-    }
-  </section>
+          <div class="min-w-0 flex-1">
+            <p class="mb-1 text-xs font-semibold uppercase tracking-[.12em] text-muted">Your staff account</p>
+            <h2 class="m-0 break-words text-2xl font-semibold tracking-tight text-foreground">{{ user.displayName }}</h2>
+            <p class="mb-0 mt-1 break-all text-sm text-muted">{{ user.email }}</p>
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              <label for="profile-photo-file" class="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-sm">
+                <app-icon name="user" />
+                {{ savingPhoto() ? 'Uploading…' : auth.profilePhotoUrl() ? 'Change photo' : 'Add photo' }}
+              </label>
+              <input
+                id="profile-photo-file"
+                class="sr-only"
+                type="file"
+                accept="image/jpeg,image/png"
+                [disabled]="savingPhoto()"
+                (change)="onPhotoSelected($event)"
+              />
+              @if (auth.profilePhotoUrl()) {
+                <button type="button" class="min-h-10 rounded-xl border border-border bg-surface/80 px-4 py-2 text-sm font-semibold text-foreground transition hover:border-secondary/40 hover:bg-secondary/10" [disabled]="savingPhoto()" (click)="deletePhoto()">Remove photo</button>
+              }
+            </div>
+            <p class="mb-0 mt-2 text-xs text-muted">JPEG or PNG · Maximum 3 MiB</p>
+          </div>
+        </div>
+      </section>
 
-  <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-7">
-    <div class="mb-5 flex items-center gap-4">
-      <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent text-xl text-primary"><app-icon name="lock" /></span>
-      <div>
-        <h2 class="m-0 text-lg font-semibold">Change password</h2>
-        <p class="mb-0 mt-1 text-sm text-muted">You’ll sign in again with your new password after it is changed.</p>
-      </div>
+      @if (profileError() || auth.profilePhotoError()) {
+        <div class="rounded-2xl border border-secondary/40 bg-secondary/10 px-4 py-3 text-sm text-foreground" role="alert">
+          {{ profileError() ?? auth.profilePhotoError() }}
+        </div>
+      }
+
+      <section class="rounded-3xl border border-border bg-surface p-5 shadow-sm sm:p-7">
+        <div class="mb-6 flex items-start gap-4">
+          <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent text-lg text-primary"><app-icon name="addressCard" /></span>
+          <div>
+            <h2 class="m-0 text-lg font-semibold">Personal information</h2>
+            <p class="mb-0 mt-1 text-sm text-muted">Keep the name shown to your organization up to date.</p>
+          </div>
+        </div>
+        <form class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end" [formGroup]="profileForm" (ngSubmit)="updateProfile()">
+          <app-text-field id="profile-display-name" label="Full name" autocomplete="name" formControlName="displayName" controlClass="bg-background" />
+          <button type="submit" class="min-h-11 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-sm disabled:translate-y-0 disabled:opacity-50" [disabled]="savingProfile()">
+            {{ savingProfile() ? 'Saving…' : 'Save name' }}
+          </button>
+        </form>
+      </section>
+
+      <section class="rounded-3xl border border-border bg-surface p-5 shadow-sm sm:p-7">
+        <div class="mb-6 flex items-start gap-4">
+          <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent text-lg text-primary"><app-icon name="envelope" /></span>
+          <div>
+            <h2 class="m-0 text-lg font-semibold">Email address</h2>
+            <p class="mb-0 mt-1 break-all text-sm text-muted">Current: {{ user.email }}</p>
+          </div>
+        </div>
+        @if (emailMessage()) {
+          <p class="mb-5 rounded-2xl border border-success/25 bg-success/10 px-4 py-3 text-sm leading-6 text-foreground" role="status">{{ emailMessage() }}</p>
+        }
+        <form class="grid gap-4" [formGroup]="emailForm" (ngSubmit)="requestEmailChange()">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <app-text-field id="profile-new-email" label="New email address" type="email" autocomplete="email" formControlName="email" controlClass="bg-background" />
+            <app-text-field id="profile-email-password" label="Confirm with your password" type="password" autocomplete="current-password" formControlName="currentPassword" controlClass="bg-background" />
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
+            <p class="m-0 max-w-lg text-xs leading-5 text-muted">We’ll send a verification link to the new address. Your current email stays active until you confirm it.</p>
+            <button type="submit" class="min-h-11 rounded-xl border border-primary px-5 py-2.5 text-sm font-semibold text-primary transition hover:bg-accent disabled:opacity-50" [disabled]="requestingEmailChange()">
+              {{ requestingEmailChange() ? 'Sending link…' : 'Verify new email' }}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      @if (user.organizations.length > 0) {
+        <section class="rounded-3xl border border-border bg-surface p-5 shadow-sm sm:p-7">
+          <div class="mb-5">
+            <p class="mb-1 text-xs font-semibold uppercase tracking-[.12em] text-primary">Access</p>
+            <h2 class="m-0 text-lg font-semibold">Your organizations</h2>
+          </div>
+          <div class="grid gap-3 sm:grid-cols-2">
+            @for (organization of user.organizations; track organization.id) {
+              <div class="rounded-2xl border border-border bg-background/70 p-4">
+                <p class="m-0 truncate text-sm font-semibold text-foreground">{{ organization.name }}</p>
+                <p class="mb-0 mt-2 text-xs leading-5 text-muted">{{ organization.roleCodes?.join(', ') || organization.roleCode }}</p>
+                <p class="mb-0 mt-1 text-xs text-muted">{{ organization.branchName || organization.branchCode || 'No branch assigned' }}</p>
+              </div>
+            }
+          </div>
+        </section>
+      }
     </div>
 
-    @if (errorMessage()) {
-      <div class="mb-4 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
-    }
+    <aside class="grid gap-6 xl:sticky xl:top-24">
+      <section class="overflow-hidden rounded-3xl border border-border bg-surface shadow-sm">
+        <div class="bg-gradient-to-br from-primary to-primary/80 p-5 text-sidebar-foreground sm:p-6">
+          <span class="mb-4 grid size-11 place-items-center rounded-2xl bg-sidebar-foreground/10 text-lg"><app-icon name="lock" /></span>
+          <h2 class="m-0 text-xl font-semibold">Account security</h2>
+          <p class="mb-0 mt-2 text-sm leading-6 text-sidebar-foreground/75">Choose a strong password and keep it private.</p>
+        </div>
+        <div class="p-5 sm:p-6">
+          @if (errorMessage()) {
+            <div class="mb-4 rounded-xl border border-secondary/40 bg-secondary/10 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
+          }
+          <form class="grid gap-4" [formGroup]="passwordForm" (ngSubmit)="changePassword()">
+            <app-text-field id="profile-current-password" label="Current password" type="password" autocomplete="current-password" formControlName="currentPassword" controlClass="bg-background" />
+            <div class="grid gap-1">
+              <app-text-field id="profile-new-password" label="New password" type="password" autocomplete="new-password" formControlName="newPassword" controlClass="bg-background" />
+              <p class="m-0 text-xs leading-5 text-muted">At least 12 characters with uppercase and lowercase letters, a number, and a symbol.</p>
+              @if (passwordForm.controls.newPassword.touched && passwordForm.controls.newPassword.hasError('minlength')) {
+                <p class="m-0 text-xs text-secondary">Use at least 12 characters.</p>
+              }
+              @if (passwordForm.controls.newPassword.touched && passwordForm.controls.newPassword.hasError('pattern')) {
+                <p class="m-0 text-xs text-secondary">Include uppercase and lowercase letters, a number, and a symbol.</p>
+              }
+              @if (passwordForm.hasError('passwordUnchanged') && passwordForm.controls.newPassword.touched) {
+                <p class="m-0 text-xs text-secondary">Choose a password different from your current one.</p>
+              }
+            </div>
+            <div class="grid gap-1">
+              <app-text-field id="profile-confirm-password" label="Confirm new password" type="password" autocomplete="new-password" formControlName="confirmPassword" controlClass="bg-background" />
+              @if (passwordForm.hasError('passwordsDoNotMatch') && passwordForm.controls.confirmPassword.touched) {
+                <p class="m-0 text-xs text-secondary">The passwords do not match.</p>
+              }
+            </div>
+            <button type="submit" class="mt-1 min-h-11 w-full rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" [disabled]="saving()">
+              {{ saving() ? 'Updating password…' : 'Update password' }}
+            </button>
+            <p class="m-0 text-center text-xs leading-5 text-muted">Other devices will need to sign in again after their access token expires.</p>
+          </form>
+        </div>
+      </section>
 
-    <form class="grid gap-4" [formGroup]="passwordForm" (ngSubmit)="changePassword()">
-      <app-text-field id="profile-current-password" label="Current password" type="password" autocomplete="current-password" formControlName="currentPassword" controlClass="bg-background" />
-      <div class="grid gap-1">
-        <app-text-field id="profile-new-password" label="New password" type="password" autocomplete="new-password" formControlName="newPassword" controlClass="bg-background" />
-        <p class="m-0 text-xs leading-5 text-muted">Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol.</p>
-        @if (passwordForm.controls.newPassword.touched && passwordForm.controls.newPassword.hasError('minlength')) {
-          <p class="m-0 text-xs text-secondary">Use at least 12 characters.</p>
-        }
-        @if (passwordForm.controls.newPassword.touched && passwordForm.controls.newPassword.hasError('pattern')) {
-          <p class="m-0 text-xs text-secondary">Include uppercase and lowercase letters, a number, and a symbol.</p>
-        }
-        @if (passwordForm.hasError('passwordUnchanged') && passwordForm.controls.newPassword.touched) {
-          <p class="m-0 text-xs text-secondary">Choose a password different from your current one.</p>
-        }
-      </div>
-      <div class="grid gap-1">
-        <app-text-field id="profile-confirm-password" label="Confirm new password" type="password" autocomplete="new-password" formControlName="confirmPassword" controlClass="bg-background" />
-        @if (passwordForm.hasError('passwordsDoNotMatch') && passwordForm.controls.confirmPassword.touched) {
-          <p class="m-0 text-xs text-secondary">The passwords do not match.</p>
-        }
-      </div>
-      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-        <p class="m-0 max-w-sm text-xs leading-5 text-muted">Other devices will need to sign in again after their current access token expires.</p>
-        <button type="submit" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" [disabled]="saving()">
-          {{ saving() ? 'Updating…' : 'Update password' }}
-        </button>
-      </div>
-    </form>
-  </section>
-</div>
+      <section class="rounded-3xl border border-primary/15 bg-accent/50 p-5 sm:p-6">
+        <div class="flex items-start gap-3">
+          <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-primary shadow-sm"><app-icon name="check" /></span>
+          <div>
+            <h2 class="m-0 text-sm font-semibold">Your account, protected</h2>
+            <p class="mb-0 mt-1 text-xs leading-5 text-muted">Email changes are verified before they take effect. Profile photos are scanned before saving.</p>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </div>
+}

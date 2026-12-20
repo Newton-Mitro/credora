@@ -62,6 +62,9 @@ public sealed class OrganizationScopeMiddleware(RequestDelegate next)
             .AsNoTracking()
             .Include(x => x.Role)
             .ThenInclude(x => x.Permissions)
+            .Include(x => x.RoleAssignments)
+            .ThenInclude(x => x.Role)
+            .ThenInclude(x => x.Permissions)
             .FirstOrDefaultAsync(
                 x => x.UserId == userId &&
                      x.OrganizationId == organizationId &&
@@ -80,9 +83,14 @@ public sealed class OrganizationScopeMiddleware(RequestDelegate next)
         if (context.User.Identity is ClaimsIdentity identity)
         {
             identity.AddClaim(new Claim("organization_id", organizationId.ToString()));
-            foreach (var permission in assignment.Role.Permissions)
+            var permissions = assignment.RoleAssignments
+                .SelectMany(roleAssignment => roleAssignment.Role.Permissions)
+                .Concat(assignment.Role.Permissions)
+                .Select(permission => permission.PermissionCode)
+                .Distinct(StringComparer.Ordinal);
+            foreach (var permission in permissions)
             {
-                identity.AddClaim(new Claim("permission", permission.PermissionCode));
+                identity.AddClaim(new Claim("permission", permission));
             }
         }
 

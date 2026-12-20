@@ -1,4 +1,4 @@
-<section class="relative isolate mb-6 overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/10 via-surface to-accent/30 px-7 py-7 text-foreground shadow-xl shadow-primary/10 max-[600px]:px-5">
+<section class="relative isolate mb-6 overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/10 via-surface to-accent/30 px-7 py-7 text-foreground shadow-sm shadow-primary/10 max-[600px]:px-5">
   <span aria-hidden="true" class="pointer-events-none absolute -right-10 -top-20 size-64 rounded-full border-[34px] border-primary/10"></span>
   <span aria-hidden="true" class="pointer-events-none absolute -bottom-28 right-40 size-64 rounded-full border-[34px] border-primary/10"></span>
   <div class="relative z-10 flex items-end justify-between gap-6 max-[700px]:flex-col max-[700px]:items-start">
@@ -81,10 +81,10 @@
 @if (report(); as dashboard) {
   <section class="grid grid-cols-4 gap-4 max-[1100px]:grid-cols-2 max-[450px]:grid-cols-1" aria-label="Key metrics">
     @for (metric of metrics; track metric.label) {
-      <article class="group rounded-2xl border border-border bg-surface p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg">
+      <article class="group rounded-2xl border border-border bg-surface p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-sm">
         <div class="mb-5 flex items-center justify-between">
           <span class="text-xs font-medium text-muted">{{ metric.label }}</span>
-          <span class="grid size-10 place-items-center rounded-xl border border-border bg-accent text-lg text-primary transition group-hover:border-primary/20 group-hover:bg-primary group-hover:text-white"><app-icon [name]="metric.icon" /></span>
+          <span class="grid size-10 place-items-center rounded-xl border border-border bg-accent text-lg text-primary transition group-hover:border-primary/20 group-hover:bg-primary group-hover:text-primary-foreground"><app-icon [name]="metric.icon" /></span>
         </div>
         <div class="flex items-end justify-between gap-2">
           <strong class="text-3xl font-semibold tracking-tight tabular-nums">{{ metricValue(metric.field) }}</strong>
@@ -267,7 +267,7 @@
             class="group flex min-w-0 items-center gap-3 rounded-xl border border-border p-3 transition hover:border-primary/35 hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             [routerLink]="action.route"
           >
-            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary transition group-hover:bg-primary group-hover:text-white"><app-icon [name]="action.icon" /></span>
+            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary transition group-hover:bg-primary group-hover:text-primary-foreground"><app-icon [name]="action.icon" /></span>
             <span class="min-w-0 flex-1">
               <span class="block truncate text-xs font-semibold">{{ action.label }}</span>
               <span class="block truncate text-[11px] text-muted">{{ action.description }}</span>

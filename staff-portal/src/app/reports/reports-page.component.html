@@ -17,7 +17,7 @@
         <p class="mb-0 mt-3 text-sm leading-6 text-muted">Reports are organized by workspace. Open an organization to view its activity, membership, and financial summaries.</p>
         <a
           routerLink="/admin/organizations/index"
-          class="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground no-underline shadow-sm transition hover:-translate-y-0.5 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          class="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground no-underline shadow-sm transition hover:-translate-y-0.5 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           <app-icon name="building" />
           Browse organizations
@@ -448,25 +448,25 @@
     </div>
     @if (hasReportAccess() && hasAccountingReportAccess()) {
       <div class="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <a routerLink="/accounting/trial-balance" class="group flex min-h-52 flex-col rounded-2xl border border-border bg-surface p-5 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <a routerLink="/accounting/trial-balance" class="group flex min-h-52 flex-col rounded-2xl border border-border bg-surface p-5 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           <span class="mb-4 grid size-10 place-items-center rounded-xl bg-accent text-primary"><app-icon name="scale" /></span>
           <h3 class="m-0 text-sm font-semibold text-foreground">Trial balance</h3>
           <p class="mb-5 mt-1 flex-1 text-xs leading-5 text-muted">Compare debit and credit balances by account over a selected period.</p>
           <span class="inline-flex items-center gap-2 text-xs font-semibold text-primary">Open report <app-icon name="arrowRight" class="transition-transform group-hover:translate-x-1" /></span>
         </a>
-        <a routerLink="/accounting/financial-statements" class="group flex min-h-52 flex-col rounded-2xl border border-border bg-surface p-5 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <a routerLink="/accounting/financial-statements" class="group flex min-h-52 flex-col rounded-2xl border border-border bg-surface p-5 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           <span class="mb-4 grid size-10 place-items-center rounded-xl bg-accent text-primary"><app-icon name="chartColumn" /></span>
           <h3 class="m-0 text-sm font-semibold text-foreground">Financial statements</h3>
           <p class="mb-5 mt-1 flex-1 text-xs leading-5 text-muted">Review the income statement and balance sheet for your organization.</p>
           <span class="inline-flex items-center gap-2 text-xs font-semibold text-primary">Open report <app-icon name="arrowRight" class="transition-transform group-hover:translate-x-1" /></span>
         </a>
-        <a routerLink="/accounting/account-balances" class="group flex min-h-52 flex-col rounded-2xl border border-border bg-surface p-5 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <a routerLink="/accounting/account-balances" class="group flex min-h-52 flex-col rounded-2xl border border-border bg-surface p-5 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           <span class="mb-4 grid size-10 place-items-center rounded-xl bg-accent text-primary"><app-icon name="wallet" /></span>
           <h3 class="m-0 text-sm font-semibold text-foreground">Account balances</h3>
           <p class="mb-5 mt-1 flex-1 text-xs leading-5 text-muted">View opening balances, period activity, and closing balances.</p>
           <span class="inline-flex items-center gap-2 text-xs font-semibold text-primary">Open report <app-icon name="arrowRight" class="transition-transform group-hover:translate-x-1" /></span>
         </a>
-        <a routerLink="/accounting/general-ledger" class="group flex min-h-52 flex-col rounded-2xl border border-border bg-surface p-5 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <a routerLink="/accounting/general-ledger" class="group flex min-h-52 flex-col rounded-2xl border border-border bg-surface p-5 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           <span class="mb-4 grid size-10 place-items-center rounded-xl bg-accent text-primary"><app-icon name="bookOpen" /></span>
           <h3 class="m-0 text-sm font-semibold text-foreground">General ledger</h3>
           <p class="mb-5 mt-1 flex-1 text-xs leading-5 text-muted">Inspect posted transactions and journal activity across accounts.</p>
@@ -496,7 +496,7 @@
           To date
           <input type="date" class="min-h-10 rounded-xl border border-border bg-background px-3 py-2 text-sm max-[600px]:text-base text-foreground focus-visible:outline-2 focus-visible:outline-primary" [value]="toDate()" (change)="updateToDate($event)">
         </label>
-        <button type="button" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-semibold text-sidebar-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" [disabled]="invalidExportDates() || exporting()" (click)="exportTrialBalance()">
+        <button type="button" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" [disabled]="invalidExportDates() || exporting()" (click)="exportTrialBalance()">
           <app-icon name="arrowRight" />
           {{ exporting() ? 'Preparing download…' : 'Download CSV' }}
         </button>

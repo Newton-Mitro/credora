@@ -609,6 +609,9 @@ public sealed class AuthenticationController(
             .AsNoTracking()
             .Include(x => x.Role)
             .ThenInclude(x => x.Permissions)
+            .Include(x => x.RoleAssignments)
+            .ThenInclude(x => x.Role)
+            .ThenInclude(x => x.Permissions)
             .Where(x => x.UserId == userId && x.IsActive)
             .ToListAsync(cancellationToken);
         var organizationIds = assignments.Select(x => x.OrganizationId).ToArray();
@@ -634,15 +637,25 @@ public sealed class AuthenticationController(
                              branchesByAssignment.TryGetValue((branchId, x.OrganizationId), out var assignedBranch)
                     ? assignedBranch
                     : null;
+                var roles = x.RoleAssignments
+                    .Select(roleAssignment => roleAssignment.Role)
+                    .Append(x.Role)
+                    .DistinctBy(role => role.Id)
+                    .ToArray();
                 return new OrganizationAccessSummary(
                     organization.Id,
                     organization.Code,
                     organization.Name,
                     x.Role.Code,
                     x.BranchId,
-                    x.Role.Permissions.Select(permission => permission.PermissionCode).Order().ToArray(),
+                    roles.SelectMany(role => role.Permissions)
+                        .Select(permission => permission.PermissionCode)
+                        .Distinct(StringComparer.Ordinal)
+                        .Order()
+                        .ToArray(),
                     branch?.Code,
-                    branch?.Name);
+                    branch?.Name,
+                    roles.Select(role => role.Code).Distinct(StringComparer.Ordinal).Order().ToArray());
             })
             .OrderBy(x => x.Name)
             .ToArray();

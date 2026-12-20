@@ -1,13 +1,13 @@
 <div class="grid min-h-screen grid-cols-[272px_minmax(0,1fr)] bg-background text-foreground max-[900px]:grid-cols-1">
   <aside
     id="admin-sidebar"
-    class="sticky top-0 flex h-screen flex-col border-r border-sidebar-foreground/10 bg-sidebar-background px-4 py-6 text-sidebar-foreground shadow-[8px_0_30px_rgb(0_0_0_/_5%)] max-[900px]:invisible max-[900px]:fixed max-[900px]:inset-y-0 max-[900px]:left-0 max-[900px]:z-40 max-[900px]:w-[272px] max-[900px]:shadow-2xl max-[900px]:transition-transform max-[900px]:duration-300 max-[900px]:ease-in-out max-[900px]:translate-x-[var(--drawer-offset)]"
+    class="sticky top-0 flex h-screen flex-col border-r border-sidebar-foreground/10 bg-sidebar-background px-4 py-6 text-sidebar-foreground shadow-sm max-[900px]:invisible max-[900px]:fixed max-[900px]:inset-y-0 max-[900px]:left-0 max-[900px]:z-40 max-[900px]:w-[272px] max-[900px]:shadow-sm max-[900px]:transition-transform max-[900px]:duration-300 max-[900px]:ease-in-out max-[900px]:translate-x-[var(--drawer-offset)]"
     [style.--drawer-offset]="mobileMenuOpen() ? '0px' : '-100%'"
     [style.visibility]="mobileMenuOpen() || mobileMenuClosing() ? 'visible' : null"
     (transitionend)="finishMobileMenuClose($event)"
   >
     <div class="mb-7 flex items-center gap-3 px-1">
-      <div class="grid size-11 place-items-center rounded-2xl border border-sidebar-foreground/15 bg-gradient-to-br from-secondary to-secondary/75 text-lg font-extrabold text-sidebar-background shadow-lg shadow-black/15">C</div>
+      <div class="grid size-11 place-items-center rounded-2xl border border-sidebar-foreground/15 bg-gradient-to-br from-secondary to-secondary/75 text-lg font-extrabold text-secondary-foreground shadow-sm shadow-black/15">C</div>
       <div>
         <p class="m-0 text-lg font-bold tracking-tight">{{ title }}</p>
         <p class="m-0 text-[11px] tracking-wide text-sidebar-foreground/60">CO-OPERATIVE PLATFORM</p>
@@ -22,27 +22,27 @@
       </button>
     </div>
 
-    <div class="mb-4 rounded-xl border border-sidebar-foreground/10 bg-gradient-to-br from-white/[.07] to-white/[.02] p-2.5 shadow-inner shadow-white/[.02]">
-      <div class="mb-1.5 flex items-center gap-2 px-0.5">
-        <span class="grid size-6 place-items-center rounded-lg bg-white/[.06] text-secondary">
+    <div class="mb-3 flex items-center gap-2.5 rounded-xl border border-sidebar-foreground/10 bg-sidebar-foreground/[.04] px-2.5 py-2">
+      <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-sidebar-foreground/[.08] text-sidebar-foreground">
           <app-icon name="building" class="text-[11px]" />
-        </span>
-        <label for="active-organization" class="m-0 text-[10px] font-semibold uppercase tracking-[.12em] text-sidebar-foreground/60">Workspace</label>
+      </span>
+      <div class="min-w-0 flex-1">
+        <label for="active-organization" class="mb-0 block text-[9px] font-semibold uppercase leading-3 tracking-[.12em] text-sidebar-foreground/55">Workspace</label>
+        @if (auth.currentUser()?.organizations?.length) {
+          <app-select-field
+            id="active-organization"
+            name="activeOrganization"
+            label=""
+            [options]="organizationOptions()"
+            [ngModel]="auth.activeOrganizationId() ?? ''"
+            [searchable]="false"
+            controlClass="!min-h-8 !truncate !border-0 !bg-transparent !px-0 !py-0 text-[13px] font-semibold tracking-tight text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+            (ngModelChange)="changeOrganization($event)"
+          />
+        } @else {
+          <p class="m-0 truncate text-[13px] font-semibold leading-5 tracking-tight">{{ activeOrganizationName() }}</p>
+        }
       </div>
-      @if (auth.currentUser()?.organizations?.length) {
-        <app-select-field
-          id="active-organization"
-          name="activeOrganization"
-          label=""
-          [options]="organizationOptions()"
-          [ngModel]="auth.activeOrganizationId() ?? ''"
-          [searchable]="false"
-          controlClass="min-h-0 truncate border-0 bg-transparent p-0 text-sm font-semibold tracking-tight text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-secondary"
-          (ngModelChange)="changeOrganization($event)"
-        />
-      } @else {
-        <p class="m-0 truncate text-sm font-semibold tracking-tight">{{ activeOrganizationName() }}</p>
-      }
     </div>
 
     <app-sidebar-navigation (closeMenu)="closeMobileMenu()" />
@@ -86,7 +86,11 @@
             [attr.aria-expanded]="profileMenuOpen()"
             (click)="toggleProfileMenu($event)"
           >
-            <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-xs font-bold text-primary">{{ userInitials() }}</div>
+            @if (auth.profilePhotoUrl(); as photoUrl) {
+              <img [src]="photoUrl" alt="" aria-hidden="true" class="size-10 shrink-0 rounded-full border-2 border-surface object-cover shadow-sm ring-1 ring-border transition group-hover:ring-primary/40" />
+            } @else {
+              <div class="grid size-10 shrink-0 place-items-center rounded-full border-2 border-surface bg-gradient-to-br from-primary to-primary/75 text-xs font-bold text-sidebar-foreground shadow-sm ring-1 ring-border transition group-hover:ring-primary/40">{{ userInitials() }}</div>
+            }
             <div class="max-w-40 max-[600px]:hidden">
               <p class="m-0 truncate text-xs font-semibold text-foreground">{{ auth.currentUser()?.displayName }}</p>
               <p class="m-0 truncate text-[10px] capitalize text-muted">{{ activeRoleName() }}</p>
@@ -96,14 +100,23 @@
           @if (profileMenuOpen()) {
             <div
               id="profile-menu"
-              class="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-surface shadow-xl"
+              class="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"
               role="region"
               aria-label="Account options"
               (click)="$event.stopPropagation()"
             >
               <div class="border-b border-border px-4 py-4">
-                <p class="m-0 truncate text-sm font-semibold text-foreground">{{ auth.currentUser()?.displayName }}</p>
-                <p class="mb-3 mt-1 truncate text-xs text-muted">{{ auth.currentUser()?.email }}</p>
+                <div class="mb-4 flex min-w-0 items-center gap-3">
+                  @if (auth.profilePhotoUrl(); as photoUrl) {
+                    <img [src]="photoUrl" alt="" aria-hidden="true" class="size-12 shrink-0 rounded-full border border-border object-cover shadow-sm" />
+                  } @else {
+                    <span class="grid size-12 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-primary">{{ userInitials() }}</span>
+                  }
+                  <div class="min-w-0">
+                    <p class="m-0 truncate text-sm font-semibold text-foreground">{{ auth.currentUser()?.displayName }}</p>
+                    <p class="mb-0 mt-1 truncate text-xs text-muted">{{ auth.currentUser()?.email }}</p>
+                  </div>
+                </div>
                 <dl class="grid gap-2 text-xs">
                   <div class="flex justify-between gap-4">
                     <dt class="text-muted">Role</dt>

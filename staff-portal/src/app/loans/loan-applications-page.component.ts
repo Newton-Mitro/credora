@@ -113,7 +113,8 @@ export class LoanApplicationsPageComponent {
     this.canReadApplications() || this.canCreatePermission() ||
       this.canSubmitPermission() || this.canAssessPermission() || this.canApprovePermission() ||
       this.canCaptureSecurityPermission() || this.canSanctionPermission() ||
-      this.canRecordDisbursementPermission() || this.canRecordRepaymentSchedulePermission() ||
+      this.canRecordDisbursementPermission() || this.canApproveDisbursementPermission() ||
+      this.canRecordRepaymentSchedulePermission() ||
       this.canRecordRepaymentPermission() || this.canConfirmRepaymentPermission() ||
       this.canRecordRestructuringRequestPermission() || this.canAssessRestructuringRequestPermission(),
   );
@@ -139,7 +140,12 @@ export class LoanApplicationsPageComponent {
     this.auth.hasActiveOrganizationPermission('loan-applications.sanction'),
   );
   protected readonly canRecordDisbursementPermission = computed(() =>
-    this.auth.hasActiveOrganizationPermission('loan-applications.record-disbursement'),
+    this.auth.hasActiveOrganizationPermission('loan-applications.record-disbursement') ||
+      this.auth.hasActiveOrganizationPermission('loan-applications.disbursement-request'),
+  );
+  protected readonly canApproveDisbursementPermission = computed(() =>
+    this.auth.hasActiveOrganizationPermission('loan-applications.record-disbursement') ||
+      this.auth.hasActiveOrganizationPermission('loan-applications.approve-disbursement'),
   );
   protected readonly canRecordRepaymentSchedulePermission = computed(() =>
     this.auth.hasActiveOrganizationPermission('loan-applications.record-repayment-schedule'),
@@ -151,7 +157,8 @@ export class LoanApplicationsPageComponent {
     this.auth.hasActiveOrganizationPermission('loan-applications.confirm-repayment'),
   );
   protected readonly canReverseRepaymentPermission = computed(() =>
-    this.auth.hasActiveOrganizationPermission('loan-applications.reverse-repayment'),
+    this.auth.hasActiveOrganizationPermission('loan-applications.reverse-repayment') ||
+      this.auth.hasActiveOrganizationPermission('loan-applications.repayment-reversal-request'),
   );
   protected readonly canRecordRestructuringRequestPermission = computed(() =>
     this.auth.hasActiveOrganizationPermission('loan-applications.record-restructuring-request'),
@@ -195,6 +202,10 @@ export class LoanApplicationsPageComponent {
   );
   protected readonly canRecordDisbursement = computed(() =>
     this.canRecordDisbursementPermission() && this.canReadApplications() &&
+      this.canReadCustomers() && this.canAccessLoanProducts(),
+  );
+  protected readonly canApproveDisbursement = computed(() =>
+    this.canApproveDisbursementPermission() && this.canReadApplications() &&
       this.canReadCustomers() && this.canAccessLoanProducts(),
   );
   protected readonly canRecordRepaymentSchedule = computed(() =>
@@ -336,6 +347,7 @@ export class LoanApplicationsPageComponent {
       const canCaptureSecurity = this.canCaptureSecurity();
       const canSanction = this.canSanction();
       const canRecordDisbursement = this.canRecordDisbursement();
+      const canApproveDisbursement = this.canApproveDisbursement();
       const canRecordRepaymentSchedule = this.canRecordRepaymentSchedule();
       const canRecordRepayment = this.canRecordRepayment();
       const canConfirmRepayment = this.canConfirmRepayment();
@@ -404,7 +416,7 @@ export class LoanApplicationsPageComponent {
 
       if (!organizationId) return;
       if (canReadApplications) this.loadApplications(generation, editId, 1);
-      if (canCreateDraft || canAssess || canApprove || canCaptureSecurity || canSanction || canRecordDisbursement || canRecordRepaymentSchedule || canRecordRepayment || canConfirmRepayment || canRecordRestructuringRequest || canAssessRestructuringRequest) {
+      if (canCreateDraft || canAssess || canApprove || canCaptureSecurity || canSanction || canRecordDisbursement || canApproveDisbursement || canRecordRepaymentSchedule || canRecordRepayment || canConfirmRepayment || canRecordRestructuringRequest || canAssessRestructuringRequest) {
         this.loadCustomers(generation);
         this.loadLoanProducts(generation);
       }
@@ -418,7 +430,7 @@ export class LoanApplicationsPageComponent {
   }
 
   protected toggleDisbursementForm(application: LoanApplication): void {
-    if (!this.canRecordDisbursement() ||
+    if (!this.canApproveDisbursement() ||
         !this.isDisbursementRecordable(application) ||
         this.recordingDisbursementApplicationId()) return;
 
@@ -552,7 +564,7 @@ export class LoanApplicationsPageComponent {
   }
 
   protected toggleDisbursementRejectionForm(requestId: string): void {
-    if (!this.canRecordDisbursement() || this.resolvingDisbursementRequestId()) return;
+    if (!this.canApproveDisbursement() || this.resolvingDisbursementRequestId()) return;
     if (this.disbursementRejectionFormRequestId() === requestId) {
       this.disbursementRejectionFormRequestId.set(null);
       this.disbursementRejectionDraft.set('');
@@ -568,7 +580,7 @@ export class LoanApplicationsPageComponent {
     application: LoanApplication,
     requestId: string,
   ): void {
-    if (form.invalid || !this.canRecordDisbursement() ||
+    if (form.invalid || !this.canApproveDisbursement() ||
         this.resolvingDisbursementRequestId() ||
         !application.disbursementRequests.some((request) =>
           request.id === requestId && request.status === LoanDisbursementRequestStatus.Pending)) {

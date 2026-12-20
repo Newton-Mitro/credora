@@ -23,6 +23,82 @@ export interface ColorScheme {
   dark: ThemeColors;
 }
 
+const TEXT_CONTRAST_THRESHOLD = 4.5;
+const BORDER_CONTRAST_THRESHOLD = 1.5;
+
+function luminance(color: string): number {
+  const channels = [1, 3, 5].map((index) => {
+    const channel = Number.parseInt(color.slice(index, index + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function contrastRatio(first: string, second: string): number {
+  const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function blendColors(first: string, second: string, amount: number): string {
+  const channels = [1, 3, 5].map((index) => {
+    const start = Number.parseInt(first.slice(index, index + 2), 16);
+    const end = Number.parseInt(second.slice(index, index + 2), 16);
+    return Math.round(start + (end - start) * amount).toString(16).padStart(2, '0');
+  });
+  return `#${channels.join('')}`;
+}
+
+function minimumContrast(color: string, backgrounds: string[]): number {
+  return Math.min(...backgrounds.map((background) => contrastRatio(color, background)));
+}
+
+function ensureContrast(color: string, backgrounds: string[], threshold: number): string {
+  if (minimumContrast(color, backgrounds) >= threshold) return color;
+
+  // Keep the chosen hue while adjusting only as much as needed for legible text.
+  const candidates = ['#000000', '#ffffff']
+    .filter((target) => minimumContrast(target, backgrounds) >= threshold)
+    .map((target) => {
+      let lower = 0;
+      let upper = 1;
+      for (let attempt = 0; attempt < 24; attempt++) {
+        const midpoint = (lower + upper) / 2;
+        if (minimumContrast(blendColors(color, target, midpoint), backgrounds) >= threshold) {
+          upper = midpoint;
+        } else {
+          lower = midpoint;
+        }
+      }
+      return { color: blendColors(color, target, upper), amount: upper };
+    });
+
+  if (candidates.length > 0) {
+    return candidates.reduce((best, candidate) =>
+      candidate.amount < best.amount ? candidate : best,
+    ).color;
+  }
+
+  let bestColor = color;
+  let bestRatio = minimumContrast(color, backgrounds);
+  for (const target of ['#000000', '#ffffff']) {
+    for (let step = 1; step <= 100; step++) {
+      const candidate = blendColors(color, target, step / 100);
+      const ratio = minimumContrast(candidate, backgrounds);
+      if (ratio > bestRatio) {
+        bestColor = candidate;
+        bestRatio = ratio;
+      }
+    }
+  }
+  return bestColor;
+}
+
+function contrastingTextColor(background: string): string {
+  return contrastRatio('#ffffff', background) >= contrastRatio('#000000', background)
+    ? '#ffffff'
+    : '#000000';
+}
+
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   private readonly document = inject(DOCUMENT);
@@ -151,7 +227,22 @@ export class ThemeService {
   );
   readonly colors = computed(() => {
     const scheme = this.schemes.find((item) => item.id === this.selectedScheme()) ?? this.schemes[0];
-    return { ...(this.isDark() ? scheme.dark : scheme.light), ...this.customColors() };
+    const base = { ...(this.isDark() ? scheme.dark : scheme.light), ...this.customColors() };
+    const contentBackgrounds = [base.background, base.surface, base.accent];
+    return {
+      ...base,
+      foreground: ensureContrast(base.foreground, contentBackgrounds, TEXT_CONTRAST_THRESHOLD),
+      muted: ensureContrast(base.muted, contentBackgrounds, TEXT_CONTRAST_THRESHOLD),
+      primary: ensureContrast(base.primary, contentBackgrounds, TEXT_CONTRAST_THRESHOLD),
+      secondary: ensureContrast(base.secondary, contentBackgrounds, TEXT_CONTRAST_THRESHOLD),
+      success: ensureContrast(base.success, contentBackgrounds, TEXT_CONTRAST_THRESHOLD),
+      border: ensureContrast(
+        base.border,
+        [base.background, base.surface, base.sidebarBackground],
+        BORDER_CONTRAST_THRESHOLD,
+      ),
+      sidebarForeground: ensureContrast(base.sidebarForeground, [base.sidebarBackground], TEXT_CONTRAST_THRESHOLD),
+    };
   });
 
   constructor() {
@@ -173,6 +264,9 @@ export class ThemeService {
         const cssKey = key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
         root.style.setProperty(`--credora-${cssKey}`, value);
       }
+      root.style.setProperty('--credora-primary-foreground', contrastingTextColor(currentColors.primary));
+      root.style.setProperty('--credora-secondary-foreground', contrastingTextColor(currentColors.secondary));
+      root.style.setProperty('--credora-success-foreground', contrastingTextColor(currentColors.success));
 
       try {
         this.document.defaultView?.localStorage.setItem(

@@ -6,6 +6,8 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppIconComponent } from '../shared/app-icon.component';
 import { CheckboxFieldComponent } from '../shared/forms/checkbox-field.component';
+import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
+import { PaginationComponent } from '../shared/pagination.component';
 import { SelectFieldComponent } from '../shared/forms/select-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import {
@@ -23,7 +25,7 @@ import {
 
 @Component({
   selector: 'app-staff-access-page',
-  imports: [FormsModule, RouterLink, AppIconComponent, CheckboxFieldComponent, SelectFieldComponent, TextFieldComponent],
+  imports: [FormsModule, RouterLink, AppIconComponent, CheckboxFieldComponent, PaginationComponent, SelectFieldComponent, TextFieldComponent],
   templateUrl: './staff-access-page.component.html',
 })
 export class StaffAccessPageComponent {
@@ -31,6 +33,7 @@ export class StaffAccessPageComponent {
   private readonly api = inject(InvitationsApiService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private assignmentRequestGeneration = 0;
   protected readonly isAdministrator = signal(this.auth.currentUser()?.isPlatformAdministrator ?? false);
   protected readonly activeSection = signal<'invitations' | 'roles' | 'assignments'>('invitations');
   protected readonly pageTitle = computed(() => {
@@ -46,7 +49,7 @@ export class StaffAccessPageComponent {
     switch (this.activeSection()) {
       case 'invitations': return 'Add an existing staff account or invite a new staff member with the right organization role.';
       case 'roles': return 'Create roles and control the permissions available to your staff.';
-      case 'assignments': return 'Review staff access and update each staff member’s organization role.';
+      case 'assignments': return 'Manage each staff member’s shared branch and organization access status.';
     }
   });
   protected readonly canManageOrganizationAccess = computed(() =>
@@ -68,6 +71,15 @@ export class StaffAccessPageComponent {
   protected readonly organizations = signal<OrganizationSummary[]>([]);
   protected readonly roles = signal<OrganizationRoleSummary[]>([]);
   protected readonly assignments = signal<OrganizationStaffAssignment[]>([]);
+  protected readonly assignmentPage = signal(1);
+  protected readonly assignmentPageSize = DEFAULT_PAGE_SIZE;
+  protected readonly assignmentTotalCount = signal(0);
+  protected readonly appliedAssignmentSearch = signal('');
+  protected assignmentSearch = '';
+  protected readonly assignmentRoleDrafts = signal<Record<string, string[]>>({});
+  protected readonly editingAssignmentRoleId = signal<string | null>(null);
+  protected readonly assignmentBranchDrafts = signal<Record<string, string>>({});
+  protected readonly assignmentAccessDrafts = signal<Record<string, boolean>>({});
   protected readonly staffBranches = signal<OrganizationStaffBranch[]>([]);
   protected readonly staffBranchOptions = computed(() => [
     { value: '', label: 'No branch assigned' },
@@ -105,6 +117,7 @@ export class StaffAccessPageComponent {
   protected readonly successMessage = signal<string | null>(null);
   protected selectedOrganizationId = '';
   protected selectedRoleId = '';
+  protected selectedExistingRoleIds: string[] = [];
   protected editingRoleId = '';
   protected email = '';
   protected existingStaffEmail = '';
@@ -181,7 +194,9 @@ export class StaffAccessPageComponent {
     { code: 'loan-applications.approve', label: 'Approve or decline eligible loan applications' },
     { code: 'loan-applications.security-capture', label: 'Record guarantors and collateral for eligible loan applications' },
     { code: 'loan-applications.sanction', label: 'Record sanction amounts for approved loan applications' },
-    { code: 'loan-applications.record-disbursement', label: 'Request and approve loan disbursements' },
+    { code: 'loan-applications.record-disbursement', label: 'Legacy combined request and approval access for loan disbursements' },
+    { code: 'loan-applications.disbursement-request', label: 'Request loan disbursements (Maker)' },
+    { code: 'loan-applications.approve-disbursement', label: 'Approve or reject loan disbursements (Checker)' },
     { code: 'loan-applications.record-repayment-schedule', label: 'Record or use repayment schedules after disbursement' },
     { code: 'loan-applications.record-repayment', label: 'Record repayments through teller cash or bank transfer' },
     { code: 'loan-applications.confirm-repayment', label: 'Confirm repayment receipts and post them to the ledger' },
@@ -190,9 +205,15 @@ export class StaffAccessPageComponent {
     { code: 'loan-applications.record-restructuring-request', label: 'Record restructuring requests for scheduled loans' },
     { code: 'loan-applications.assess-restructuring-request', label: 'Assess restructuring requests with notes' },
     { code: 'loan-applications.approve-restructuring', label: 'Approve restructuring and replace the repayment schedule' },
-    { code: 'loan-applications.manage-lifecycle', label: 'Request and approve loan recovery, payoff, closure, and write-off actions' },
-    { code: 'loan-applications.reverse-repayment', label: 'Request and approve confirmed repayment reversals' },
-    { code: 'loan-applications.reverse-charge', label: 'Request and approve late-fee charge reversals' },
+    { code: 'loan-applications.manage-lifecycle', label: 'Legacy combined request and approval access for lifecycle actions' },
+    { code: 'loan-applications.lifecycle-request', label: 'Request loan recovery, payoff, closure, and write-off actions (Maker)' },
+    { code: 'loan-applications.approve-lifecycle-action', label: 'Approve or reject loan lifecycle actions (Checker)' },
+    { code: 'loan-applications.reverse-repayment', label: 'Legacy combined request and approval access for repayment reversals' },
+    { code: 'loan-applications.repayment-reversal-request', label: 'Request confirmed repayment reversals (Maker)' },
+    { code: 'loan-applications.approve-repayment-reversal', label: 'Approve repayment reversals (Checker)' },
+    { code: 'loan-applications.reverse-charge', label: 'Legacy combined request and approval access for charge reversals' },
+    { code: 'loan-applications.charge-reversal-request', label: 'Request late-fee charge reversals (Maker)' },
+    { code: 'loan-applications.approve-charge-reversal', label: 'Approve charge reversals (Checker)' },
     { code: 'accounting.chart-of-accounts.read', label: 'Read the organization chart of accounts' },
     { code: 'accounting.chart-of-accounts.manage', label: 'Manage chart-of-accounts setup' },
     { code: 'accounting.journal-vouchers.read', label: 'Read journal vouchers' },
@@ -207,8 +228,16 @@ export class StaffAccessPageComponent {
     { code: 'payments.reconcile', label: 'Reconcile payment transactions' },
     { code: 'inventory.read', label: 'Read suppliers, stock locations, and inventory items' },
     { code: 'inventory.manage', label: 'Manage suppliers, stock locations, and inventory items' },
+    { code: 'inventory.purchase-orders.record', label: 'Record purchase orders (Maker)' },
+    { code: 'inventory.purchase-orders.approve', label: 'Approve or reject purchase orders (Checker)' },
+    { code: 'inventory.stock-movements.record', label: 'Record stock movements (Maker)' },
+    { code: 'inventory.stock-movements.approve', label: 'Approve or reject stock movements (Checker)' },
     { code: 'hr.read', label: 'Read employees, attendance, and payroll runs' },
     { code: 'hr.manage', label: 'Manage employees and attendance' },
+    { code: 'hr.leave.request', label: 'Submit own employee leave requests' },
+    { code: 'hr.leave.read', label: 'Read employee leave requests and balances' },
+    { code: 'hr.leave.manage', label: 'Manage leave types, calendars, and submissions' },
+    { code: 'hr.leave.approve', label: 'Approve or reject employee leave requests' },
     { code: 'hr.payroll.manage', label: 'Create and submit payroll runs' },
     { code: 'hr.payroll.approve', label: 'Approve payroll runs' },
     { code: 'reports.read', label: 'Read organization reports and dashboard' },
@@ -239,6 +268,16 @@ export class StaffAccessPageComponent {
     this.editingRoleName = '';
     this.roles.set([]);
     this.assignments.set([]);
+    this.assignmentRequestGeneration++;
+    this.loadingAssignments.set(false);
+    this.assignmentPage.set(1);
+    this.assignmentTotalCount.set(0);
+    this.assignmentSearch = '';
+    this.appliedAssignmentSearch.set('');
+    this.assignmentRoleDrafts.set({});
+    this.editingAssignmentRoleId.set(null);
+    this.assignmentBranchDrafts.set({});
+    this.assignmentAccessDrafts.set({});
     this.staffBranches.set([]);
     this.existingStaffBranchId = '';
     this.invitationBranchId = '';
@@ -255,7 +294,9 @@ export class StaffAccessPageComponent {
       if (!this.isAdministrator()) {
         this.loadRoles(organizationId);
         this.loadStaffBranches(organizationId);
-        if (this.activeSection() === 'assignments') this.loadAssignments(organizationId);
+        if (this.activeSection() === 'assignments') {
+          this.loadAssignments(organizationId);
+        }
       }
     }
   }
@@ -350,25 +391,168 @@ export class StaffAccessPageComponent {
       });
   }
 
-  protected updateAssignment(assignment: OrganizationStaffAssignment): void {
-    if (!this.canManageRoles() || !this.selectedOrganizationId || !assignment.roleId || this.updatingAssignmentId()) return;
+  protected saveAssignmentSection(
+    assignment: OrganizationStaffAssignment,
+    section: 'roles' | 'branch' | 'access',
+  ): void {
+    if (!this.canManageRoles() || !this.selectedOrganizationId || this.updatingAssignmentId()) return;
+
+    const roleIds = section === 'roles' ? this.assignmentRoleIds(assignment) : assignment.roleIds;
+    if (roleIds.length === 0) return;
+    if (section === 'roles' && assignment.roleCode === 'OWNER') return;
+
+    const isActive = section === 'access'
+      ? this.assignmentAccessValue(assignment)
+      : assignment.isActive;
+    if (
+      section === 'access' &&
+      assignment.roleCode === 'OWNER'
+    ) return;
+    if (isActive && !assignment.isActive && !this.canActivateAssignment(assignment)) return;
 
     this.updatingAssignmentId.set(assignment.userId);
     this.pageError.set(null);
     this.successMessage.set(null);
     this.api.updateAssignment(this.selectedOrganizationId, assignment.userId, {
-      roleId: assignment.roleId,
-      isActive: assignment.isActive,
-      branchId: assignment.branchId || null,
+      roleIds,
+      isActive,
+      branchId: section === 'branch'
+        ? this.assignmentBranchValue(assignment) || null
+        : assignment.branchId,
     }).pipe(finalize(() => this.updatingAssignmentId.set(null))).subscribe({
       next: (updated) => {
         this.assignments.update((items) =>
           items.map((item) => item.userId === updated.userId ? updated : item),
         );
-        this.successMessage.set(`Access updated for ${updated.displayName}.`);
+        this.clearAssignmentDraft(updated.userId, section);
+        if (section === 'roles') this.editingAssignmentRoleId.set(null);
+        const label = section === 'roles'
+          ? 'Roles'
+          : section === 'branch' ? 'Branch assignment' : 'Organization access';
+        this.successMessage.set(`${label} updated for ${updated.displayName}.`);
       },
       error: (error: unknown) => this.pageError.set(this.describeError(error)),
     });
+  }
+
+  protected assignmentRoleIds(assignment: OrganizationStaffAssignment): string[] {
+    return this.assignmentRoleDrafts()[assignment.userId] ?? assignment.roleIds;
+  }
+
+  protected assignmentBranchValue(assignment: OrganizationStaffAssignment): string {
+    return this.assignmentBranchDrafts()[assignment.userId] ?? assignment.branchId ?? '';
+  }
+
+  protected assignmentAccessValue(assignment: OrganizationStaffAssignment): boolean {
+    return this.assignmentAccessDrafts()[assignment.userId] ?? assignment.isActive;
+  }
+
+  protected assignmentRolesChanged(assignment: OrganizationStaffAssignment): boolean {
+    const selected = this.assignmentRoleIds(assignment);
+    return selected.length !== assignment.roleIds.length ||
+      selected.some((roleId) => !assignment.roleIds.includes(roleId));
+  }
+
+  protected assignmentBranchChanged(assignment: OrganizationStaffAssignment): boolean {
+    return this.assignmentBranchValue(assignment) !== (assignment.branchId ?? '');
+  }
+
+  protected assignmentAccessChanged(assignment: OrganizationStaffAssignment): boolean {
+    return this.assignmentAccessValue(assignment) !== assignment.isActive;
+  }
+
+  protected canActivateAssignment(assignment: OrganizationStaffAssignment): boolean {
+    return assignment.userIsActive && assignment.emailConfirmed;
+  }
+
+  protected toggleAssignmentRole(
+    assignment: OrganizationStaffAssignment,
+    roleId: string,
+    event: Event,
+  ): void {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const current = this.assignmentRoleIds(assignment);
+    const roleIds = event.target.checked
+      ? [...new Set([...current, roleId])]
+      : current.filter((selectedRoleId) => selectedRoleId !== roleId);
+    this.assignmentRoleDrafts.update((drafts) => ({ ...drafts, [assignment.userId]: roleIds }));
+  }
+
+  protected toggleAssignmentRoleEditor(assignment: OrganizationStaffAssignment): void {
+    if (this.editingAssignmentRoleId() === assignment.userId) {
+      this.editingAssignmentRoleId.set(null);
+      return;
+    }
+    this.pageError.set(null);
+    this.successMessage.set(null);
+    this.editingAssignmentRoleId.set(assignment.userId);
+  }
+
+  protected setAssignmentBranch(assignment: OrganizationStaffAssignment, branchId: string): void {
+    this.assignmentBranchDrafts.update((drafts) => ({ ...drafts, [assignment.userId]: branchId }));
+  }
+
+  protected setAssignmentAccess(assignment: OrganizationStaffAssignment, isActive: boolean): void {
+    this.assignmentAccessDrafts.update((drafts) => ({ ...drafts, [assignment.userId]: isActive }));
+  }
+
+  protected toggleAssignmentAccess(assignment: OrganizationStaffAssignment, event: Event): void {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    this.setAssignmentAccess(assignment, event.target.checked);
+  }
+
+  protected searchAssignments(): void {
+    if (!this.selectedOrganizationId) return;
+    const search = this.assignmentSearch.trim();
+    this.assignmentSearch = search;
+    this.appliedAssignmentSearch.set(search);
+    this.editingAssignmentRoleId.set(null);
+    this.assignmentPage.set(1);
+    this.loadAssignments(this.selectedOrganizationId, 1, search);
+  }
+
+  protected clearAssignmentSearch(): void {
+    this.assignmentSearch = '';
+    this.searchAssignments();
+  }
+
+  protected changeAssignmentPage(page: number): void {
+    if (!this.selectedOrganizationId || page === this.assignmentPage()) return;
+    this.editingAssignmentRoleId.set(null);
+    this.assignmentPage.set(page);
+    this.loadAssignments(this.selectedOrganizationId, page, this.appliedAssignmentSearch());
+  }
+
+  private clearAssignmentDraft(
+    userId: string,
+    section: 'roles' | 'branch' | 'access',
+  ): void {
+    if (section === 'roles') {
+      this.assignmentRoleDrafts.update((drafts) => {
+        const next = { ...drafts };
+        delete next[userId];
+        return next;
+      });
+    } else if (section === 'branch') {
+      this.assignmentBranchDrafts.update((drafts) => {
+        const next = { ...drafts };
+        delete next[userId];
+        return next;
+      });
+    } else {
+      this.assignmentAccessDrafts.update((drafts) => {
+        const next = { ...drafts };
+        delete next[userId];
+        return next;
+      });
+    }
+  }
+
+  protected toggleExistingRole(roleId: string, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.selectedExistingRoleIds = checked
+      ? [...this.selectedExistingRoleIds, roleId]
+      : this.selectedExistingRoleIds.filter((selectedRoleId) => selectedRoleId !== roleId);
   }
 
   protected createRole(form: NgForm): void {
@@ -499,7 +683,7 @@ export class StaffAccessPageComponent {
       !this.canManageRoles() ||
       form.invalid ||
       !this.selectedOrganizationId ||
-      !this.selectedRoleId ||
+      this.selectedExistingRoleIds.length === 0 ||
       !this.capacity()?.availableSeats ||
       this.addingExistingStaff()
     ) {
@@ -509,7 +693,7 @@ export class StaffAccessPageComponent {
 
     const payload: AddExistingOrganizationStaffPayload = {
       email: this.existingStaffEmail.trim(),
-      roleId: this.selectedRoleId,
+      roleIds: this.selectedExistingRoleIds,
       branchId: this.existingStaffBranchId || null,
     };
     const organizationId = this.selectedOrganizationId;
@@ -522,8 +706,14 @@ export class StaffAccessPageComponent {
         next: (assignment) => {
           this.existingStaffEmail = '';
           this.existingStaffBranchId = '';
-          form.resetForm({ existingStaffEmail: '', roleId: this.selectedRoleId, branchId: '' });
-          this.assignments.update((items) => [assignment, ...items]);
+          this.selectedExistingRoleIds = [];
+          form.resetForm({ existingStaffEmail: '', branchId: '' });
+          if (this.activeSection() === 'assignments') {
+            this.assignmentPage.set(1);
+            this.assignmentSearch = '';
+            this.appliedAssignmentSearch.set('');
+            this.loadAssignments(organizationId, 1, '');
+          }
           this.successMessage.set(`${assignment.displayName} was added to this organization.`);
           this.loadCapacity(organizationId);
         },
@@ -583,12 +773,49 @@ export class StaffAccessPageComponent {
     });
   }
 
-  private loadAssignments(organizationId: string): void {
+  private loadAssignments(
+    organizationId: string,
+    page = this.assignmentPage(),
+    search = this.appliedAssignmentSearch(),
+  ): void {
+    const requestGeneration = ++this.assignmentRequestGeneration;
     this.loadingAssignments.set(true);
-    this.api.listAssignments(organizationId).pipe(finalize(() => this.loadingAssignments.set(false))).subscribe({
-      next: (assignments) => this.assignments.set(assignments),
-      error: (error: unknown) => this.pageError.set(this.describeError(error)),
-    });
+    this.pageError.set(null);
+    this.api.listAssignments(organizationId, page, this.assignmentPageSize, search)
+      .pipe(finalize(() => {
+        if (requestGeneration === this.assignmentRequestGeneration) {
+          this.loadingAssignments.set(false);
+        }
+      }))
+      .subscribe({
+        next: (result) => {
+          if (requestGeneration !== this.assignmentRequestGeneration ||
+              this.selectedOrganizationId !== organizationId) return;
+          if (
+            !result ||
+            !Array.isArray(result.items) ||
+            !Number.isInteger(result.page) ||
+            !Number.isInteger(result.pageSize) ||
+            !Number.isInteger(result.totalCount)
+          ) {
+            this.assignments.set([]);
+            this.assignmentTotalCount.set(0);
+            this.pageError.set('The server returned an invalid staff assignment page. Restart the API and try again.');
+            return;
+          }
+          this.assignments.set(result.items);
+          this.assignmentPage.set(result.page);
+          this.assignmentTotalCount.set(result.totalCount);
+        },
+        error: (error: unknown) => {
+          if (requestGeneration === this.assignmentRequestGeneration &&
+              this.selectedOrganizationId === organizationId) {
+            this.assignments.set([]);
+            this.assignmentTotalCount.set(0);
+            this.pageError.set(this.describeError(error));
+          }
+        },
+      });
   }
 
   private loadStaffBranches(organizationId: string): void {

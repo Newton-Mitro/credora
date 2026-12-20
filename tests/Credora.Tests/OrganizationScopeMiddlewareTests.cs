@@ -13,7 +13,7 @@ namespace Credora.Tests;
 public sealed class OrganizationScopeMiddlewareTests
 {
     [Fact]
-    public async Task ActiveAssignmentSetsOrganizationAndAddsRolePermissions()
+    public async Task ActiveAssignmentSetsOrganizationAndCombinesPermissionsAcrossRoles()
     {
         var fixture = await CreateFixtureAsync();
         await using var db = CreateDbContext(fixture.Options, fixture.Context);
@@ -33,6 +33,9 @@ public sealed class OrganizationScopeMiddlewareTests
         Assert.Contains(
             httpContext.User.FindAll("permission"),
             claim => claim.Value == PermissionCodes.BranchRead);
+        Assert.Contains(
+            httpContext.User.FindAll("permission"),
+            claim => claim.Value == "customers.read");
         Assert.Equal(
             fixture.OrganizationId.ToString(),
             httpContext.User.FindFirstValue("organization_id"));
@@ -135,6 +138,20 @@ public sealed class OrganizationScopeMiddlewareTests
                 }
             ]
         };
+        var additionalRole = new OrganizationRole
+        {
+            OrganizationId = organizationId,
+            Code = "AUDITOR",
+            Name = "Auditor",
+            Permissions =
+            [
+                new OrganizationRolePermission
+                {
+                    OrganizationId = organizationId,
+                    PermissionCode = "customers.read"
+                }
+            ]
+        };
         var user = new CredoraUser
         {
             Id = userId,
@@ -154,16 +171,34 @@ public sealed class OrganizationScopeMiddlewareTests
             Name = "Test Organization"
         });
         db.Users.Add(user);
-        db.OrganizationRoles.Add(role);
-        db.OrganizationUserAssignments.Add(new OrganizationUserAssignment
+        db.OrganizationRoles.AddRange(role, additionalRole);
+        var assignment = new OrganizationUserAssignment
         {
             OrganizationId = organizationId,
             RoleId = role.Id,
             UserId = userId,
             IsActive = true,
             User = user,
-            Role = role
-        });
+            Role = role,
+            RoleAssignments =
+            [
+                new OrganizationUserAssignmentRole
+                {
+                    OrganizationId = organizationId,
+                    RoleId = role.Id,
+                    UserId = userId,
+                    Role = role
+                },
+                new OrganizationUserAssignmentRole
+                {
+                    OrganizationId = organizationId,
+                    RoleId = additionalRole.Id,
+                    UserId = userId,
+                    Role = additionalRole
+                }
+            ]
+        };
+        db.OrganizationUserAssignments.Add(assignment);
         await db.SaveChangesAsync();
 
         return new OrganizationScopeFixture(options, context, organizationId, userId);

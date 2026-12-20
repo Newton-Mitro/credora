@@ -1,6 +1,7 @@
 using Credora.Api.Contracts;
 using Credora.Api.Authorization;
 using Credora.Api.Accounting;
+using Credora.Api.HR;
 using Credora.Domain.Organizations;
 using Credora.Infrastructure.Data;
 using Credora.Infrastructure.Identity;
@@ -200,7 +201,17 @@ public sealed class OrganizationsController(
             OrganizationId = id,
             UserId = user.Id,
             RoleId = ownerRole.Id,
-            IsActive = true
+            IsActive = true,
+            RoleAssignments =
+            [
+                new OrganizationUserAssignmentRole
+                {
+                    OrganizationId = id,
+                    UserId = user.Id,
+                    RoleId = ownerRole.Id,
+                    Role = ownerRole
+                }
+            ]
         });
         await db.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
@@ -215,7 +226,9 @@ public sealed class OrganizationsController(
             null,
             true,
             user.IsActive,
-            user.EmailConfirmed));
+            user.EmailConfirmed,
+            [ownerRole.Id],
+            [new OrganizationStaffRoleSummary(ownerRole.Id, ownerRole.Code, ownerRole.Name)]));
     }
 
     [HttpPost]
@@ -244,6 +257,7 @@ public sealed class OrganizationsController(
         db.OrganizationRoles.Add(OrganizationPermissionCatalog.CreateOwnerRole(organization.Id));
         db.OrganizationRoles.AddRange(DefaultOrganizationRoleCatalog.CreateForOrganization(organization.Id));
         db.ChartOfAccounts.AddRange(DefaultChartOfAccountsCatalog.CreateForOrganization(organization.Id));
+        db.LeaveTypes.AddRange(DefaultLeaveTypeCatalog.CreateForOrganization(organization.Id));
         db.Branches.Add(new Branch
         {
             OrganizationId = organization.Id,

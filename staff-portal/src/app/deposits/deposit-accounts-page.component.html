@@ -20,7 +20,7 @@
       </p>
     </div>
     @if (canOpenAccounts()) {
-      <a routerLink="/deposit-accounts/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+      <a routerLink="/deposit-accounts/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
         <app-icon name="plus" />
         Open account
       </a>
@@ -87,7 +87,7 @@
                       <p class="m-0 text-xs text-muted">A different staff member must review this request.</p>
                     } @else if (account.status === DepositAccountStatus.PendingApproval) {
                       <div class="mt-2 flex gap-2">
-                        <button type="button" (click)="decideAccount(account, DepositAccountDecision.Approved)" [disabled]="processingAccountId() !== null" class="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-sidebar-foreground disabled:opacity-50">
+                        <button type="button" (click)="decideAccount(account, DepositAccountDecision.Approved)" [disabled]="processingAccountId() !== null" class="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50">
                           {{ processingAccountId() === account.id ? 'Saving…' : 'Approve' }}
                         </button>
                         <button type="button" (click)="decideAccount(account, DepositAccountDecision.Rejected)" [disabled]="processingAccountId() !== null" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:opacity-50">Reject</button>

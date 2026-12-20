@@ -33,7 +33,7 @@
       <app-text-field id="teller-opening-cash" name="openingCash" label="Opening cash" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,4})?" maxlength="19" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" [(ngModel)]="openingCash" required />
       <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
         <a routerLink="/branches/teller-sessions" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
-        <button type="submit" [disabled]="sessionForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+        <button type="submit" [disabled]="sessionForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
           {{ saving() ? 'Opening…' : 'Open session' }}
         </button>
       </div>

@@ -28,7 +28,7 @@
       <app-text-field id="accounting-period-end-date" name="endDate" label="End date" type="date" [(ngModel)]="draft.endDate" required controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
       <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
         <a routerLink="/accounting/periods" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
-        <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+        <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
           {{ saving() ? 'Saving…' : 'Create period' }}
         </button>
       </div>

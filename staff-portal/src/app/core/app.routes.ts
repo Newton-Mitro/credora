@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { AdminShellComponent } from '../layout/admin-shell.component';
 import { authGuard, guestGuard } from '../auth/auth.guard';
 import { LoginPageComponent } from '../auth/login-page.component';
+import { ConfirmEmailChangePageComponent } from '../auth/confirm-email-change-page.component';
 import { CustomerIndexPageComponent } from '../customers/customer-index-page.component';
 import { CustomerCreatePageComponent } from '../customers/customer-create-page.component';
 import { CustomerProfilePageComponent } from '../customers/customer-profile-page.component';
@@ -19,6 +20,7 @@ import { StaffAccessPageComponent } from '../administration/staff-access-page.co
 export const routes: Routes = [
   { path: 'login', component: LoginPageComponent, canActivate: [guestGuard] },
   { path: 'accept-invitation', component: AcceptInvitationPageComponent },
+  { path: 'confirm-email-change', component: ConfirmEmailChangePageComponent },
   {
     path: '',
     component: AdminShellComponent,
@@ -479,6 +481,11 @@ export const routes: Routes = [
               .then((component) => component.HrPageComponent),
             data: { section: 'payroll' },
           },
+          {
+            path: 'leave',
+            loadComponent: () => import('../hr/employee-leave-page.component')
+              .then((component) => component.EmployeeLeavePageComponent),
+          },
         ],
       },
       {
@@ -538,6 +545,7 @@ export const routes: Routes = [
           { path: 'index', redirectTo: 'invitations', pathMatch: 'full' },
           { path: 'invitations', component: StaffAccessPageComponent, data: { section: 'invitations' } },
           { path: 'roles', component: StaffAccessPageComponent, data: { section: 'roles' } },
+          { path: 'role-assignments', redirectTo: 'assignments', pathMatch: 'full' },
           { path: 'assignments', component: StaffAccessPageComponent, data: { section: 'assignments' } },
           { path: 'create', component: RoleCreatePageComponent, data: { section: 'roles' } },
           { path: ':id', component: StaffAccessPageComponent, data: { section: 'roles' } },

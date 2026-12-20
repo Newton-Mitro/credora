@@ -55,11 +55,17 @@ export class InventoryPurchaseOrdersPageComponent {
   protected readonly showForm = signal(false);
   protected readonly lines = signal<PurchaseOrderFormLine[]>([{ inventoryItemId: '', quantity: '', unitPrice: '' }]);
   protected readonly InventoryPurchaseOrderStatus = InventoryPurchaseOrderStatus;
-  protected readonly canManage = computed(() =>
-    this.auth.hasActiveOrganizationPermission('inventory.manage'),
+  protected readonly canRecord = computed(() =>
+    this.auth.hasActiveOrganizationPermission('inventory.manage') ||
+      this.auth.hasActiveOrganizationPermission('inventory.purchase-orders.record'),
+  );
+  protected readonly canApprove = computed(() =>
+    this.auth.hasActiveOrganizationPermission('inventory.manage') ||
+      this.auth.hasActiveOrganizationPermission('inventory.purchase-orders.approve'),
   );
   protected readonly canRead = computed(() =>
-    this.canManage() || this.auth.hasActiveOrganizationPermission('inventory.read'),
+    this.canRecord() || this.canApprove() ||
+      this.auth.hasActiveOrganizationPermission('inventory.read'),
   );
   protected readonly hasActiveOrganization = computed(() => !!this.auth.activeOrganizationId());
   protected supplierId = '';
@@ -133,6 +139,7 @@ export class InventoryPurchaseOrdersPageComponent {
   }
 
   protected async approveOrder(order: InventoryPurchaseOrder): Promise<void> {
+    if (!this.canApprove()) return;
     const confirmed = await this.feedback.confirm(
       'Approve purchase order?',
       'This authorizes quantity-based receiving. No price, inventory value, or accounting entry will be created.',
@@ -147,6 +154,7 @@ export class InventoryPurchaseOrdersPageComponent {
   }
 
   protected async rejectOrder(order: InventoryPurchaseOrder): Promise<void> {
+    if (!this.canApprove()) return;
     const reason = await this.feedback.requestReason(
       'Reject purchase order?',
       'Enter why this purchase order is being rejected.',
@@ -163,7 +171,7 @@ export class InventoryPurchaseOrdersPageComponent {
     this.formError.set('');
     this.errorMessage.set('');
     this.successMessage.set('');
-    if (form.invalid || !this.canManage()) return;
+    if (form.invalid || !this.canRecord()) return;
 
     const lines = this.lines().map((line) => ({
       inventoryItemId: line.inventoryItemId,

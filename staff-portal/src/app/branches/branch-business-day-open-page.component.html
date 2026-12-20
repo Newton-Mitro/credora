@@ -32,7 +32,7 @@
       <app-text-field id="business-day-date" name="businessDate" label="Business date" type="date" controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" [(ngModel)]="businessDate" required />
       <div class="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
         <a routerLink="/branches/business-days" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
-        <button type="submit" [disabled]="openForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+        <button type="submit" [disabled]="openForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
           {{ saving() ? 'Opening…' : 'Open business day' }}
         </button>
       </div>

@@ -5,12 +5,15 @@
   --color-background: var(--credora-background);
   --color-foreground: var(--credora-foreground);
   --color-primary: var(--credora-primary);
+  --color-primary-foreground: var(--credora-primary-foreground);
   --color-secondary: var(--credora-secondary);
+  --color-secondary-foreground: var(--credora-secondary-foreground);
   --color-accent: var(--credora-accent);
   --color-surface: var(--credora-surface);
   --color-muted: var(--credora-muted);
   --color-border: var(--credora-border);
   --color-success: var(--credora-success);
+  --color-success-foreground: var(--credora-success-foreground);
   --color-sidebar-background: var(--credora-sidebar-background);
   --color-sidebar-foreground: var(--credora-sidebar-foreground);
 }
@@ -28,150 +31,143 @@
   }
 
   button:not(:disabled) {
-    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease, transform 160ms ease;
+    @apply transition-[background-color,border-color,box-shadow,color,transform] duration-[160ms];
   }
 
   table {
-    font-variant-numeric: tabular-nums;
+    @apply tabular-nums;
   }
 
   th,
   td {
-    vertical-align: middle;
+    @apply align-middle;
   }
 
   thead th {
-    white-space: nowrap;
+    @apply whitespace-nowrap;
   }
 
   tbody tr {
-    transition: background-color 140ms ease;
+    @apply transition-colors duration-[140ms];
   }
 
   tbody tr:hover {
-    background-color: color-mix(in srgb, var(--credora-accent, #d9eee5) 35%, transparent);
+    @apply bg-accent/35;
   }
 }
 
 :focus-visible {
-  outline-color: var(--color-primary, #174c3b);
+  @apply outline-primary;
 }
 
 .swal2-popup.credora-swal-popup {
-  border: 1px solid var(--credora-border, #dde6e1);
-  border-radius: 1rem;
-  background: var(--credora-surface, #fff);
-  color: var(--credora-foreground, #18221e);
-  font-family: inherit;
-  box-shadow: 0 20px 60px rgb(0 0 0 / 24%);
+  @apply rounded-2xl border border-border bg-surface font-sans text-foreground shadow-sm;
 }
 
 .credora-swal-title {
-  color: var(--credora-foreground, #18221e);
+  @apply text-foreground;
 }
 
 .credora-swal-content {
-  color: var(--credora-muted, #64746c);
+  @apply text-muted;
 }
 
 .swal2-icon.swal2-warning {
-  border-color: color-mix(in srgb, var(--credora-secondary) 35%, transparent);
-  color: var(--credora-secondary);
+  @apply border-secondary/35 text-secondary;
 }
 
 .swal2-validation-message {
-  background: var(--credora-accent);
-  color: var(--credora-foreground);
+  @apply bg-accent text-foreground;
 }
 
 .swal2-actions.credora-swal-actions {
-  gap: 0.625rem;
+  @apply gap-2.5;
 }
 
 .swal2-confirm.credora-swal-confirm,
 .swal2-cancel.credora-swal-cancel {
-  min-height: 2.75rem;
-  border: 1px solid transparent;
-  border-radius: 0.75rem;
-  padding: 0.625rem 1rem;
-  font-size: 0.875rem;
-  font-weight: 600;
+  @apply min-h-11 rounded-xl border border-transparent px-4 py-2.5 text-sm font-semibold;
 }
 
 .swal2-confirm.credora-swal-confirm {
-  background: var(--credora-primary, #174c3b);
-  color: var(--credora-sidebar-foreground, #fff);
+  @apply bg-primary text-primary-foreground;
 }
 
 .swal2-cancel.credora-swal-cancel {
-  border-color: var(--credora-border, #dde6e1);
-  background: var(--credora-surface, #fff);
-  color: var(--credora-foreground, #18221e);
+  @apply border-border bg-surface text-foreground;
 }
 
 .swal2-textarea.credora-swal-input {
-  border-color: var(--credora-border, #dde6e1);
-  border-radius: 0.75rem;
-  background: var(--credora-background, #f4f7f5);
-  color: var(--credora-foreground, #18221e);
-  box-shadow: none;
+  @apply rounded-xl border-border bg-background text-foreground shadow-none;
 }
 
 .swal2-textarea.credora-swal-input:focus {
-  border-color: var(--credora-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--credora-primary) 20%, transparent);
+  @apply border-primary ring-4 ring-primary;
 }
 
 .credora-swal-fields {
-  margin-top: 0.75rem;
-  text-align: left;
+  @apply mt-3 text-left;
 }
 
 .credora-swal-field-label {
-  display: block;
-  color: var(--credora-foreground);
-  font-size: 0.8rem;
-  font-weight: 600;
+  @apply block text-[0.8rem] font-semibold text-foreground;
 }
 
 .swal2-textarea.credora-swal-textarea {
-  display: block;
-  width: 100%;
-  min-height: 5rem;
-  margin: 0.5rem 0 0;
+  @apply mt-2 block min-h-20 w-full;
 }
 
 * {
-  scrollbar-color: var(--color-border, #dde6e1) var(--color-background, #f4f7f5);
-  scrollbar-width: thin;
+  @apply [scrollbar-color:var(--color-border)_var(--color-background)] [scrollbar-width:thin];
 }
 
 *::-webkit-scrollbar {
-  width: 0.65rem;
-  height: 0.65rem;
+  @apply size-2.5;
 }
 
 *::-webkit-scrollbar-track {
-  background: var(--color-background, #f4f7f5);
+  @apply bg-background;
 }
 
 *::-webkit-scrollbar-thumb {
-  border: 2px solid var(--color-background, #f4f7f5);
-  border-radius: 9999px;
-  background-color: var(--color-border, #dde6e1);
+  @apply rounded-full border-2 border-background bg-border;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: var(--color-primary, #174c3b);
+  @apply bg-primary;
+}
+
+nav[aria-label="Primary navigation"] {
+  scrollbar-color:
+    color-mix(in srgb, var(--credora-sidebar-foreground) 30%, var(--credora-sidebar-background))
+    var(--credora-sidebar-background);
+}
+
+nav[aria-label="Primary navigation"]::-webkit-scrollbar-track {
+  background-color: var(--credora-sidebar-background);
+}
+
+nav[aria-label="Primary navigation"]::-webkit-scrollbar-thumb {
+  background-color: color-mix(
+    in srgb,
+    var(--credora-sidebar-foreground) 30%,
+    var(--credora-sidebar-background)
+  );
+  border-color: var(--credora-sidebar-background);
+}
+
+nav[aria-label="Primary navigation"]::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(
+    in srgb,
+    var(--credora-sidebar-foreground) 55%,
+    var(--credora-sidebar-background)
+  );
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    @apply scroll-auto animate-none transition-none;
   }
 }

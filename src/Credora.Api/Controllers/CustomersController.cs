@@ -871,7 +871,14 @@ public sealed class CustomersController(
             return Conflict("A suspended customer cannot be reviewed for KYC.");
         }
 
-        customer.ApplyKycReview(request.Decision);
+        try
+        {
+            customer.ApplyKycReview(request.Decision, actor.UserId.Value);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(exception.Message);
+        }
         var review = new CustomerKycReview
         {
             OrganizationId = organization.OrganizationId.Value,

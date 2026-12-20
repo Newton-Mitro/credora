@@ -64,11 +64,11 @@
                 <img
                   [src]="profilePhotoUrl()"
                   [alt]="customerName(customer)"
-                  class="h-28 w-28 shrink-0 self-stretch rounded-2xl border-2 border-surface object-cover shadow-[0_8px_24px_rgba(0,0,0,.12)] ring-1 ring-primary/15 sm:h-full sm:w-32"
+                  class="h-28 w-28 shrink-0 self-stretch rounded-2xl border-2 border-surface object-cover shadow-sm ring-1 ring-primary/15 sm:h-full sm:w-32"
                 />
               } @else {
                 <span
-                  class="relative grid h-28 w-28 shrink-0 place-items-center self-stretch rounded-2xl border-2 border-surface bg-surface text-4xl text-primary shadow-[0_8px_24px_rgba(0,0,0,.12)] ring-1 ring-primary/15 sm:h-full sm:w-32"
+                  class="relative grid h-28 w-28 shrink-0 place-items-center self-stretch rounded-2xl border-2 border-surface bg-surface text-4xl text-primary shadow-sm ring-1 ring-primary/15 sm:h-full sm:w-32"
                 >
                   <app-icon
                     [name]="
@@ -189,11 +189,11 @@
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <button
             type="button"
-            class="group rounded-2xl border border-border bg-surface p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+            class="group rounded-2xl border border-border bg-surface p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-sm"
             (click)="activeProfileSection.set('addresses')"
           >
             <span
-              class="mb-4 grid size-10 place-items-center rounded-xl border border-border bg-accent text-primary transition group-hover:bg-primary group-hover:text-sidebar-foreground"
+              class="mb-4 grid size-10 place-items-center rounded-xl border border-border bg-accent text-primary transition group-hover:bg-primary group-hover:text-primary-foreground"
               ><app-icon name="location"
             /></span>
             <p class="m-0 text-xs font-semibold uppercase tracking-wide text-muted">Addresses</p>
@@ -202,11 +202,11 @@
           </button>
           <button
             type="button"
-            class="group rounded-2xl border border-border bg-surface p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+            class="group rounded-2xl border border-border bg-surface p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-sm"
             (click)="activeProfileSection.set('related')"
           >
             <span
-              class="mb-4 grid size-10 place-items-center rounded-xl border border-border bg-accent text-primary transition group-hover:bg-primary group-hover:text-sidebar-foreground"
+              class="mb-4 grid size-10 place-items-center rounded-xl border border-border bg-accent text-primary transition group-hover:bg-primary group-hover:text-primary-foreground"
               ><app-icon name="peopleGroup"
             /></span>
             <p class="m-0 text-xs font-semibold uppercase tracking-wide text-muted">
@@ -217,11 +217,11 @@
           </button>
           <button
             type="button"
-            class="group rounded-2xl border border-border bg-surface p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+            class="group rounded-2xl border border-border bg-surface p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-sm"
             (click)="activeProfileSection.set('documents')"
           >
             <span
-              class="mb-4 grid size-10 place-items-center rounded-xl border border-border bg-accent text-primary transition group-hover:bg-primary group-hover:text-sidebar-foreground"
+              class="mb-4 grid size-10 place-items-center rounded-xl border border-border bg-accent text-primary transition group-hover:bg-primary group-hover:text-primary-foreground"
               ><app-icon name="fileCheck"
             /></span>
             <p class="m-0 text-xs font-semibold uppercase tracking-wide text-muted">Documents</p>
@@ -230,11 +230,11 @@
           </button>
           <button
             type="button"
-            class="group rounded-2xl border border-border bg-surface p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+            class="group rounded-2xl border border-border bg-surface p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-sm"
             (click)="activeProfileSection.set('kyc')"
           >
             <span
-              class="mb-4 grid size-10 place-items-center rounded-xl border border-border bg-accent text-primary transition group-hover:bg-primary group-hover:text-sidebar-foreground"
+              class="mb-4 grid size-10 place-items-center rounded-xl border border-border bg-accent text-primary transition group-hover:bg-primary group-hover:text-primary-foreground"
               ><app-icon name="check"
             /></span>
             <p class="m-0 text-xs font-semibold uppercase tracking-wide text-muted">KYC status</p>
@@ -353,7 +353,7 @@
             @if (canCreateCustomers()) {
               <button
                 type="button"
-                class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-primary bg-primary px-4 text-xs font-semibold text-sidebar-foreground shadow-sm"
+                class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-primary bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-sm"
                 [attr.aria-expanded]="showRelatedPartyForm()"
                 aria-controls="customer-related-party-form"
                 (click)="toggleRelatedPartyForm()"
@@ -501,7 +501,7 @@
 
                 <button
                   type="button"
-                  class="min-h-10 rounded-lg border border-primary bg-primary px-5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                  class="min-h-10 rounded-lg border border-primary bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
                   [disabled]="
                     !selectedDocumentFile() ||
                     documentTitle().trim().length < 2 ||
@@ -788,7 +788,7 @@
                       </button>
                       <button
                         type="submit"
-                        class="min-h-[2.625rem] whitespace-nowrap rounded-lg border border-primary bg-primary px-5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                        class="min-h-[2.625rem] whitespace-nowrap rounded-lg border border-primary bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
                         [disabled]="reviewForm.invalid || isSubmittingReview()"
                       >
                         {{ isSubmittingReview() ? 'Saving review…' : 'Save review' }}
@@ -908,7 +908,7 @@
         (click)="closeDocumentPreview()"
       >
         <section
-          class="flex max-h-[calc(100dvh-24px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_32%)]"
+          class="flex max-h-[calc(100dvh-24px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground shadow-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="document-preview-title"
@@ -962,7 +962,7 @@
           <div class="flex justify-end border-t border-border p-3 sm:px-5">
             <button
               type="button"
-              class="min-h-10 rounded-xl border border-primary bg-primary px-4 text-sm font-semibold text-sidebar-foreground"
+              class="min-h-10 rounded-xl border border-primary bg-primary px-4 text-sm font-semibold text-primary-foreground"
               (click)="downloadDocument(document)"
             >
               Download
@@ -981,7 +981,7 @@
     (click)="toggleCustomerEditForm()"
   >
     <section
-      class="max-h-[calc(100dvh-32px)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_28%)] sm:p-6"
+      class="max-h-[calc(100dvh-32px)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-sm sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="customer-edit-title"
@@ -1165,7 +1165,7 @@
           </button>
           <button
             type="submit"
-            class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50"
+            class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
             [disabled]="customerEditForm.invalid || isUpdatingCustomer()"
           >
             {{ isUpdatingCustomer() ? 'Saving…' : 'Save profile' }}
@@ -1183,7 +1183,7 @@
     (click)="toggleAddressForm()"
   >
     <section
-      class="max-h-[calc(100dvh-32px)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_28%)] sm:p-6"
+      class="max-h-[calc(100dvh-32px)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-sm sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="address-create-title"
@@ -1294,7 +1294,7 @@
           </button>
           <button
             type="submit"
-            class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50"
+            class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
             [disabled]="addressForm.invalid || isAddingAddress()"
           >
             {{ isAddingAddress() ? 'Saving…' : 'Save address' }}
@@ -1314,7 +1314,7 @@
         (click)="cancelAddressEdit()"
       >
         <section
-          class="max-h-[calc(100dvh-32px)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_28%)] sm:p-6"
+          class="max-h-[calc(100dvh-32px)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-sm sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-labelledby="address-edit-title"
@@ -1424,7 +1424,7 @@
                 Cancel</button
               ><button
                 type="submit"
-                class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50"
+                class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                 [disabled]="addressEditForm.invalid || isUpdatingAddress()"
               >
                 {{ isUpdatingAddress() ? 'Saving…' : 'Save address' }}
@@ -1444,7 +1444,7 @@
     (click)="toggleRelatedPartyForm()"
   >
     <section
-      class="max-h-[calc(100dvh-32px)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_28%)] sm:p-6"
+      class="max-h-[calc(100dvh-32px)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-sm sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="party-create-title"
@@ -1533,7 +1533,7 @@
             Cancel</button
           ><button
             type="submit"
-            class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50"
+            class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
             [disabled]="relatedPartyForm.invalid || isAddingRelatedParty()"
           >
             {{ isAddingRelatedParty() ? 'Saving…' : 'Save person' }}
@@ -1553,7 +1553,7 @@
         (click)="cancelRelatedPartyEdit()"
       >
         <section
-          class="max-h-[calc(100dvh-32px)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-[0_24px_80px_rgb(0_0_0_/_28%)] sm:p-6"
+          class="max-h-[calc(100dvh-32px)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-sm sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-labelledby="party-edit-title"
@@ -1642,7 +1642,7 @@
                 Cancel</button
               ><button
                 type="submit"
-                class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50"
+                class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                 [disabled]="partyEditForm.invalid || isUpdatingRelatedParty()"
               >
                 {{ isUpdatingRelatedParty() ? 'Saving…' : 'Save person' }}

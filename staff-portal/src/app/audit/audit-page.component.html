@@ -31,7 +31,7 @@
     <div class="grid gap-3 sm:grid-cols-[minmax(10rem,.45fr)_minmax(10rem,.55fr)_auto] sm:items-end">
       <app-text-field id="audit-resource" name="resourceType" label="Resource" placeholder="customers, branches, members…" [ngModel]="resourceType()" (ngModelChange)="resourceType.set($event)" />
       <app-text-field id="audit-actor" name="actor" label="Staff name" placeholder="Search actor" [ngModel]="actor()" (ngModelChange)="actor.set($event)" />
-      <button type="button" class="min-h-[2.625rem] rounded-xl border border-primary bg-primary px-5 text-sm font-semibold text-sidebar-foreground" (click)="applyFilters()">Apply filters</button>
+      <button type="button" class="min-h-[2.625rem] rounded-xl border border-primary bg-primary px-5 text-sm font-semibold text-primary-foreground" (click)="applyFilters()">Apply filters</button>
     </div>
   </section>
 

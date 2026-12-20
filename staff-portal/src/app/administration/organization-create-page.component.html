@@ -26,7 +26,7 @@
       <app-text-field class="md:col-span-6" id="organization-address" name="address" label="Address" maxlength="300" [(ngModel)]="draft.address" />
       <div class="flex justify-end gap-2 border-t border-border pt-4 sm:col-span-2 md:col-span-6">
         <a routerLink="/admin/organizations/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
-        <button type="submit" [disabled]="organizationForm.invalid || creating()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-50">{{ creating() ? 'Creating…' : 'Create organization' }}</button>
+        <button type="submit" [disabled]="organizationForm.invalid || creating()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{{ creating() ? 'Creating…' : 'Create organization' }}</button>
       </div>
     </form>
   </section>

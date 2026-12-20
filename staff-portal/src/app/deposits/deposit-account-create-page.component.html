@@ -86,7 +86,7 @@
         }
         <div class="flex justify-end gap-3">
           <a routerLink="/deposit-accounts/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
-          <button type="submit" [disabled]="isOpening() || customerOptions().length === 0 || productOptions().length === 0" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+          <button type="submit" [disabled]="isOpening() || customerOptions().length === 0 || productOptions().length === 0" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
             {{ isOpening() ? 'Submitting…' : 'Submit for approval' }}
           </button>
         </div>

@@ -44,6 +44,8 @@ export class SidebarAccessService {
       'loan-applications.security-capture',
       'loan-applications.sanction',
       'loan-applications.record-disbursement',
+      'loan-applications.disbursement-request',
+      'loan-applications.approve-disbursement',
       'loan-applications.record-repayment-schedule',
       'loan-applications.record-repayment',
       'loan-applications.confirm-repayment',
@@ -53,8 +55,14 @@ export class SidebarAccessService {
       'loan-applications.assess-restructuring-request',
       'loan-applications.approve-restructuring',
       'loan-applications.manage-lifecycle',
+      'loan-applications.lifecycle-request',
+      'loan-applications.approve-lifecycle-action',
       'loan-applications.reverse-repayment',
+      'loan-applications.repayment-reversal-request',
+      'loan-applications.approve-repayment-reversal',
       'loan-applications.reverse-charge',
+      'loan-applications.charge-reversal-request',
+      'loan-applications.approve-charge-reversal',
     );
   }
 
@@ -128,11 +136,22 @@ export class SidebarAccessService {
   }
 
   hasInventoryAccess(): boolean {
-    return this.hasAnyPermission('inventory.read', 'inventory.manage');
+    return this.hasAnyPermission(
+      'inventory.read',
+      'inventory.manage',
+      'inventory.purchase-orders.record',
+      'inventory.purchase-orders.approve',
+      'inventory.stock-movements.record',
+      'inventory.stock-movements.approve',
+    );
   }
 
   hasHREmployeeAccess(): boolean {
     return this.hasAnyPermission('hr.read', 'hr.manage');
+  }
+
+  hasLeaveAccess(): boolean {
+    return this.hasAnyPermission('hr.leave.request', 'hr.leave.read', 'hr.leave.manage', 'hr.leave.approve');
   }
 
   hasPayrollAccess(): boolean {

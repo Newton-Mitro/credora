@@ -91,7 +91,16 @@ public sealed class InvitationAcceptanceController(
             OrganizationId = invitation.OrganizationId,
             RoleId = invitation.RoleId,
             BranchId = invitation.BranchId,
-            IsActive = true
+            IsActive = true,
+            RoleAssignments =
+            [
+                new OrganizationUserAssignmentRole
+                {
+                    UserId = user.Id,
+                    OrganizationId = invitation.OrganizationId,
+                    RoleId = invitation.RoleId
+                }
+            ]
         });
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

@@ -23,6 +23,7 @@ export interface OrganizationAccess {
   code: string;
   name: string;
   roleCode: string;
+  roleCodes?: string[];
   branchId: string | null;
   branchCode?: string | null;
   branchName?: string | null;
@@ -43,7 +44,10 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly accessToken = signal<string | null>(null);
   readonly currentUser = signal<CurrentUser | null>(null);
+  readonly profilePhotoUrl = signal<string | null>(null);
+  readonly profilePhotoError = signal<string | null>(null);
   readonly activeOrganizationId = signal<string | null>(null);
+  private profilePhotoObjectUrl: string | null = null;
   private sessionInitialization: Observable<boolean> | null = null;
   private refreshInFlight: Observable<AuthenticationResponse> | null = null;
 
@@ -135,6 +139,7 @@ export class AuthService {
     return this.http.get<CurrentUser>('/api/v1/auth/me').pipe(
       tap((user) => {
         this.currentUser.set(user);
+        this.refreshProfilePhoto();
         const availableIds = new Set(user.organizations.map((organization) => organization.id));
         const storedId = this.document.defaultView?.sessionStorage.getItem('credora.organizationId') ?? null;
         const organizationId = storedId && availableIds.has(storedId)
@@ -181,6 +186,63 @@ export class AuthService {
     );
   }
 
+  updateAccountProfile(displayName: string): Observable<void> {
+    return this.http.put<void>('/api/v1/auth/profile', { displayName });
+  }
+
+  getProfilePhoto(): Observable<Blob> {
+    return this.http.get('/api/v1/auth/profile/photo', { responseType: 'blob' });
+  }
+
+  refreshProfilePhoto(): void {
+    this.profilePhotoError.set(null);
+    this.getProfilePhoto().subscribe({
+      next: (photo) => {
+        this.clearProfilePhoto();
+        this.profilePhotoObjectUrl = URL.createObjectURL(photo);
+        this.profilePhotoUrl.set(this.profilePhotoObjectUrl);
+      },
+      error: (error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 404) {
+          this.clearProfilePhoto();
+          return;
+        }
+        this.profilePhotoError.set('The profile photo could not be loaded.');
+      },
+    });
+  }
+
+  clearProfilePhoto(): void {
+    if (this.profilePhotoObjectUrl) URL.revokeObjectURL(this.profilePhotoObjectUrl);
+    this.profilePhotoObjectUrl = null;
+    this.profilePhotoUrl.set(null);
+    this.profilePhotoError.set(null);
+  }
+
+  uploadProfilePhoto(photo: File): Observable<void> {
+    const formData = new FormData();
+    formData.append('photo', photo);
+    return this.http.post<void>('/api/v1/auth/profile/photo', formData);
+  }
+
+  deleteProfilePhoto(): Observable<void> {
+    return this.http.delete<void>('/api/v1/auth/profile/photo');
+  }
+
+  requestEmailChange(email: string, currentPassword: string): Observable<void> {
+    return this.http.post<void>(
+      '/api/v1/auth/profile/email-change',
+      { email, currentPassword },
+    );
+  }
+
+  confirmEmailChange(userId: string, email: string, token: string): Observable<void> {
+    return this.http.post<void>(
+      '/api/v1/auth/profile/email-change/confirm',
+      { userId, email, token },
+    );
+  }
+
   logout(): Observable<void> {
     return this.http
       .post<void>('/api/v1/auth/logout', {}, { withCredentials: true })
@@ -190,6 +252,8 @@ export class AuthService {
   clearSession(): void {
     this.accessToken.set(null);
     this.currentUser.set(null);
+    this.clearProfilePhoto();
+    this.profilePhotoError.set(null);
     this.setActiveOrganization(null);
     this.sessionInitialization = null;
   }

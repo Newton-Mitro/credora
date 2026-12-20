@@ -213,14 +213,20 @@ public sealed class LoanDueDateAutomationService(
             .AsNoTracking()
             .Include(x => x.Role)
                 .ThenInclude(role => role.Permissions)
+            .Include(x => x.RoleAssignments)
+                .ThenInclude(roleAssignment => roleAssignment.Role)
+                .ThenInclude(role => role.Permissions)
             .Include(x => x.User)
             .Where(x =>
                 x.OrganizationId == organizationId &&
                 x.IsActive &&
                 x.Role.OrganizationId == organizationId &&
-                x.Role.Permissions.Any(permission =>
+                (x.Role.Permissions.Any(permission =>
                     permission.PermissionCode == PermissionCodes.LoanApplicationAccrueInterest ||
-                    permission.PermissionCode == PermissionCodes.LoanApplicationAssessLateFee))
+                    permission.PermissionCode == PermissionCodes.LoanApplicationAssessLateFee) ||
+                 x.RoleAssignments.Any(roleAssignment => roleAssignment.Role.Permissions.Any(permission =>
+                     permission.PermissionCode == PermissionCodes.LoanApplicationAccrueInterest ||
+                     permission.PermissionCode == PermissionCodes.LoanApplicationAssessLateFee))))
             .Where(x =>
                 x.User.IsActive &&
                 x.User.EmailConfirmed &&

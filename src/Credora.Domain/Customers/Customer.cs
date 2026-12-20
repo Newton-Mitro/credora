@@ -17,11 +17,15 @@ public sealed class Customer : OrganizationScopedEntity
     public string? Address { get; set; }
     public CustomerStatus Status { get; set; } = CustomerStatus.PendingKyc;
 
-    public void ApplyKycReview(CustomerKycDecision decision)
+    public void ApplyKycReview(CustomerKycDecision decision, Guid reviewerUserId)
     {
         if (Status == CustomerStatus.Suspended)
         {
             throw new InvalidOperationException("A suspended customer cannot be reviewed for KYC.");
+        }
+        if (reviewerUserId == Guid.Empty || reviewerUserId == CreatedById)
+        {
+            throw new InvalidOperationException("The staff member who created the customer cannot review their KYC.");
         }
 
         Status = decision switch

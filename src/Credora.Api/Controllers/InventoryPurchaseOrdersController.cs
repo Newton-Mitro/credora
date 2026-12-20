@@ -115,7 +115,7 @@ public sealed class InventoryPurchaseOrdersController(
     }
 
     [HttpPost("purchase-orders")]
-    [Authorize(Policy = PermissionCodes.InventoryManage)]
+    [Authorize(Policy = PermissionCodes.InventoryPurchaseOrderRecord)]
     public async Task<ActionResult<InventoryPurchaseOrderResponse>> CreatePurchaseOrder(
         CreateInventoryPurchaseOrderRequest request,
         CancellationToken cancellationToken)
@@ -206,7 +206,7 @@ public sealed class InventoryPurchaseOrdersController(
     }
 
     [HttpPost("purchase-orders/{id:guid}/approve")]
-    [Authorize(Policy = PermissionCodes.InventoryManage)]
+    [Authorize(Policy = PermissionCodes.InventoryPurchaseOrderApprove)]
     public async Task<ActionResult<InventoryPurchaseOrderResponse>> ApprovePurchaseOrder(
         Guid id,
         CancellationToken cancellationToken)
@@ -243,7 +243,7 @@ public sealed class InventoryPurchaseOrdersController(
     }
 
     [HttpPost("purchase-orders/{id:guid}/reject")]
-    [Authorize(Policy = PermissionCodes.InventoryManage)]
+    [Authorize(Policy = PermissionCodes.InventoryPurchaseOrderApprove)]
     public async Task<ActionResult<InventoryPurchaseOrderResponse>> RejectPurchaseOrder(
         Guid id,
         RejectInventoryPurchaseOrderRequest request,

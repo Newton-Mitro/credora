@@ -5,7 +5,7 @@
     <p class="mb-0 mt-2 text-sm text-muted">Review, post, and reverse journal vouchers.</p>
   </div>
   @if (canManage()) {
-    <a routerLink="/accounting/journal-vouchers/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:opacity-90">
+    <a routerLink="/accounting/journal-vouchers/create" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90">
       Create journal voucher
     </a>
   }
@@ -38,7 +38,7 @@
       <app-text-field id="reversal-transaction-date" name="reversalTransactionDate" label="Reversal transaction date" type="date" [(ngModel)]="reversalTransactionDate" required controlClass="rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
       <app-textarea-field class="md:col-span-4" id="reversal-reason" name="reversalReason" label="Reason" [(ngModel)]="reversalReason" required maxlength="500" controlClass="min-h-24 rounded-xl border border-border bg-background px-3 py-2.5 text-sm" />
       <div class="flex flex-wrap gap-2 md:col-span-4">
-        <button type="submit" [disabled]="reversalSaving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+        <button type="submit" [disabled]="reversalSaving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
           {{ reversalSaving() ? 'Creating…' : 'Create reversal draft' }}
         </button>
         <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium" (click)="cancelReversal()">Cancel</button>
@@ -110,7 +110,7 @@
                       <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-danger" (click)="discard(voucher)">Discard</button>
                     }
                     @if (voucher.status === draftStatus && canPost()) {
-                      <button type="button" class="rounded-lg border border-primary bg-primary px-3 py-1.5 text-xs font-medium text-sidebar-foreground disabled:opacity-60" [disabled]="postingId() !== null" (click)="post(voucher)">{{ postingId() === voucher.id ? 'Posting…' : 'Post' }}</button>
+                      <button type="button" class="rounded-lg border border-primary bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-60" [disabled]="postingId() !== null" (click)="post(voucher)">{{ postingId() === voucher.id ? 'Posting…' : 'Post' }}</button>
                     }
                     @if (voucher.status !== draftStatus && canManage() && !voucher.reversalVoucherId && !voucher.reversalOfVoucherId) {
                       <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium" [disabled]="reversalSaving()" (click)="startReversal(voucher)">Reverse</button>

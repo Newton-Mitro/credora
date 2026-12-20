@@ -11,4 +11,5 @@ public sealed class OrganizationUserAssignment : AuditableEntity
     public bool IsActive { get; set; } = true;
     public CredoraUser User { get; set; } = null!;
     public OrganizationRole Role { get; set; } = null!;
+    public ICollection<OrganizationUserAssignmentRole> RoleAssignments { get; set; } = [];
 }

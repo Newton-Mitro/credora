@@ -65,6 +65,8 @@ export interface OrganizationStaffAssignment {
   roleId: string;
   roleCode: string;
   roleName: string;
+  roleIds: string[];
+  roles: { id: string; code: string; name: string }[];
   branchId: string | null;
   isActive: boolean;
   userIsActive: boolean;
@@ -72,14 +74,14 @@ export interface OrganizationStaffAssignment {
 }
 
 export interface UpdateOrganizationStaffAssignmentPayload {
-  roleId: string;
+  roleIds: string[];
   isActive: boolean;
   branchId: string | null;
 }
 
 export interface AddExistingOrganizationStaffPayload {
   email: string;
-  roleId: string;
+  roleIds: string[];
   branchId: string | null;
 }
 
@@ -165,9 +167,15 @@ export class InvitationsApiService {
     );
   }
 
-  listAssignments(organizationId: string): Observable<OrganizationStaffAssignment[]> {
-    return this.http.get<OrganizationStaffAssignment[]>(
+  listAssignments(
+    organizationId: string,
+    page: number,
+    pageSize: number,
+    search: string,
+  ): Observable<PagedResult<OrganizationStaffAssignment>> {
+    return this.http.get<PagedResult<OrganizationStaffAssignment>>(
       `/api/v1/organization-access/${organizationId}/assignments`,
+      { params: { page, pageSize, search } },
     );
   }
 

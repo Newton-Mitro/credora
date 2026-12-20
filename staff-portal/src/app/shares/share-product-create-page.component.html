@@ -37,7 +37,7 @@
       <app-text-field id="share-dividend-rate" name="dividendRatePercent" label="Dividend rate (%)" type="number" [(ngModel)]="draft.dividendRatePercent" min="0" max="100" step="0.0001" class="min-w-0" />
       <div class="col-span-full flex flex-wrap justify-end gap-3">
         <a routerLink="/share-products/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
-        <button type="submit" [disabled]="isSaving()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">{{ isSaving() ? 'Creating…' : 'Create product' }}</button>
+        <button type="submit" [disabled]="isSaving()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">{{ isSaving() ? 'Creating…' : 'Create product' }}</button>
       </div>
     </form>
   </section>

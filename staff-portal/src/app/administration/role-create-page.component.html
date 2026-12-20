@@ -113,7 +113,7 @@
           </p>
           <div class="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
             <a routerLink="/admin/staff-access/roles" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-foreground transition hover:bg-accent/50">Cancel</a>
-            <button type="submit" [disabled]="roleForm.invalid || rolePermissions().length === 0 || creatingRole()" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-md disabled:translate-y-0 disabled:opacity-50">
+            <button type="submit" [disabled]="roleForm.invalid || rolePermissions().length === 0 || creatingRole()" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-sm disabled:translate-y-0 disabled:opacity-50">
               <app-icon [name]="creatingRole() ? 'clock' : 'plus'" />
               {{ creatingRole() ? 'Creating role…' : 'Create role' }}
             </button>

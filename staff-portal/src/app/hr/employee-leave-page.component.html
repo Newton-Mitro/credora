@@ -1,0 +1,276 @@
+<section class="space-y-6">
+  <header>
+    <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">People operations</p>
+    <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Employee leave</h1>
+    <p class="mb-0 mt-2 text-sm leading-6 text-muted">
+      Submit leave requests, review approvals, and manage organization leave policies.
+    </p>
+  </header>
+
+  @if (canAccess()) {
+    <nav class="flex flex-wrap gap-2" aria-label="Employee leave sections">
+      <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground" [class.bg-accent]="activeTab() === 'requests'" (click)="activeTab.set('requests')">Requests &amp; balances</button>
+      @if (canManage()) {
+        <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground" [class.bg-accent]="activeTab() === 'types'" (click)="activeTab.set('types')">Leave types</button>
+        <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground" [class.bg-accent]="activeTab() === 'calendar'" (click)="activeTab.set('calendar')">Work calendar</button>
+      }
+    </nav>
+  }
+
+  @if (error()) {
+    <div class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{{ error() }}</div>
+  }
+  @if (success()) {
+    <div class="rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success" role="status">{{ success() }}</div>
+  }
+
+  @if (!canAccess()) {
+    <div class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+      You do not have permission to access employee leave.
+    </div>
+  } @else if (isLoading()) {
+    <div class="rounded-2xl border border-border bg-surface px-5 py-8 text-center text-sm text-muted">Loading leave data…</div>
+  } @else if (activeTab() === 'requests') {
+    @if (canReadAll()) {
+      <div class="max-w-sm">
+        <label for="leave-balance-employee" class="mb-1.5 block text-sm font-medium text-foreground">Balances for</label>
+        <select
+          id="leave-balance-employee"
+          class="min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+          [value]="selectedEmployeeId()"
+          (change)="selectEmployee($any($event.target).value)"
+        >
+          @for (employee of employees(); track employee.id) {
+            <option [value]="employee.id">{{ employee.employeeNumber }} — {{ employee.displayName }}</option>
+          }
+        </select>
+      </div>
+    }
+
+    @if (isLoadingBalances()) {
+      <div class="rounded-xl border border-border bg-surface px-4 py-5 text-sm text-muted">Loading balances…</div>
+    } @else if (balances().length) {
+      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        @for (balance of balances(); track balance.leaveTypeId) {
+          <article class="rounded-2xl border border-border bg-surface p-4">
+            <div class="flex items-start justify-between gap-3">
+              <h2 class="m-0 text-sm font-semibold text-foreground">{{ balance.leaveTypeName }}</h2>
+              <span class="rounded-full bg-accent px-2 py-1 text-[10px] font-semibold text-muted">{{ balance.isPaid ? 'Paid' : 'Unpaid' }}</span>
+            </div>
+            @if (balance.tracksBalance) {
+              <p class="mb-0 mt-4 text-2xl font-semibold tabular-nums text-foreground">{{ balance.availableDays }} <span class="text-sm font-medium text-muted">days available</span></p>
+              <p class="mb-0 mt-2 text-xs text-muted">
+                {{ balance.accruedDays }} accrued · {{ balance.carryoverDays }} carried ·
+                {{ balance.approvedDays }} approved · {{ balance.pendingDays }} pending
+              </p>
+              <p class="mb-0 mt-1 text-[11px] text-muted">{{ balance.leaveYear }} leave year · {{ balance.annualEntitlementDays }} days/year</p>
+            } @else {
+              <p class="mb-0 mt-4 text-sm text-muted">No balance limit</p>
+            }
+          </article>
+        }
+      </div>
+    } @else {
+      <div class="rounded-xl border border-border bg-surface px-4 py-5 text-sm text-muted">
+        @if (canReadAll() && !employees().length) {
+          No active employees are available.
+        } @else {
+          No leave types are configured yet.
+        }
+      </div>
+    }
+
+    @if (canSubmit()) {
+      @if (activeLeaveTypes().length) {
+        <form #leaveForm="ngForm" class="grid gap-3 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-2 xl:grid-cols-5" (ngSubmit)="submitRequest(leaveForm)">
+          @if (canManage()) {
+            <label class="block text-sm font-medium text-foreground">
+              Employee
+              <select name="employeeId" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="requestDraft.employeeId" required>
+                <option value="" disabled>Select employee</option>
+                @for (employee of employees(); track employee.id) {
+                  <option [value]="employee.id">{{ employee.employeeNumber }} — {{ employee.displayName }}</option>
+                }
+              </select>
+            </label>
+          }
+          <label class="block text-sm font-medium text-foreground">
+            Leave type
+            <select name="leaveTypeId" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="requestDraft.leaveTypeId" required>
+              <option value="" disabled>Select leave type</option>
+              @for (type of activeLeaveTypes(); track type.id) {
+                <option [value]="type.id">{{ type.name }}</option>
+              }
+            </select>
+          </label>
+          <label class="block text-sm font-medium text-foreground">
+            Start date
+            <input name="startDate" type="date" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="requestDraft.startDate" required>
+          </label>
+          <label class="block text-sm font-medium text-foreground">
+            End date
+            <input name="endDate" type="date" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="requestDraft.endDate" required>
+          </label>
+          <label class="block text-sm font-medium text-foreground sm:col-span-2 xl:col-span-1">
+            Reason
+            <input name="reason" type="text" maxlength="1000" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="requestDraft.reason" required>
+          </label>
+          <button type="submit" class="min-h-11 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:col-span-2 xl:col-span-5" [disabled]="isSaving() || !activeLeaveTypes().length || (canManage() && !employees().length)">
+            {{ isSaving() ? 'Submitting…' : 'Submit leave request' }}
+          </button>
+        </form>
+      } @else {
+        <div class="rounded-xl border border-border bg-surface px-4 py-5 text-sm text-muted">HR must configure an active leave type before requests can be submitted.</div>
+      }
+    }
+
+    <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
+      <table class="w-full text-left text-sm">
+        <thead class="border-b border-border text-xs uppercase text-muted">
+          <tr>
+            @if (canReadAll()) { <th class="px-4 py-3">Employee</th> }
+            <th class="px-4 py-3">Leave type</th>
+            <th class="px-4 py-3">Dates</th>
+            <th class="px-4 py-3 text-right">Days</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3">Reason / review</th>
+            @if (canApprove()) { <th class="px-4 py-3">Action</th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (request of requests(); track request.id) {
+            <tr class="border-b border-border/60">
+              @if (canReadAll()) { <td class="px-4 py-3 font-medium">{{ request.employeeNumber }} — {{ request.employeeName }}</td> }
+              <td class="px-4 py-3">{{ request.leaveTypeName }}</td>
+              <td class="whitespace-nowrap px-4 py-3">{{ request.startDate }} – {{ request.endDate }}</td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ request.daysRequested }}</td>
+              <td class="px-4 py-3">
+                <span class="rounded-full px-2.5 py-1 text-xs font-semibold" [class.bg-secondary/15]="request.status === 'Submitted'" [class.text-secondary]="request.status === 'Submitted'" [class.bg-success/15]="request.status === 'Approved'" [class.text-success]="request.status === 'Approved'" [class.bg-danger/10]="request.status === 'Rejected'" [class.text-danger]="request.status === 'Rejected'">
+                  {{ request.status }}
+                </span>
+              </td>
+              <td class="min-w-52 px-4 py-3">
+                <p class="mb-0">{{ request.reason }}</p>
+                @if (request.resolutionNotes) { <p class="mb-0 mt-1 text-xs text-muted">Review: {{ request.resolutionNotes }}</p> }
+                @if (canReview(request)) {
+                  <textarea name="review-{{request.id}}" rows="2" maxlength="500" class="mt-2 w-full rounded-lg border border-border bg-background px-2.5 py-2 text-xs text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="reviewNotes[request.id]" placeholder="Review note; required to reject"></textarea>
+                }
+              </td>
+              @if (canApprove()) {
+                <td class="whitespace-nowrap px-4 py-3">
+                  @if (canReview(request)) {
+                    <div class="flex gap-2">
+                      <button type="button" class="rounded-lg bg-success px-3 py-2 text-xs font-semibold text-success-foreground disabled:opacity-50" [disabled]="isSaving()" (click)="resolveRequest(request, 'approve')">Approve</button>
+                      <button type="button" class="rounded-lg border border-danger/30 px-3 py-2 text-xs font-semibold text-danger disabled:opacity-50" [disabled]="isSaving()" (click)="resolveRequest(request, 'reject')">Reject</button>
+                    </div>
+                  } @else { <span class="text-muted">{{ request.status === 'Submitted' ? 'Submitted by you' : '—' }}</span> }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr><td class="px-4 py-6 text-center text-muted" [attr.colspan]="canReadAll() ? (canApprove() ? 7 : 6) : (canApprove() ? 6 : 5)">No leave requests yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (activeTab() === 'types' && canManage()) {
+    <p class="m-0 text-sm leading-5 text-muted">Annual and sick leave start inactive until you set their entitlements. Unpaid leave is available by default without balance tracking.</p>
+    <form #typeForm="ngForm" class="grid gap-3 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-2 xl:grid-cols-4" (ngSubmit)="saveLeaveType(typeForm)">
+      <label class="block text-sm font-medium text-foreground">Code
+        <input name="code" maxlength="30" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm uppercase text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="typeDraft.code" required>
+      </label>
+      <label class="block text-sm font-medium text-foreground">Name
+        <input name="name" maxlength="100" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="typeDraft.name" required>
+      </label>
+      <label class="block text-sm font-medium text-foreground">Annual entitlement (days)
+        <input name="annualEntitlementDays" type="number" min="0.01" max="365" step="0.01" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="typeDraft.annualEntitlementDays" [required]="typeDraft.tracksBalance" [disabled]="!typeDraft.tracksBalance">
+      </label>
+      <label class="block text-sm font-medium text-foreground">Carryover cap (days)
+        <input name="carryoverCapDays" type="number" min="0" max="365" step="0.01" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="typeDraft.carryoverCapDays" [disabled]="!typeDraft.tracksBalance">
+      </label>
+      <label class="flex items-center gap-2 text-sm text-foreground">
+        <input type="checkbox" name="isPaid" class="size-4 accent-primary" [(ngModel)]="typeDraft.isPaid">
+        Paid leave
+      </label>
+      <label class="flex items-center gap-2 text-sm text-foreground">
+        <input type="checkbox" name="tracksBalance" class="size-4 accent-primary" [ngModel]="typeDraft.tracksBalance" (ngModelChange)="setTracksBalance($event)">
+        Track accrued balance
+      </label>
+      <label class="flex items-center gap-2 text-sm text-foreground">
+        <input type="checkbox" name="isActive" class="size-4 accent-primary" [(ngModel)]="typeDraft.isActive">
+        Active for new requests
+      </label>
+      <div class="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-4">
+        <button type="submit" class="min-h-11 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" [disabled]="isSaving()">
+          {{ isSaving() ? 'Saving…' : editingLeaveTypeId ? 'Update leave type' : 'Add leave type' }}
+        </button>
+        @if (editingLeaveTypeId) {
+          <button type="button" class="min-h-11 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground" (click)="resetTypeForm(typeForm)">Cancel edit</button>
+        }
+      </div>
+    </form>
+
+    <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
+      <table class="w-full text-left text-sm">
+        <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Type</th><th class="px-4 py-3">Payment</th><th class="px-4 py-3">Annual accrual</th><th class="px-4 py-3">Carryover cap</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Action</th></tr></thead>
+        <tbody>
+          @for (type of leaveTypes(); track type.id) {
+            <tr class="border-b border-border/60">
+              <td class="px-4 py-3"><span class="font-semibold">{{ type.name }}</span><span class="ml-2 text-xs text-muted">{{ type.code }}</span></td>
+              <td class="px-4 py-3">{{ type.isPaid ? 'Paid' : 'Unpaid' }}</td>
+              <td class="px-4 py-3">{{ type.tracksBalance ? type.annualEntitlementDays + ' days/year' : 'Not tracked' }}</td>
+              <td class="px-4 py-3">{{ type.tracksBalance ? type.carryoverCapDays + ' days' : '—' }}</td>
+              <td class="px-4 py-3">{{ type.isActive ? 'Active' : 'Inactive' }}</td>
+              <td class="px-4 py-3"><button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground" (click)="editLeaveType(type)">Edit</button></td>
+            </tr>
+          } @empty {
+            <tr><td class="px-4 py-6 text-center text-muted" colspan="6">Create a leave type to enable requests.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="m-0 text-xs leading-5 text-muted">Tracked balances accrue monthly from each employee’s start month. Unused earned days carry forward up to the configured cap.</p>
+  } @else if (activeTab() === 'calendar' && canManage()) {
+    <section class="space-y-4 rounded-2xl border border-border bg-surface p-5">
+      <div>
+        <h2 class="m-0 text-lg font-semibold text-foreground">Organization working days</h2>
+        <p class="mb-0 mt-1 text-sm text-muted">Leave days are counted only on selected weekdays, excluding configured holidays.</p>
+      </div>
+      <div class="flex flex-wrap gap-x-5 gap-y-3">
+        @for (day of weekdays; track day.index) {
+          <label class="flex items-center gap-2 text-sm text-foreground">
+            <input type="checkbox" class="size-4 accent-primary" [checked]="isWorkingDay(day.index)" (change)="toggleWorkingDay(day.index, $any($event.target).checked)">
+            {{ day.label }}
+          </label>
+        }
+      </div>
+      <button type="button" class="min-h-11 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" [disabled]="isSaving()" (click)="saveCalendar()">Save working days</button>
+    </section>
+
+    <section class="space-y-4 rounded-2xl border border-border bg-surface p-5">
+      <div>
+        <h2 class="m-0 text-lg font-semibold text-foreground">Organization holidays</h2>
+        <p class="mb-0 mt-1 text-sm text-muted">These dates do not use leave balance for any employee.</p>
+      </div>
+      <form #holidayForm="ngForm" class="grid gap-3 sm:grid-cols-[1fr_2fr_auto]" (ngSubmit)="addHoliday(holidayForm)">
+        <label class="block text-sm font-medium text-foreground">Date
+          <input name="date" type="date" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="holidayDraft.date" required>
+        </label>
+        <label class="block text-sm font-medium text-foreground">Holiday name
+          <input name="name" maxlength="100" class="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" [(ngModel)]="holidayDraft.name" required>
+        </label>
+        <button type="submit" class="min-h-11 self-end rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" [disabled]="isSaving()">Add holiday</button>
+      </form>
+      <div class="divide-y divide-border">
+        @for (holiday of calendar().holidays; track holiday.id) {
+          <div class="flex items-center justify-between gap-3 py-3">
+            <div><p class="m-0 text-sm font-medium text-foreground">{{ holiday.name }}</p><p class="mb-0 mt-0.5 text-xs text-muted">{{ holiday.date }}</p></div>
+            <button type="button" class="rounded-lg border border-danger/30 px-3 py-2 text-xs font-semibold text-danger disabled:opacity-50" [disabled]="isSaving()" (click)="removeHoliday(holiday.id)">Remove</button>
+          </div>
+        } @empty {
+          <p class="mb-0 py-4 text-sm text-muted">No holidays configured.</p>
+        }
+      </div>
+    </section>
+  }
+</section>

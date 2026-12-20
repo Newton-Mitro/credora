@@ -19,8 +19,8 @@
     </div>
     <div class="flex flex-wrap gap-2">
       <a routerLink="/inventory/stock" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium">Stock movements</a>
-      @if (canManage()) {
-        <button type="button" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground" (click)="showForm.set(!showForm())">
+      @if (canRecord()) {
+        <button type="button" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground" (click)="showForm.set(!showForm())">
           {{ showForm() ? 'Close form' : 'Create purchase order' }}
         </button>
       }
@@ -44,7 +44,7 @@
     </div>
   }
 
-  @if (showForm() && canManage()) {
+  @if (showForm() && canRecord()) {
     <section class="mb-6 rounded-2xl border border-border bg-surface p-5 shadow-sm">
       <div class="mb-4">
         <h2 class="m-0 text-base font-semibold">Request a purchase order</h2>
@@ -99,7 +99,7 @@
 
         <div class="flex justify-end gap-2 md:col-span-2">
           <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium" (click)="showForm.set(false)">Cancel</button>
-          <button type="submit" [disabled]="orderForm.invalid || isSaving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="submit" [disabled]="orderForm.invalid || isSaving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">
             {{ isSaving() ? 'Saving…' : 'Submit for approval' }}
           </button>
         </div>
@@ -147,7 +147,7 @@
                   <td class="px-5 py-4 align-top">{{ order.requestedAt | date:'medium' }}</td>
                   <td class="px-5 py-4 align-top">{{ statusLabel(order) }}</td>
                   <td class="px-5 py-4 text-right align-top">
-                    @if (order.status === InventoryPurchaseOrderStatus.PendingApproval && canManage() && !isRequester(order)) {
+                    @if (order.status === InventoryPurchaseOrderStatus.PendingApproval && canApprove() && !isRequester(order)) {
                       <div class="flex justify-end gap-2">
                         <button type="button" [disabled]="activeAction() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold disabled:opacity-50" (click)="approveOrder(order)">Approve</button>
                         <button type="button" [disabled]="activeAction() !== null" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium disabled:opacity-50" (click)="rejectOrder(order)">Reject</button>

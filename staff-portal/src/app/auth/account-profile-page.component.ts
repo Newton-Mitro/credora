@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, switchMap } from 'rxjs';
 import { AppIconComponent } from '../shared/app-icon.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { AuthService } from './auth.service';
@@ -25,10 +25,31 @@ export class AccountProfilePageComponent {
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
   protected readonly saving = signal(false);
+  protected readonly savingProfile = signal(false);
+  protected readonly savingPhoto = signal(false);
+  protected readonly requestingEmailChange = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly profileError = signal<string | null>(null);
+  protected readonly emailMessage = signal<string | null>(null);
   protected readonly accountType = computed(() =>
     this.auth.currentUser()?.isPlatformAdministrator ? 'Platform administrator' : 'Organization staff',
   );
+  protected readonly profileForm = new FormGroup({
+    displayName: new FormControl(this.auth.currentUser()?.displayName ?? '', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(2), Validators.maxLength(100)],
+    }),
+  });
+  protected readonly emailForm = new FormGroup({
+    email: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.email, Validators.maxLength(256)],
+    }),
+    currentPassword: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(256)],
+    }),
+  });
   protected readonly passwordForm = new FormGroup({
     currentPassword: new FormControl('', {
       nonNullable: true,
@@ -48,6 +69,86 @@ export class AccountProfilePageComponent {
       validators: [Validators.required, Validators.maxLength(128)],
     }),
   }, { validators: passwordGroupValidator });
+  protected updateProfile(): void {
+    if (this.savingProfile()) return;
+    if (this.profileForm.invalid) {
+      this.profileForm.markAllAsTouched();
+      return;
+    }
+
+    this.profileError.set(null);
+    this.savingProfile.set(true);
+    const displayName = this.profileForm.controls.displayName.value.trim();
+    this.auth.updateAccountProfile(displayName)
+      .pipe(
+        switchMap(() => this.auth.loadCurrentUser()),
+        finalize(() => this.savingProfile.set(false)),
+      )
+      .subscribe({
+        next: (user) => {
+          this.profileForm.controls.displayName.setValue(user.displayName);
+        },
+        error: (error: unknown) => this.profileError.set(this.describeError(error, 'The profile could not be updated.')),
+      });
+  }
+
+  protected onPhotoSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const photo = input.files?.[0];
+    input.value = '';
+    if (!photo) return;
+    if (!['image/jpeg', 'image/png'].includes(photo.type)) {
+      this.profileError.set('Choose a JPEG or PNG image.');
+      return;
+    }
+    if (photo.size === 0 || photo.size > 3 * 1024 * 1024) {
+      this.profileError.set('The profile photo must be smaller than 3 MiB.');
+      return;
+    }
+
+    this.profileError.set(null);
+    this.savingPhoto.set(true);
+    this.auth.uploadProfilePhoto(photo)
+      .pipe(finalize(() => this.savingPhoto.set(false)))
+      .subscribe({
+        next: () => this.auth.refreshProfilePhoto(),
+        error: (error: unknown) => this.profileError.set(this.describeError(error, 'The photo could not be updated.')),
+      });
+  }
+
+  protected deletePhoto(): void {
+    if (this.savingPhoto()) return;
+    this.profileError.set(null);
+    this.savingPhoto.set(true);
+    this.auth.deleteProfilePhoto()
+      .pipe(finalize(() => this.savingPhoto.set(false)))
+      .subscribe({
+        next: () => this.auth.clearProfilePhoto(),
+        error: (error: unknown) => this.profileError.set(this.describeError(error, 'The photo could not be removed.')),
+      });
+  }
+
+  protected requestEmailChange(): void {
+    if (this.requestingEmailChange()) return;
+    if (this.emailForm.invalid) {
+      this.emailForm.markAllAsTouched();
+      return;
+    }
+
+    this.emailMessage.set(null);
+    this.profileError.set(null);
+    this.requestingEmailChange.set(true);
+    const { email, currentPassword } = this.emailForm.getRawValue();
+    this.auth.requestEmailChange(email.trim(), currentPassword)
+      .pipe(finalize(() => this.requestingEmailChange.set(false)))
+      .subscribe({
+        next: () => {
+          this.emailForm.controls.currentPassword.setValue('');
+          this.emailMessage.set(`A verification link was sent to ${email.trim()}. Your current email stays active until you confirm it.`);
+        },
+        error: (error: unknown) => this.profileError.set(this.describeError(error, 'The email change could not be requested.')),
+      });
+  }
 
   protected changePassword(): void {
     if (this.saving()) return;
@@ -66,24 +167,19 @@ export class AccountProfilePageComponent {
           this.auth.clearSession();
           void this.router.navigate(['/login'], { queryParams: { passwordChanged: 'true' } });
         },
-        error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
+        error: (error: unknown) => this.errorMessage.set(this.describeError(error, 'The password could not be changed. Please try again.')),
       });
   }
 
-  private describeError(error: unknown): string {
-    if (!(error instanceof HttpErrorResponse)) {
-      return 'The password could not be changed. Please try again.';
+  private describeError(error: unknown, fallback: string): string {
+    if (!(error instanceof HttpErrorResponse)) return fallback;
+    if (typeof error.error === 'string') return error.error;
+    if (Array.isArray(error.error)) {
+      const messages = error.error.filter((message): message is string => typeof message === 'string');
+      if (messages.length > 0) return messages.join(' ');
     }
-    if (error.status === 400) {
-      if (typeof error.error === 'string') return error.error;
-      if (Array.isArray(error.error)) {
-        const messages = error.error.filter((message): message is string => typeof message === 'string');
-        if (messages.length > 0) return messages.join(' ');
-      }
-      return 'The new password does not meet the account requirements.';
-    }
+    if (error.status === 401) return 'Your session has expired. Sign in again and retry.';
     if (error.status === 423) return 'This account is temporarily locked. Try again later.';
-    if (error.status === 401) return 'Your session has expired. Sign in again before changing your password.';
-    return 'The password could not be changed. Please try again.';
+    return fallback;
   }
 }

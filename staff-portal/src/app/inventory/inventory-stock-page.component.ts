@@ -68,11 +68,17 @@ export class InventoryStockPageComponent {
     { value: InventoryStockMovementType.CustomerReturn, label: 'Customer return' },
   ];
 
-  protected readonly canManage = computed(() =>
-    this.auth.hasActiveOrganizationPermission('inventory.manage'),
+  protected readonly canRecord = computed(() =>
+    this.auth.hasActiveOrganizationPermission('inventory.manage') ||
+      this.auth.hasActiveOrganizationPermission('inventory.stock-movements.record'),
+  );
+  protected readonly canApprove = computed(() =>
+    this.auth.hasActiveOrganizationPermission('inventory.manage') ||
+      this.auth.hasActiveOrganizationPermission('inventory.stock-movements.approve'),
   );
   protected readonly canRead = computed(() =>
-    this.canManage() || this.auth.hasActiveOrganizationPermission('inventory.read'),
+    this.canRecord() || this.canApprove() ||
+      this.auth.hasActiveOrganizationPermission('inventory.read'),
   );
   protected readonly hasActiveOrganization = computed(() => !!this.auth.activeOrganizationId());
 
@@ -145,6 +151,7 @@ export class InventoryStockPageComponent {
   }
 
   protected async approveMovement(movement: InventoryStockMovement): Promise<void> {
+    if (!this.canApprove()) return;
     const confirmed = await this.feedback.confirm(
       'Approve stock movement?',
       'This posts the quantity change to the stock ledger. No inventory value or accounting entry will be created.',
@@ -155,6 +162,7 @@ export class InventoryStockPageComponent {
   }
 
   protected async rejectMovement(movement: InventoryStockMovement): Promise<void> {
+    if (!this.canApprove()) return;
     const reason = await this.feedback.requestReason(
       'Reject stock movement?',
       'Enter why this pending stock movement is being rejected.',
@@ -170,7 +178,7 @@ export class InventoryStockPageComponent {
   protected submitCreate(form: NgForm): void {
     this.createError.set('');
     this.successMessage.set('');
-    if (form.invalid || !this.canManage()) return;
+    if (form.invalid || !this.canRecord()) return;
 
     const quantity = this.quantity.trim();
     const parsedQuantity = Number(quantity);

@@ -1,14 +1,30 @@
 @if (!canAccessCurrentSection()) {
-  <section class="mx-auto max-w-xl rounded-[1.75rem] border border-border bg-surface p-8 text-center shadow-sm" role="status">
-    <span class="mx-auto mb-4 grid size-14 place-items-center rounded-2xl border border-primary/15 bg-accent text-xl text-primary">
-      <app-icon name="lock" />
-    </span>
-    <p class="mb-2 text-xs font-semibold uppercase tracking-[.16em] text-primary">Access restricted</p>
-    <h1 class="m-0 text-xl font-semibold">Organization staff management access required</h1>
-    <p class="mb-0 mt-2 text-sm leading-6 text-muted">Ask your organization owner to grant you the staff-management permission.</p>
+  <section class="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-surface via-surface to-accent/25" role="status">
+    <div class="grid gap-5 p-6 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-6 sm:p-8">
+      <span class="grid size-14 place-items-center rounded-2xl border border-primary/15 bg-accent text-xl text-primary">
+        <app-icon name="lock" />
+      </span>
+      <div>
+        <p class="mb-2 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-accent/60 px-3 py-1 text-[10px] font-semibold uppercase tracking-[.14em] text-primary">
+          <span class="size-1.5 rounded-full bg-primary"></span>
+          Staff access
+        </p>
+        <h2 class="m-0 text-xl font-semibold tracking-tight">Staff management access needed</h2>
+        <p class="mb-0 mt-2 text-sm leading-6 text-muted">
+          @if (activeSection() === 'invitations') {
+            Your current role can’t manage staff invitations. Ask your organization owner to grant staff-management access.
+          } @else {
+            Your current role can’t manage this staff access area. Ask your organization owner to grant staff-management access.
+          }
+        </p>
+      </div>
+    </div>
+    <div class="border-t border-border bg-background/50 px-6 py-3.5 text-xs leading-5 text-muted sm:px-8">
+      Access is controlled by your organization’s roles and permissions.
+    </div>
   </section>
 } @else {
-  <section class="mb-6">
+  <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
     <div class="max-w-3xl">
       <p class="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-primary">
         {{ isAdministrator() ? 'Platform administration' : 'Organization administration' }}
@@ -133,7 +149,7 @@
                 <app-icon name="check" class="mt-0.5 shrink-0 text-success" />
                 The account must be active, verified, and not already assigned to this organization.
               </p>
-              <button type="submit" [disabled]="existingOwnerForm.invalid || addingExistingOwner() || loadingCapacity() || !capacity()?.availableSeats" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-success bg-success px-5 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:translate-y-0 disabled:opacity-50">
+              <button type="submit" [disabled]="existingOwnerForm.invalid || addingExistingOwner() || loadingCapacity() || !capacity()?.availableSeats" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-success bg-success px-5 py-2.5 text-sm font-semibold text-success-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-sm disabled:translate-y-0 disabled:opacity-50">
                 <app-icon [name]="addingExistingOwner() ? 'clock' : 'userCheck'" />
                 {{ addingExistingOwner() ? 'Adding owner…' : 'Add existing owner' }}
               </button>
@@ -160,7 +176,7 @@
                   <app-icon name="clock" class="text-primary" />
                   Invitation expires after seven days and reserves one staff seat.
                 </p>
-                <button type="submit" [disabled]="ownerInvitationForm.invalid || submittingInvitation() || loadingCapacity() || !capacity()?.availableSeats" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-md disabled:translate-y-0 disabled:opacity-50">
+                <button type="submit" [disabled]="ownerInvitationForm.invalid || submittingInvitation() || loadingCapacity() || !capacity()?.availableSeats" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-sm disabled:translate-y-0 disabled:opacity-50">
                   <app-icon [name]="submittingInvitation() ? 'clock' : 'envelope'" />
                   {{ submittingInvitation() ? 'Sending invitation…' : 'Invite owner' }}
                 </button>
@@ -211,7 +227,7 @@
             </div>
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/70 px-5 py-4">
               <p class="m-0 max-w-md text-xs leading-5 text-muted">Changes apply to the existing owner and any future owner. Staff cannot edit this role.</p>
-              <button type="button" (click)="saveOwnerPermissions()" [disabled]="ownerPermissions().length === 0 || loadingOwnerPermissions() || savingOwnerPermissions()" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:translate-y-0 disabled:opacity-50">
+              <button type="button" (click)="saveOwnerPermissions()" [disabled]="ownerPermissions().length === 0 || loadingOwnerPermissions() || savingOwnerPermissions()" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-sm disabled:translate-y-0 disabled:opacity-50">
                 <app-icon [name]="savingOwnerPermissions() ? 'clock' : 'check'" />
                 {{ savingOwnerPermissions() ? 'Saving…' : 'Save permissions' }}
               </button>
@@ -221,58 +237,78 @@
       </div>
     } @else if (canManageRoles()) {
       @if (activeSection() === 'invitations') {
-        <div class="overflow-hidden rounded-[1.75rem] border border-border bg-surface shadow-sm">
-          <div class="grid gap-5 border-b border-border bg-gradient-to-r from-accent/60 via-surface to-background px-5 py-6 sm:px-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-            <div>
-              <p class="mb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-primary">Choose a staff access method</p>
-              <h2 class="m-0 text-xl font-semibold tracking-tight">How should this staff member join?</h2>
-              <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">Add someone who already uses Credora, or send a secure invitation to someone new.</p>
-            </div>
-            <div class="flex items-center gap-3 rounded-2xl border border-border bg-surface/80 px-4 py-3">
-              <span class="grid size-9 place-items-center rounded-xl bg-accent text-primary"><app-icon name="peopleGroup" /></span>
+        <div class="overflow-hidden rounded-2xl border border-border bg-surface">
+          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-gradient-to-r from-accent/45 via-surface to-background px-5 py-5 sm:px-7">
+            <div class="flex items-start gap-3.5">
+              <span class="grid size-11 shrink-0 place-items-center rounded-xl border border-primary/15 bg-accent text-primary">
+                <app-icon name="peopleGroup" />
+              </span>
               <div>
-                <p class="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Available seats</p>
-                <p class="mb-0 mt-0.5 text-lg font-semibold text-primary">{{ capacity()?.availableSeats ?? 0 }}</p>
+                <p class="mb-1 text-[10px] font-semibold uppercase tracking-[.15em] text-primary">Staff access</p>
+                <h2 class="m-0 text-xl font-semibold tracking-tight">Bring your team into Credora</h2>
+                <p class="mb-0 mt-1 text-sm leading-5 text-muted">Choose the best way to add a staff member.</p>
               </div>
+            </div>
+            <div class="inline-flex items-center gap-2 rounded-full border border-border bg-surface/80 px-3 py-2 text-xs font-medium text-muted">
+              <span class="size-2 rounded-full bg-success"></span>
+              Two ways to add staff
             </div>
           </div>
 
-          <div class="grid gap-px bg-border xl:grid-cols-2">
-            <section class="bg-surface p-5 sm:p-7">
-              <div class="mb-6 flex items-start gap-4">
-                <span class="grid size-12 shrink-0 place-items-center rounded-2xl border border-success/20 bg-success/10 text-success">
+          <div class="grid gap-4 p-4 sm:p-5 xl:grid-cols-2">
+            <section class="rounded-2xl border border-border bg-background/45 p-5 sm:p-6">
+              <div class="mb-5 flex items-start gap-3.5">
+                <span class="grid size-11 shrink-0 place-items-center rounded-xl border border-success/20 bg-success/10 text-success">
                   <app-icon name="userCheck" />
                 </span>
                 <div>
                   <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.14em] text-success">Instant access</span>
-                  <h3 class="m-0 text-lg font-semibold">Existing staff member</h3>
-                  <p class="mb-0 mt-1 text-sm leading-6 text-muted">Use the email linked to an active, verified Credora account.</p>
+                  <h3 class="m-0 text-base font-semibold">Add an existing account</h3>
+                  <p class="mb-0 mt-1 text-sm leading-5 text-muted">Give an active, verified Credora user access right away.</p>
                 </div>
               </div>
               <form #existingStaffForm="ngForm" class="grid gap-4" (ngSubmit)="addExistingStaff(existingStaffForm)">
                 <app-text-field id="existing-staff-email" name="existingStaffEmail" label="Existing staff work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="existingStaffEmail" />
-                <app-select-field id="existing-staff-role" name="roleId" label="Organization role" [options]="roleOptions()" [placeholder]="loadingRoles() ? 'Loading roles…' : 'Choose a role'" [(ngModel)]="selectedRoleId" [disabled]="loadingRoles() || roleOptions().length === 0" required />
+                <fieldset class="grid gap-2" [disabled]="loadingRoles() || roleOptions().length === 0">
+                  <legend class="text-xs font-semibold uppercase tracking-wide text-muted">Choose one or more roles</legend>
+                  @if (loadingRoles()) {
+                    <p class="m-0 rounded-xl border border-border bg-surface px-3 py-2.5 text-xs text-muted">Loading organization roles…</p>
+                  } @else if (roleOptions().length === 0) {
+                    <p class="m-0 rounded-xl border border-border bg-surface px-3 py-2.5 text-xs leading-5 text-muted">No roles are available yet. Create a role before adding staff.</p>
+                  } @else {
+                    <div class="grid gap-2 sm:grid-cols-2">
+                      @for (role of roleOptions(); track role.value) {
+                        <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground transition hover:border-primary/40 hover:bg-accent/30"
+                          [class.border-primary]="selectedExistingRoleIds.includes(role.value)"
+                          [class.bg-accent]="selectedExistingRoleIds.includes(role.value)">
+                          <input type="checkbox" class="size-4 shrink-0 accent-primary" [checked]="selectedExistingRoleIds.includes(role.value)" (change)="toggleExistingRole(role.value, $event)" />
+                          <span class="font-medium">{{ role.label }}</span>
+                        </label>
+                      }
+                    </div>
+                  }
+                </fieldset>
                 <app-select-field id="existing-staff-branch" name="branchId" label="Assigned branch (optional)" [options]="staffBranchOptions()" [placeholder]="loadingStaffBranches() ? 'Loading branches…' : 'Choose a branch'" [(ngModel)]="existingStaffBranchId" [disabled]="loadingStaffBranches()" />
-                <div class="mt-1 flex items-start gap-2 rounded-xl border border-success/20 bg-success/10 px-3 py-3 text-xs leading-5 text-muted">
+                <div class="flex items-start gap-2 rounded-xl border border-success/20 bg-success/10 px-3 py-3 text-xs leading-5 text-muted">
                   <app-icon name="check" class="mt-0.5 shrink-0 text-success" />
-                  <span>The account must be active and have a verified email address.</span>
+                  <span>Only active accounts with a verified email address can be added.</span>
                 </div>
-                <button type="submit" [disabled]="existingStaffForm.invalid || addingExistingStaff() || loadingRoles() || loadingCapacity() || roleOptions().length === 0 || !capacity()?.availableSeats" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-success bg-success px-5 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:translate-y-0 disabled:opacity-50">
+                <button type="submit" [disabled]="existingStaffForm.invalid || selectedExistingRoleIds.length === 0 || addingExistingStaff() || loadingRoles() || loadingCapacity() || roleOptions().length === 0 || !capacity()?.availableSeats" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-success bg-success px-5 py-2.5 text-sm font-semibold text-success-foreground transition hover:brightness-95 disabled:opacity-50">
                   <app-icon [name]="addingExistingStaff() ? 'clock' : 'userCheck'" />
                   {{ addingExistingStaff() ? 'Adding staff…' : 'Add existing staff' }}
                 </button>
               </form>
             </section>
 
-            <section class="bg-surface p-5 sm:p-7">
-              <div class="mb-6 flex items-start gap-4">
-                <span class="grid size-12 shrink-0 place-items-center rounded-2xl border border-primary/15 bg-accent text-primary">
+            <section class="rounded-2xl border border-border bg-background/45 p-5 sm:p-6">
+              <div class="mb-5 flex items-start gap-3.5">
+                <span class="grid size-11 shrink-0 place-items-center rounded-xl border border-primary/15 bg-accent text-primary">
                   <app-icon name="envelope" />
                 </span>
                 <div>
                   <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.14em] text-primary">Secure invitation</span>
-                  <h3 class="m-0 text-lg font-semibold">New staff member</h3>
-                  <p class="mb-0 mt-1 text-sm leading-6 text-muted">Send a time-limited invitation to create their Credora account.</p>
+                  <h3 class="m-0 text-base font-semibold">Invite someone new</h3>
+                  <p class="mb-0 mt-1 text-sm leading-5 text-muted">They’ll create a Credora account from a secure email link.</p>
                 </div>
               </div>
               <form #invitationForm="ngForm" class="grid gap-4" (ngSubmit)="createInvitation(invitationForm)">
@@ -280,11 +316,11 @@
                 <app-text-field id="invite-email" name="email" label="Work email" type="email" required maxlength="256" autocomplete="email" [(ngModel)]="email" />
                 <app-select-field id="invite-role" name="roleId" label="Organization role" [options]="roleOptions()" [placeholder]="loadingRoles() ? 'Loading roles…' : 'Choose a role'" [(ngModel)]="selectedRoleId" [disabled]="loadingRoles() || roleOptions().length === 0" required />
                 <app-select-field id="invite-branch" name="branchId" label="Assigned branch (optional)" [options]="staffBranchOptions()" [placeholder]="loadingStaffBranches() ? 'Loading branches…' : 'Choose a branch'" [(ngModel)]="invitationBranchId" [disabled]="loadingStaffBranches()" />
-                <div class="mt-1 flex items-start gap-2 rounded-xl border border-primary/15 bg-accent/60 px-3 py-3 text-xs leading-5 text-muted">
+                <div class="flex items-start gap-2 rounded-xl border border-primary/15 bg-accent/50 px-3 py-3 text-xs leading-5 text-muted">
                   <app-icon name="clock" class="mt-0.5 shrink-0 text-primary" />
-                  <span>The invitation expires after seven days and reserves one staff seat.</span>
+                  <span>Invitation links expire after seven days and reserve one staff seat.</span>
                 </div>
-                <button type="submit" [disabled]="invitationForm.invalid || submittingInvitation() || loadingRoles() || loadingCapacity() || roleOptions().length === 0 || !capacity()?.availableSeats" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-md disabled:translate-y-0 disabled:opacity-50">
+                <button type="submit" [disabled]="invitationForm.invalid || submittingInvitation() || loadingRoles() || loadingCapacity() || roleOptions().length === 0 || !capacity()?.availableSeats" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-95 disabled:opacity-50">
                   <app-icon [name]="submittingInvitation() ? 'clock' : 'envelope'" />
                   {{ submittingInvitation() ? 'Sending invitation…' : 'Send staff invitation' }}
                 </button>
@@ -292,9 +328,9 @@
             </section>
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-4 border-t border-border bg-background/60 px-5 py-4 sm:px-7">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/60 px-5 py-4 sm:px-7">
             <p class="m-0 text-xs leading-5 text-muted">Need a different permission set? Create or edit an organization role first.</p>
-            <a routerLink="/admin/staff-access/create" class="inline-flex min-h-9 items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/30 hover:bg-accent/50">
+            <a routerLink="/admin/staff-access/create" class="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/30 hover:bg-accent/50">
               <app-icon name="plus" class="text-primary" />
               Create role
             </a>
@@ -315,7 +351,7 @@
                 <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">Choose a role and configure the features its staff members can access.</p>
               </div>
             </div>
-            <a routerLink="/admin/staff-access/create" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <a routerLink="/admin/staff-access/create" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-sm">
               <app-icon name="plus" />
               Create role
             </a>
@@ -332,7 +368,7 @@
                 <h3 class="m-0 text-base font-semibold">No staff roles yet</h3>
                 <p class="mb-0 mt-1 text-sm text-muted">Create a role before assigning permissions to staff.</p>
               </div>
-              <a routerLink="/admin/staff-access/create" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-semibold text-sidebar-foreground">
+              <a routerLink="/admin/staff-access/create" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
                 <app-icon name="plus" />
                 Create your first role
               </a>
@@ -414,7 +450,7 @@
                     <span class="font-semibold text-foreground">{{ editingRolePermissions().length }}</span>
                     of {{ permissionOptions.length }} permissions selected
                   </p>
-                  <button type="submit" [disabled]="roleEditForm.invalid || editingRolePermissions().length === 0 || updatingRole()" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-md disabled:translate-y-0 disabled:opacity-50">
+                  <button type="submit" [disabled]="roleEditForm.invalid || editingRolePermissions().length === 0 || updatingRole()" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-sm disabled:translate-y-0 disabled:opacity-50">
                     <app-icon [name]="updatingRole() ? 'clock' : 'check'" />
                     {{ updatingRole() ? 'Saving role…' : 'Save role changes' }}
                   </button>
@@ -426,87 +462,221 @@
       }
 
       @if (activeSection() === 'assignments') {
-        <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
-        <div class="border-b border-border p-5">
-          <h2 class="m-0 text-base font-semibold">Existing staff access</h2>
-          <p class="mb-0 mt-1 text-xs text-muted">Change a staff member’s role or disable their access to this organization.</p>
-        </div>
-        @if (loadingAssignments()) {
-          <div class="grid min-h-32 place-items-center text-sm text-muted">Loading staff assignments…</div>
-        } @else if (assignments().length === 0) {
-          <div class="grid min-h-32 place-items-center px-5 text-center">
-            <p class="m-0 text-sm text-muted">No staff assignments found for this organization.</p>
-          </div>
-        } @else {
-          <div class="table-responsive relative w-full min-w-0 max-w-full">
-            <table class="w-full border-collapse text-left text-sm">
-              <thead class="bg-background/70 text-xs text-muted">
-                <tr>
-                  <th class="px-5 py-3 font-medium">Staff member</th>
-                  <th class="px-5 py-3 font-medium">Organization role</th>
-                  <th class="px-5 py-3 font-medium">Assigned branch</th>
-                  <th class="px-5 py-3 font-medium">Access</th>
-                  <th class="px-5 py-3 font-medium">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (assignment of assignments(); track assignment.userId) {
-                  <tr class="border-t border-border align-middle">
-                    <td class="px-5 py-4">
-                      <p class="m-0 font-medium">{{ assignment.displayName }}</p>
-                      <p class="mb-0 mt-1 text-xs text-muted">{{ assignment.email || 'No email' }}</p>
-                      @if (!assignment.userIsActive || !assignment.emailConfirmed) {
-                        <p class="mb-0 mt-1 text-xs text-danger">{{ !assignment.userIsActive ? 'User account disabled' : 'Email not verified' }}</p>
-                      }
-                    </td>
-                    <td class="min-w-64 px-5 py-4">
-                      @if (assignment.roleCode === 'OWNER') {
-                        <span class="rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-xs font-semibold">Organization owner</span>
-                      } @else {
-                        <app-select-field
-                          [id]="'assignment-role-' + assignment.userId"
-                          [name]="'assignment-role-' + assignment.userId"
-                          [label]="'Role for ' + assignment.displayName"
-                          labelClass="sr-only"
-                          [options]="roleOptions()"
-                          [(ngModel)]="assignment.roleId"
-                          [disabled]="loadingRoles() || roleOptions().length === 0"
-                          required
-                        />
-                      }
-                    </td>
-                    <td class="min-w-56 px-5 py-4">
-                      <app-select-field
-                        [id]="'assignment-branch-' + assignment.userId"
-                        [name]="'assignment-branch-' + assignment.userId"
-                        [label]="'Assigned branch for ' + assignment.displayName"
-                        labelClass="sr-only"
-                        [options]="staffBranchOptions()"
-                        [(ngModel)]="assignment.branchId"
-                        [disabled]="loadingStaffBranches() || updatingAssignmentId() !== null"
-                      />
-                    </td>
-                    <td class="px-5 py-4">
-                      @if (assignment.roleCode === 'OWNER') {
-                        <span class="text-xs text-muted">Platform-managed owner access</span>
-                      } @else {
-                        <app-checkbox-field
-                          [id]="'assignment-active-' + assignment.userId"
-                          [name]="'assignment-active-' + assignment.userId"
-                          [label]="assignment.isActive ? 'Active' : 'Disabled'"
-                          [(ngModel)]="assignment.isActive"
-                        />
-                      }
-                    </td>
-                    <td class="px-5 py-4">
-                      <button type="button" class="rounded-lg border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-50" [disabled]="updatingAssignmentId() !== null || !assignment.roleId || loadingStaffBranches()" (click)="updateAssignment(assignment)">{{ updatingAssignmentId() === assignment.userId ? 'Saving…' : 'Save access' }}</button>
-                    </td>
-                  </tr>
+        <section class="overflow-hidden rounded-3xl border border-border bg-surface shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
+            <div>
+              <h2 class="m-0 text-sm font-semibold">Staff directory</h2>
+              <p class="mb-0 mt-1 text-xs text-muted">
+                @if (loadingAssignments()) {
+                  Loading staff records
+                } @else {
+                  Showing {{ assignments().length }} of {{ assignmentTotalCount() }} staff members
                 }
-              </tbody>
-            </table>
+              </p>
+            </div>
+            <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <form class="flex min-w-0 flex-1 items-center gap-2 sm:w-auto sm:flex-none" (ngSubmit)="searchAssignments()">
+              <app-text-field
+                class="min-w-0 flex-1 sm:w-64 sm:flex-none"
+                id="staff-assignment-search"
+                name="assignmentSearch"
+                label="Search staff"
+                labelClass="sr-only"
+                placeholder="Search by name or email"
+                autocomplete="off"
+                [(ngModel)]="assignmentSearch"
+                controlClass="bg-background"
+              />
+              <button type="submit" class="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-primary hover:bg-accent hover:text-primary">
+                Search
+              </button>
+              </form>
+              @if (!loadingAssignments() && assignmentTotalCount() > 0) {
+                <span class="rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted">{{ assignmentTotalCount() }} total</span>
+              }
+            </div>
           </div>
-        }
+
+          @if (loadingAssignments()) {
+            <div class="grid min-h-56 place-items-center gap-3 text-sm text-muted" role="status">
+              <span class="size-6 animate-spin rounded-full border-2 border-border border-t-primary" aria-hidden="true"></span>
+              Loading staff assignments…
+            </div>
+          } @else if (assignments().length === 0) {
+            <div class="grid min-h-64 place-items-center px-5 py-10 text-center">
+              <div class="max-w-sm">
+                <span class="mx-auto mb-4 grid size-12 place-items-center rounded-2xl border border-border bg-background text-primary" aria-hidden="true">
+                  <app-icon name="peopleGroup" />
+                </span>
+                <h3 class="m-0 text-sm font-semibold">{{ appliedAssignmentSearch() ? 'No matching staff found' : 'No staff assignments yet' }}</h3>
+                <p class="mb-0 mt-1 text-xs leading-5 text-muted">
+                  {{ appliedAssignmentSearch() ? 'Try another name or email, or clear your search.' : 'Staff assignments for this organization will appear here.' }}
+                </p>
+                @if (appliedAssignmentSearch()) {
+                  <button type="button" class="mt-4 inline-flex rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground hover:bg-accent" (click)="clearAssignmentSearch()">Clear search</button>
+                }
+              </div>
+            </div>
+          } @else {
+            <div class="table-responsive relative w-full min-w-0 max-w-full">
+              <table class="w-full border-collapse text-left text-sm">
+                <thead class="bg-background/70 text-[11px] uppercase tracking-wide text-muted">
+                  <tr>
+                    <th class="w-1/4 px-4 py-3 font-semibold sm:px-5">Staff member</th>
+                    <th class="w-[32%] px-4 py-3 font-semibold sm:px-5">Branch assignment</th>
+                    <th class="w-1/4 px-4 py-3 font-semibold sm:px-5">Organization access</th>
+                    <th class="w-[18%] px-4 py-3 font-semibold sm:px-5">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (assignment of assignments(); track assignment.userId) {
+                    <tr class="border-t border-border/70 align-middle transition-colors hover:bg-background/50">
+                      <td class="align-middle px-4 py-2.5 sm:px-5">
+                        <p class="m-0 font-semibold text-foreground">{{ assignment.displayName }}</p>
+                        <p class="mb-0 mt-0.5 break-all text-xs text-muted">{{ assignment.email || 'No email address' }}</p>
+                        @if (!assignment.userIsActive || !assignment.emailConfirmed) {
+                          <p class="mb-0 mt-1 text-xs font-medium text-danger">
+                            {{ !assignment.userIsActive ? 'User account is disabled' : 'Email address is not verified' }}
+                          </p>
+                        }
+                      </td>
+                      <td class="align-middle px-4 py-2.5 sm:px-5">
+                        <div class="flex min-w-0 items-center gap-2 min-[1101px]:min-w-64">
+                          <app-select-field
+                            class="min-w-0 flex-1"
+                            [id]="'assignment-branch-' + assignment.userId"
+                            [name]="'assignment-branch-' + assignment.userId"
+                            [label]="'Assigned branch for ' + assignment.displayName"
+                            labelClass="sr-only"
+                            [options]="staffBranchOptions()"
+                            [ngModel]="assignmentBranchValue(assignment)"
+                            (ngModelChange)="setAssignmentBranch(assignment, $event)"
+                            [controlClass]="'rounded-lg border border-border bg-background px-2 py-1.5 text-xs'"
+                            [disabled]="loadingStaffBranches() || updatingAssignmentId() !== null"
+                          />
+                          <button
+                            type="button"
+                            class="min-h-9 shrink-0 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
+                            [disabled]="!assignmentBranchChanged(assignment) || updatingAssignmentId() !== null || loadingStaffBranches()"
+                            (click)="saveAssignmentSection(assignment, 'branch')"
+                          >{{ updatingAssignmentId() === assignment.userId ? 'Saving…' : 'Save' }}</button>
+                        </div>
+                      </td>
+                      <td class="align-middle px-4 py-2.5 sm:px-5">
+                        @if (assignment.roleCode === 'OWNER') {
+                          <span class="inline-flex rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-[11px] font-medium text-success">Platform managed</span>
+                        } @else {
+                          <div class="grid gap-1.5">
+                            <div class="flex flex-nowrap items-center justify-between gap-1">
+                              <span
+                                class="inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-1 text-[10px] font-semibold"
+                                [class.border-success/30]="assignmentAccessValue(assignment)"
+                                [class.bg-success/10]="assignmentAccessValue(assignment)"
+                                [class.text-success]="assignmentAccessValue(assignment)"
+                                [class.border-border]="!assignmentAccessValue(assignment)"
+                                [class.bg-background]="!assignmentAccessValue(assignment)"
+                                [class.text-muted]="!assignmentAccessValue(assignment)"
+                              >
+                                <span class="size-1.5 rounded-full" [class.bg-success]="assignmentAccessValue(assignment)" [class.bg-muted]="!assignmentAccessValue(assignment)" aria-hidden="true"></span>
+                                {{ assignmentAccessValue(assignment) ? 'Active' : 'Disabled' }}
+                              </span>
+                              <label class="inline-flex shrink-0 cursor-pointer items-center" title="Grant organization access">
+                                <input
+                                  type="checkbox"
+                                  class="peer sr-only"
+                                  [attr.aria-label]="'Grant organization access for ' + assignment.displayName"
+                                  [checked]="assignmentAccessValue(assignment)"
+                                  [disabled]="updatingAssignmentId() !== null || (!assignment.isActive && !canActivateAssignment(assignment))"
+                                  (change)="toggleAssignmentAccess(assignment, $event)"
+                                />
+                                <span
+                                  class="relative h-4 w-8 rounded-full bg-muted transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-3.5 after:rounded-full after:bg-surface after:shadow-sm after:transition-transform after:content-[''] peer-checked:bg-primary peer-checked:after:translate-x-3 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary peer-disabled:cursor-not-allowed peer-disabled:opacity-50"
+                                  aria-hidden="true"
+                                ></span>
+                              </label>
+                              <button
+                                type="button"
+                                class="inline-flex min-h-6 w-fit min-w-0 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-primary/25 bg-accent/40 px-1.5 py-0.5 text-[10px] font-semibold text-primary transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                                [disabled]="!assignmentAccessChanged(assignment) || updatingAssignmentId() !== null || (assignmentAccessValue(assignment) && !canActivateAssignment(assignment))"
+                                (click)="saveAssignmentSection(assignment, 'access')"
+                              >{{ updatingAssignmentId() === assignment.userId ? 'Saving…' : 'Save' }}</button>
+                            </div>
+                            @if (!canActivateAssignment(assignment)) {
+                              <p class="m-0 rounded-lg border border-border bg-background/60 px-2.5 py-1.5 text-[10px] leading-4 text-muted">Active account and verified email required.</p>
+                            }
+                          </div>
+                        }
+                      </td>
+                      <td class="align-middle px-4 py-2.5 sm:px-5">
+                        @if (assignment.roleCode === 'OWNER') {
+                          <span class="whitespace-nowrap text-xs text-muted">Platform managed</span>
+                        } @else {
+                          <button
+                            type="button"
+                            class="inline-flex min-h-9 items-center gap-2 whitespace-nowrap rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                            [disabled]="loadingRoles() || updatingAssignmentId() !== null"
+                            [attr.aria-expanded]="editingAssignmentRoleId() === assignment.userId"
+                            (click)="toggleAssignmentRoleEditor(assignment)"
+                          >
+                            <app-icon [name]="editingAssignmentRoleId() === assignment.userId ? 'close' : 'userCheck'" />
+                            {{ editingAssignmentRoleId() === assignment.userId ? 'Close' : 'Assign roles' }}
+                          </button>
+                        }
+                      </td>
+                    </tr>
+                    @if (editingAssignmentRoleId() === assignment.userId) {
+                      <tr class="border-t border-border/70 bg-background/40">
+                        <td colspan="4" class="px-4 py-4 sm:px-5">
+                          <section class="rounded-xl border border-border bg-surface p-4">
+                            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <h3 class="m-0 text-sm font-semibold">Assign roles to {{ assignment.displayName }}</h3>
+                                <p class="mb-0 mt-1 text-xs leading-5 text-muted">Select one or more organization roles for this staff member.</p>
+                              </div>
+                              <span class="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-primary">{{ assignmentRoleIds(assignment).length }} selected</span>
+                            </div>
+                            <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                              @for (role of roleOptions(); track role.value) {
+                                <label class="flex min-w-0 items-start gap-2.5 rounded-lg border border-border bg-background/60 p-2.5 text-xs leading-5 text-foreground">
+                                  <input
+                                    type="checkbox"
+                                    class="mt-0.5 size-4 shrink-0 rounded border-border accent-primary"
+                                    [checked]="assignmentRoleIds(assignment).includes(role.value)"
+                                    [disabled]="loadingRoles() || updatingAssignmentId() !== null"
+                                    (change)="toggleAssignmentRole(assignment, role.value, $event)"
+                                  />
+                                  <span class="min-w-0">{{ role.label }}</span>
+                                </label>
+                              }
+                            </div>
+                            @if (assignmentRoleIds(assignment).length === 0) {
+                              <p class="mb-0 mt-2 text-xs text-danger">Select at least one role to keep organization access.</p>
+                            }
+                            <div class="mt-4 flex justify-end">
+                              <button
+                                type="button"
+                                class="min-h-10 rounded-lg border border-primary bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+                                [disabled]="!assignmentRolesChanged(assignment) || assignmentRoleIds(assignment).length === 0 || updatingAssignmentId() !== null || loadingRoles()"
+                                (click)="saveAssignmentSection(assignment, 'roles')"
+                              >{{ updatingAssignmentId() === assignment.userId ? 'Saving…' : 'Save role assignments' }}</button>
+                            </div>
+                          </section>
+                        </td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          @if (!loadingAssignments() && assignmentTotalCount() > 0) {
+            <app-pagination
+              [page]="assignmentPage()"
+              [pageSize]="assignmentPageSize"
+              [totalCount]="assignmentTotalCount()"
+              (pageChange)="changeAssignmentPage($event)"
+            />
+          }
         </section>
       }
     }

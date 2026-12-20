@@ -266,7 +266,7 @@ public sealed class LoanApplicationsController(
     }
 
     [HttpPost("{id:guid}/disbursement-records")]
-    [Authorize(Policy = PermissionCodes.LoanApplicationDisbursementAccess)]
+    [Authorize(Policy = PermissionCodes.LoanApplicationDisbursementRequest)]
     public async Task<ActionResult<LoanApplicationResponse>> RecordDisbursement(
         Guid id,
         LoanApplicationDisbursementRecordRequest request,
@@ -460,7 +460,7 @@ public sealed class LoanApplicationsController(
     }
 
     [HttpGet("{id:guid}/disbursement-options")]
-    [Authorize(Policy = PermissionCodes.LoanApplicationDisbursementAccess)]
+    [Authorize(Policy = PermissionCodes.LoanApplicationDisbursementRequest)]
     public async Task<ActionResult<LoanApplicationDisbursementOptionsResponse>> GetDisbursementOptions(
         Guid id,
         CancellationToken cancellationToken)
@@ -544,7 +544,7 @@ public sealed class LoanApplicationsController(
     }
 
     [HttpPost("{id:guid}/disbursement-requests/{requestId:guid}/approve")]
-    [Authorize(Policy = PermissionCodes.LoanApplicationDisbursementAccess)]
+    [Authorize(Policy = PermissionCodes.LoanApplicationApproveDisbursement)]
     public async Task<ActionResult<LoanApplicationResponse>> ApproveDisbursementRequest(
         Guid id,
         Guid requestId,
@@ -839,7 +839,7 @@ public sealed class LoanApplicationsController(
     }
 
     [HttpPost("{id:guid}/disbursement-requests/{requestId:guid}/reject")]
-    [Authorize(Policy = PermissionCodes.LoanApplicationDisbursementAccess)]
+    [Authorize(Policy = PermissionCodes.LoanApplicationApproveDisbursement)]
     public async Task<ActionResult<LoanApplicationResponse>> RejectDisbursementRequest(
         Guid id,
         Guid requestId,
@@ -1550,7 +1550,7 @@ public sealed class LoanApplicationsController(
     }
 
     [HttpPost("{id:guid}/repayment-reversals")]
-    [Authorize(Policy = PermissionCodes.LoanApplicationRepaymentReversalAccess)]
+    [Authorize(Policy = PermissionCodes.LoanApplicationRepaymentReversalRequest)]
     public async Task<ActionResult<LoanApplicationResponse>> RecordRepaymentReversal(
         Guid id,
         LoanApplicationRepaymentReversalRequest request,
@@ -1592,7 +1592,7 @@ public sealed class LoanApplicationsController(
     }
 
     [HttpPost("{id:guid}/repayment-reversals/{reversalId:guid}/approve")]
-    [Authorize(Policy = PermissionCodes.LoanApplicationRepaymentReversalAccess)]
+    [Authorize(Policy = PermissionCodes.LoanApplicationApproveRepaymentReversal)]
     public async Task<ActionResult<LoanApplicationResponse>> ApproveRepaymentReversal(
         Guid id,
         Guid reversalId,
@@ -1757,7 +1757,7 @@ public sealed class LoanApplicationsController(
     }
 
     [HttpPost("{id:guid}/charge-reversals")]
-    [Authorize(Policy = PermissionCodes.LoanApplicationChargeReversalAccess)]
+    [Authorize(Policy = PermissionCodes.LoanApplicationChargeReversalRequest)]
     public async Task<ActionResult<LoanApplicationResponse>> RecordChargeReversal(
         Guid id,
         LoanChargeReversalRequest request,
@@ -1798,7 +1798,7 @@ public sealed class LoanApplicationsController(
     }
 
     [HttpPost("{id:guid}/charge-reversals/{reversalId:guid}/approve")]
-    [Authorize(Policy = PermissionCodes.LoanApplicationChargeReversalAccess)]
+    [Authorize(Policy = PermissionCodes.LoanApplicationApproveChargeReversal)]
     public async Task<ActionResult<LoanApplicationResponse>> ApproveChargeReversal(
         Guid id,
         Guid reversalId,
@@ -2134,7 +2134,7 @@ public sealed class LoanApplicationsController(
     }
 
     [HttpPost("{id:guid}/lifecycle-actions")]
-    [Authorize(Policy = PermissionCodes.LoanApplicationLifecycleAccess)]
+    [Authorize(Policy = PermissionCodes.LoanApplicationLifecycleRequest)]
     public async Task<ActionResult<LoanApplicationResponse>> RecordLifecycleAction(
         Guid id,
         LoanAccountLifecycleActionRequest request,
@@ -2178,7 +2178,7 @@ public sealed class LoanApplicationsController(
     }
 
     [HttpPost("{id:guid}/lifecycle-actions/{actionId:guid}/approve")]
-    [Authorize(Policy = PermissionCodes.LoanApplicationLifecycleAccess)]
+    [Authorize(Policy = PermissionCodes.LoanApplicationApproveLifecycleAction)]
     public async Task<ActionResult<LoanApplicationResponse>> ApproveLifecycleAction(
         Guid id,
         Guid actionId,
@@ -2373,7 +2373,7 @@ public sealed class LoanApplicationsController(
     }
 
     [HttpPost("{id:guid}/lifecycle-actions/{actionId:guid}/reject")]
-    [Authorize(Policy = PermissionCodes.LoanApplicationLifecycleAccess)]
+    [Authorize(Policy = PermissionCodes.LoanApplicationApproveLifecycleAction)]
     public async Task<ActionResult<LoanApplicationResponse>> RejectLifecycleAction(
         Guid id,
         Guid actionId,

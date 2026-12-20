@@ -108,7 +108,7 @@
     </div>
   }
 
-  @if (access.hasHREmployeeAccess() || access.hasPayrollAccess()) {
+  @if (access.hasHREmployeeAccess() || access.hasPayrollAccess() || access.hasLeaveAccess()) {
     <div>
       <p class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-sidebar-foreground/45">Human resources</p>
       <div class="space-y-0.5">
@@ -119,6 +119,9 @@
         }
         @if (access.hasPayrollAccess()) {
           <app-sidebar-nav-link route="/hr/payroll" icon="moneyTransfer" [active]="active('hr-payroll')" title="Payroll">Payroll</app-sidebar-nav-link>
+        }
+        @if (access.hasLeaveAccess()) {
+          <app-sidebar-nav-link route="/hr/leave" icon="calendar" [active]="active('hr-leave')" title="Employee leave">Leave</app-sidebar-nav-link>
         }
       </div>
     </div>

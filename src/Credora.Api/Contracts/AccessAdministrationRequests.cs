@@ -12,14 +12,16 @@ public sealed record UpdateOrganizationRoleRequest(
     [param: MinLength(1)] IReadOnlyList<string> Permissions);
 
 public sealed record UpdateOrganizationUserAssignmentRequest(
-    Guid RoleId,
+    Guid? RoleId,
     bool IsActive,
-    Guid? BranchId = null);
+    Guid? BranchId = null,
+    IReadOnlyList<Guid>? RoleIds = null);
 
 public sealed record AddExistingOrganizationStaffRequest(
     [param: Required, EmailAddress, StringLength(256)] string Email,
-    Guid RoleId,
-    Guid? BranchId = null);
+    Guid? RoleId = null,
+    Guid? BranchId = null,
+    IReadOnlyList<Guid>? RoleIds = null);
 
 public sealed record OrganizationStaffBranchOption(Guid Id, string Code, string Name);
 
@@ -36,4 +38,8 @@ public sealed record OrganizationStaffAssignmentResponse(
     Guid? BranchId,
     bool IsActive,
     bool UserIsActive,
-    bool EmailConfirmed);
+    bool EmailConfirmed,
+    IReadOnlyList<Guid> RoleIds,
+    IReadOnlyList<OrganizationStaffRoleSummary> Roles);
+
+public sealed record OrganizationStaffRoleSummary(Guid Id, string Code, string Name);

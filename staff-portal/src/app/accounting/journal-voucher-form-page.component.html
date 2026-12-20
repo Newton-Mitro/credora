@@ -128,7 +128,7 @@
 
       <div class="flex justify-end gap-2 border-t border-border pt-4">
         <a routerLink="/accounting/journal-vouchers" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
-        <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">
+        <button type="submit" [disabled]="saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
           {{ saving() ? 'Saving…' : isEditing() ? 'Save changes' : 'Create draft' }}
         </button>
       </div>

@@ -59,6 +59,93 @@ public sealed class AccessAdministrationTests
     }
 
     [Fact]
+    public async Task GetAssignmentsReturnsFilteredServerPagesWithStableOrdering()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+        var role = await db.OrganizationRoles.SingleAsync(x => x.Id == fixture.StaffRoleId);
+        var additionalStaff = new[]
+        {
+            new CredoraUser
+            {
+                Id = Guid.NewGuid(),
+                UserName = "alice@example.test",
+                NormalizedUserName = "ALICE@EXAMPLE.TEST",
+                Email = "alice@example.test",
+                NormalizedEmail = "ALICE@EXAMPLE.TEST",
+                DisplayName = "Alice Staff",
+                IsActive = true,
+                EmailConfirmed = true
+            },
+            new CredoraUser
+            {
+                Id = Guid.NewGuid(),
+                UserName = "zoe@example.test",
+                NormalizedUserName = "ZOE@EXAMPLE.TEST",
+                Email = "zoe@example.test",
+                NormalizedEmail = "ZOE@EXAMPLE.TEST",
+                DisplayName = "Zoe Staff",
+                IsActive = true,
+                EmailConfirmed = true
+            }
+        };
+        db.Users.AddRange(additionalStaff);
+        db.OrganizationUserAssignments.AddRange(additionalStaff.Select(user =>
+            new OrganizationUserAssignment
+            {
+                UserId = user.Id,
+                OrganizationId = fixture.OrganizationId,
+                RoleId = role.Id,
+                User = user,
+                Role = role,
+                IsActive = true
+            }));
+        await db.SaveChangesAsync();
+
+        var controller = new AccessAdministrationController(db, fixture.Context);
+        var firstPageResult = await controller.GetAssignments(
+            fixture.OrganizationId,
+            new PaginationQuery { Page = 1, PageSize = 1 },
+            CancellationToken.None);
+        var secondPageResult = await controller.GetAssignments(
+            fixture.OrganizationId,
+            new PaginationQuery { Page = 2, PageSize = 1 },
+            CancellationToken.None);
+        var searchedResult = await controller.GetAssignments(
+            fixture.OrganizationId,
+            new PaginationQuery { Search = "zoe staff" },
+            CancellationToken.None);
+
+        var firstPage = Assert.IsType<PagedResponse<OrganizationStaffAssignmentResponse>>(
+            Assert.IsType<OkObjectResult>(firstPageResult.Result).Value);
+        var secondPage = Assert.IsType<PagedResponse<OrganizationStaffAssignmentResponse>>(
+            Assert.IsType<OkObjectResult>(secondPageResult.Result).Value);
+        var searchedPage = Assert.IsType<PagedResponse<OrganizationStaffAssignmentResponse>>(
+            Assert.IsType<OkObjectResult>(searchedResult.Result).Value);
+        Assert.Equal(3, firstPage.TotalCount);
+        Assert.Equal("Alice Staff", Assert.Single(firstPage.Items).DisplayName);
+        Assert.Equal("Test Staff", Assert.Single(secondPage.Items).DisplayName);
+        Assert.Equal(1, searchedPage.TotalCount);
+        Assert.Equal("Zoe Staff", Assert.Single(searchedPage.Items).DisplayName);
+    }
+
+    [Fact]
+    public async Task GetAssignmentsRejectsInvalidPagination()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+
+        var result = await new AccessAdministrationController(db, fixture.Context).GetAssignments(
+            fixture.OrganizationId,
+            new PaginationQuery { Page = 0 },
+            CancellationToken.None);
+
+        Assert.Equal(
+            PaginationQuery.InvalidMessage,
+            Assert.IsType<BadRequestObjectResult>(result.Result).Value);
+    }
+
+    [Fact]
     public async Task UpdateAssignmentChangesRoleAndCanDisableOrganizationAccess()
     {
         var fixture = await CreateFixtureAsync();
@@ -80,6 +167,90 @@ public sealed class AccessAdministrationTests
             .Where(x => x.UserId == fixture.UserId)
             .Select(x => x.IsActive)
             .SingleAsync());
+    }
+
+    [Fact]
+    public async Task UpdateAssignmentCanAssignMultipleRolesToOneBranchScopedStaffMember()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+        var branch = new Branch
+        {
+            OrganizationId = fixture.OrganizationId,
+            Code = "NORTH",
+            Name = "North Branch"
+        };
+        db.Branches.Add(branch);
+        await db.SaveChangesAsync();
+
+        var result = await new AccessAdministrationController(db, fixture.Context).UpdateAssignment(
+            fixture.OrganizationId,
+            fixture.UserId,
+            new UpdateOrganizationUserAssignmentRequest(
+                null,
+                true,
+                branch.Id,
+                RoleIds: [fixture.AlternateRoleId, fixture.StaffRoleId]),
+            CancellationToken.None);
+
+        var assignment = Assert.IsType<OrganizationStaffAssignmentResponse>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(fixture.AlternateRoleId, assignment.RoleId);
+        Assert.Equal(
+            [fixture.AlternateRoleId, fixture.StaffRoleId],
+            assignment.RoleIds);
+        Assert.Equal(branch.Id, assignment.BranchId);
+        Assert.Equal(
+            ["AUDITOR", "STAFF"],
+            assignment.Roles.Select(role => role.Code).ToArray());
+        Assert.Equal(
+            [fixture.AlternateRoleId, fixture.StaffRoleId],
+            await db.OrganizationUserAssignmentRoles
+                .Where(x => x.UserId == fixture.UserId)
+                .OrderBy(x => x.RoleId == fixture.AlternateRoleId ? 0 : 1)
+                .Select(x => x.RoleId)
+                .ToArrayAsync());
+        Assert.True(await db.OrganizationUserAssignments.AnyAsync(
+            x => x.UserId == fixture.UserId && x.OrganizationId == fixture.OrganizationId));
+    }
+
+    [Fact]
+    public async Task UpdateAssignmentCannotCombineOwnerRoleWithStaffRoles()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+        var ownerRole = OrganizationPermissionCatalog.CreateOwnerRole(fixture.OrganizationId);
+        var existingAssignment = await db.OrganizationUserAssignments
+            .Include(x => x.RoleAssignments)
+            .SingleAsync(x => x.UserId == fixture.UserId);
+        db.OrganizationRoles.Add(ownerRole);
+        existingAssignment.RoleId = ownerRole.Id;
+        existingAssignment.Role = ownerRole;
+        existingAssignment.RoleAssignments =
+        [
+            new OrganizationUserAssignmentRole
+            {
+                UserId = fixture.UserId,
+                OrganizationId = fixture.OrganizationId,
+                RoleId = ownerRole.Id,
+                Assignment = existingAssignment,
+                Role = ownerRole
+            }
+        ];
+        await db.SaveChangesAsync();
+
+        var result = await new AccessAdministrationController(db, fixture.Context).UpdateAssignment(
+            fixture.OrganizationId,
+            fixture.UserId,
+            new UpdateOrganizationUserAssignmentRequest(
+                null,
+                true,
+                RoleIds: [ownerRole.Id, fixture.StaffRoleId]),
+            CancellationToken.None);
+
+        Assert.Equal(
+            "The organization owner role and access status are managed by the platform.",
+            Assert.IsType<ConflictObjectResult>(result.Result).Value);
     }
 
     [Fact]
@@ -137,6 +308,39 @@ public sealed class AccessAdministrationTests
             x => x.OrganizationId == fixture.OrganizationId &&
                  x.UserId == existingUser.Id &&
                  x.RoleId == fixture.AlternateRoleId));
+    }
+
+    [Fact]
+    public async Task AddExistingStaffCanReceiveMultipleRoles()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = CreateDbContext(fixture.Options, fixture.Context);
+        var existingUser = new CredoraUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = "multi-role@example.test",
+            NormalizedUserName = "MULTI-ROLE@EXAMPLE.TEST",
+            Email = "multi-role@example.test",
+            NormalizedEmail = "MULTI-ROLE@EXAMPLE.TEST",
+            DisplayName = "Multi Role Staff",
+            IsActive = true,
+            EmailConfirmed = true
+        };
+        db.Users.Add(existingUser);
+        await db.SaveChangesAsync();
+
+        var result = await new AccessAdministrationController(db, fixture.Context).AddExistingStaff(
+            fixture.OrganizationId,
+            new AddExistingOrganizationStaffRequest(
+                "multi-role@example.test",
+                RoleIds: [fixture.StaffRoleId, fixture.AlternateRoleId]),
+            CancellationToken.None);
+
+        var assignment = Assert.IsType<OrganizationStaffAssignmentResponse>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal([fixture.StaffRoleId, fixture.AlternateRoleId], assignment.RoleIds);
+        Assert.Equal(2, await db.OrganizationUserAssignmentRoles.CountAsync(
+            x => x.UserId == existingUser.Id && x.OrganizationId == fixture.OrganizationId));
     }
 
     [Fact]
@@ -237,6 +441,75 @@ public sealed class AccessAdministrationTests
         Assert.DoesNotContain(PermissionCodes.JournalVouchersPost, permissionsByRole["ACCOUNTANT"]);
         Assert.DoesNotContain(PermissionCodes.HRPayrollApprove, permissionsByRole["HR_OFFICER"]);
 
+        var makerPermissions = permissionsByRole["MAKER"];
+        var checkerPermissions = permissionsByRole["CHECKER"];
+        Assert.Contains(PermissionCodes.LoanApplicationDisbursementRequest, makerPermissions);
+        Assert.Contains(PermissionCodes.LoanApplicationLifecycleRequest, makerPermissions);
+        Assert.Contains(PermissionCodes.LoanApplicationRepaymentReversalRequest, makerPermissions);
+        Assert.Contains(PermissionCodes.LoanApplicationChargeReversalRequest, makerPermissions);
+        Assert.Contains(PermissionCodes.InventoryPurchaseOrderRecord, makerPermissions);
+        Assert.Contains(PermissionCodes.InventoryStockMovementRecord, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationApproveDisbursement, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationApproveLifecycleAction, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationApproveRepaymentReversal, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationApproveChargeReversal, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.InventoryPurchaseOrderApprove, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.InventoryStockMovementApprove, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.CustomerVerify, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.MembershipReview, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.MembershipSubscriptionApprove, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.MembershipFinalApprove, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.DepositAccountApprove, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.TellerCashTransactionsApprove, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationAssess, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationApprove, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationSanction, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationConfirmRepayment, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationAssessRestructuringRequest, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationApproveRestructuring, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.PaymentsConfirm, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.JournalVouchersPost, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.AccountingPeriodsClose, makerPermissions);
+        Assert.DoesNotContain(PermissionCodes.HRPayrollApprove, makerPermissions);
+        Assert.Contains(PermissionCodes.LoanApplicationApproveDisbursement, checkerPermissions);
+        Assert.Contains(PermissionCodes.LoanApplicationApproveLifecycleAction, checkerPermissions);
+        Assert.Contains(PermissionCodes.LoanApplicationApproveRepaymentReversal, checkerPermissions);
+        Assert.Contains(PermissionCodes.LoanApplicationApproveChargeReversal, checkerPermissions);
+        Assert.Contains(PermissionCodes.InventoryPurchaseOrderApprove, checkerPermissions);
+        Assert.Contains(PermissionCodes.InventoryStockMovementApprove, checkerPermissions);
+        Assert.Contains(PermissionCodes.CustomerVerify, checkerPermissions);
+        Assert.Contains(PermissionCodes.MembershipReview, checkerPermissions);
+        Assert.Contains(PermissionCodes.MembershipSubscriptionApprove, checkerPermissions);
+        Assert.Contains(PermissionCodes.MembershipFinalApprove, checkerPermissions);
+        Assert.Contains(PermissionCodes.DepositAccountApprove, checkerPermissions);
+        Assert.Contains(PermissionCodes.TellerCashTransactionsApprove, checkerPermissions);
+        Assert.Contains(PermissionCodes.LoanApplicationAssess, checkerPermissions);
+        Assert.Contains(PermissionCodes.LoanApplicationApprove, checkerPermissions);
+        Assert.Contains(PermissionCodes.LoanApplicationSanction, checkerPermissions);
+        Assert.Contains(PermissionCodes.LoanApplicationConfirmRepayment, checkerPermissions);
+        Assert.Contains(PermissionCodes.LoanApplicationApproveRestructuring, checkerPermissions);
+        Assert.Contains(PermissionCodes.PaymentsConfirm, checkerPermissions);
+        Assert.Contains(PermissionCodes.JournalVouchersPost, checkerPermissions);
+        Assert.Contains(PermissionCodes.HRPayrollApprove, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationDisbursementRequest, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationLifecycleRequest, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationRepaymentReversalRequest, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationChargeReversalRequest, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.InventoryPurchaseOrderRecord, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.InventoryStockMovementRecord, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.CustomerCreate, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.MembershipApply, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.MembershipSubscriptionRecord, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.DepositAccountOpen, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.TellerCashTransactionsRecord, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationSubmit, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationManageLifecycle, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationReverseRepayment, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.LoanApplicationReverseCharge, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.PaymentsRecord, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.JournalVouchersManage, checkerPermissions);
+        Assert.DoesNotContain(PermissionCodes.HRPayrollManage, checkerPermissions);
+
         var restrictedPermissions = new[]
         {
             PermissionCodes.TellerCashTransactionsApprove,
@@ -252,7 +525,7 @@ public sealed class AccessAdministrationTests
             PermissionCodes.HRPayrollApprove
         };
         Assert.DoesNotContain(
-            defaultRoles.SelectMany(x => x.Permissions),
+            defaultRoles.Where(x => x.Code is not ("MAKER" or "CHECKER")).SelectMany(x => x.Permissions),
             x => restrictedPermissions.Contains(x.PermissionCode));
     }
 

@@ -88,7 +88,7 @@
       />
       <div class="col-span-full flex flex-wrap justify-end gap-3">
         <a routerLink="/loan-applications/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
-        <button type="submit" [disabled]="isSaving() || isLoadingCustomers() || isLoadingProducts()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">{{ isSaving() ? 'Creating…' : 'Create draft' }}</button>
+        <button type="submit" [disabled]="isSaving() || isLoadingCustomers() || isLoadingProducts()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">{{ isSaving() ? 'Creating…' : 'Create draft' }}</button>
       </div>
     </form>
   </section>

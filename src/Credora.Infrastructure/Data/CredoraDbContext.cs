@@ -86,6 +86,7 @@ public sealed class CredoraDbContext(
     public DbSet<OrganizationRole> OrganizationRoles => Set<OrganizationRole>();
     public DbSet<OrganizationRolePermission> OrganizationRolePermissions => Set<OrganizationRolePermission>();
     public DbSet<OrganizationUserAssignment> OrganizationUserAssignments => Set<OrganizationUserAssignment>();
+    public DbSet<OrganizationUserAssignmentRole> OrganizationUserAssignmentRoles => Set<OrganizationUserAssignmentRole>();
     public DbSet<OrganizationInvitation> OrganizationInvitations => Set<OrganizationInvitation>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<MfaEmailOtpChallenge> MfaEmailOtpChallenges => Set<MfaEmailOtpChallenge>();
@@ -104,6 +105,12 @@ public sealed class CredoraDbContext(
     public DbSet<SalaryStructure> SalaryStructures => Set<SalaryStructure>();
     public DbSet<PayrollRun> PayrollRuns => Set<PayrollRun>();
     public DbSet<PayrollRunSalaryLine> PayrollRunSalaryLines => Set<PayrollRunSalaryLine>();
+    public DbSet<LeaveType> LeaveTypes => Set<LeaveType>();
+    public DbSet<OrganizationLeaveCalendar> OrganizationLeaveCalendars => Set<OrganizationLeaveCalendar>();
+    public DbSet<LeaveCalendarHoliday> LeaveCalendarHolidays => Set<LeaveCalendarHoliday>();
+    public DbSet<EmployeeLeaveRequest> EmployeeLeaveRequests => Set<EmployeeLeaveRequest>();
+    public DbSet<EmployeeLeaveRequestYearAllocation> EmployeeLeaveRequestYearAllocations =>
+        Set<EmployeeLeaveRequestYearAllocation>();
     public DbSet<MemberPortalAccount> MemberPortalAccounts => Set<MemberPortalAccount>();
     public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();
     public DbSet<NotificationMessage> NotificationMessages => Set<NotificationMessage>();
@@ -118,6 +125,9 @@ public sealed class CredoraDbContext(
             .HasConversion(new ValueConverter<string?, string?>(
                 value => value == null ? null : authenticatorKeyProtector.Protect(value),
                 value => value == null ? null : authenticatorKeyProtector.Unprotect(value)));
+        modelBuilder.Entity<CredoraUser>()
+            .Property(x => x.ProfilePhotoContentType)
+            .HasMaxLength(100);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CredoraDbContext).Assembly);
         modelBuilder.Entity<Branch>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
@@ -227,6 +237,8 @@ public sealed class CredoraDbContext(
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<OrganizationUserAssignment>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<OrganizationUserAssignmentRole>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<OrganizationInvitation>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<PaymentTransaction>().HasQueryFilter(x =>
@@ -251,6 +263,60 @@ public sealed class CredoraDbContext(
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<Employee>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LeaveType>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<OrganizationLeaveCalendar>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LeaveCalendarHoliday>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<EmployeeLeaveRequest>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<EmployeeLeaveRequestYearAllocation>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<LeaveType>()
+            .HasIndex(x => new { x.OrganizationId, x.Code })
+            .IsUnique();
+        modelBuilder.Entity<OrganizationLeaveCalendar>()
+            .HasIndex(x => x.OrganizationId)
+            .IsUnique();
+        modelBuilder.Entity<LeaveCalendarHoliday>()
+            .HasIndex(x => new { x.OrganizationId, x.Date })
+            .IsUnique();
+        modelBuilder.Entity<EmployeeLeaveRequestYearAllocation>()
+            .HasIndex(x => new { x.LeaveRequestId, x.LeaveYear })
+            .IsUnique();
+        modelBuilder.Entity<LeaveType>()
+            .Property(x => x.AnnualEntitlementDays)
+            .HasPrecision(6, 2);
+        modelBuilder.Entity<LeaveType>()
+            .Property(x => x.CarryoverCapDays)
+            .HasPrecision(6, 2);
+        modelBuilder.Entity<EmployeeLeaveRequest>()
+            .Property(x => x.DaysRequested)
+            .HasPrecision(6, 2);
+        modelBuilder.Entity<EmployeeLeaveRequestYearAllocation>()
+            .Property(x => x.DaysRequested)
+            .HasPrecision(6, 2);
+        modelBuilder.Entity<LeaveType>().Property(x => x.Code).HasMaxLength(30);
+        modelBuilder.Entity<LeaveType>().Property(x => x.Name).HasMaxLength(100);
+        modelBuilder.Entity<EmployeeLeaveRequest>().Property(x => x.Reason).HasMaxLength(1000);
+        modelBuilder.Entity<EmployeeLeaveRequest>().Property(x => x.ResolutionNotes).HasMaxLength(500);
+        modelBuilder.Entity<LeaveCalendarHoliday>().Property(x => x.Name).HasMaxLength(100);
+        modelBuilder.Entity<EmployeeLeaveRequest>()
+            .HasOne(x => x.Employee)
+            .WithMany()
+            .HasForeignKey(x => x.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<EmployeeLeaveRequest>()
+            .HasOne(x => x.LeaveType)
+            .WithMany()
+            .HasForeignKey(x => x.LeaveTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<EmployeeLeaveRequestYearAllocation>()
+            .HasOne<EmployeeLeaveRequest>()
+            .WithMany()
+            .HasForeignKey(x => x.LeaveRequestId)
+            .OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<AttendanceRecord>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<SalaryStructure>().HasQueryFilter(x =>

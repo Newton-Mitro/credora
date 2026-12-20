@@ -134,30 +134,41 @@ public sealed class AccessAdministrationController(
     }
 
     [HttpGet("assignments")]
-    public async Task<ActionResult<IReadOnlyList<OrganizationStaffAssignmentResponse>>> GetAssignments(
+    public async Task<ActionResult<PagedResponse<OrganizationStaffAssignmentResponse>>> GetAssignments(
         Guid organizationId,
+        [FromQuery] PaginationQuery pagination,
         CancellationToken cancellationToken)
     {
         if (organizationContext.OrganizationId != organizationId) return NotFound();
         if (!await db.Organizations.AnyAsync(x => x.Id == organizationId, cancellationToken)) return NotFound();
+        if (!pagination.IsValid) return BadRequest(PaginationQuery.InvalidMessage);
         organizationContext.SetOrganization(organizationId);
 
-        var assignments = await db.OrganizationUserAssignments.AsNoTracking()
-            .Where(x => x.OrganizationId == organizationId)
+        var query = db.OrganizationUserAssignments.AsNoTracking()
+            .Where(x => x.OrganizationId == organizationId);
+        var search = pagination.Search?.Trim();
+        if (!string.IsNullOrEmpty(search))
+        {
+            var normalizedSearch = search.ToLowerInvariant();
+            query = query.Where(x =>
+                x.User.DisplayName.ToLower().Contains(normalizedSearch) ||
+                (x.User.Email != null && x.User.Email.ToLower().Contains(normalizedSearch)));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var assignments = await query
+            .Include(x => x.User)
+            .Include(x => x.Role)
+            .Include(x => x.RoleAssignments)
+            .ThenInclude(x => x.Role)
             .OrderBy(x => x.User.DisplayName)
-            .Select(x => new OrganizationStaffAssignmentResponse(
-                x.UserId,
-                x.User.DisplayName,
-                x.User.Email,
-                x.RoleId,
-                x.Role.Code,
-                x.Role.Name,
-                x.BranchId,
-                x.IsActive,
-                x.User.IsActive,
-                x.User.EmailConfirmed))
+            .ThenBy(x => x.UserId)
+            .Skip((int)pagination.Offset)
+            .Take(pagination.PageSize)
             .ToListAsync(cancellationToken);
-        return Ok(assignments);
+        var items = assignments.Select(assignment => ToStaffAssignmentResponse(assignment)).ToArray();
+        return Ok(new PagedResponse<OrganizationStaffAssignmentResponse>(
+            items, pagination.Page, pagination.PageSize, totalCount));
     }
 
     [HttpGet("branches")]
@@ -194,29 +205,51 @@ public sealed class AccessAdministrationController(
         var assignment = await db.OrganizationUserAssignments
             .Include(x => x.User)
             .Include(x => x.Role)
+            .Include(x => x.RoleAssignments)
+            .ThenInclude(x => x.Role)
             .SingleOrDefaultAsync(
                 x => x.UserId == userId && x.OrganizationId == organizationId,
                 cancellationToken);
         if (assignment is null) return NotFound("Staff assignment was not found in the organization.");
 
+        var requestedRoleIds = GetRequestedRoleIds(request.RoleIds, request.RoleId);
+        if (requestedRoleIds.Length == 0)
+        {
+            return BadRequest("At least one organization role must be selected.");
+        }
+        if (requestedRoleIds.Distinct().Count() != requestedRoleIds.Length)
+        {
+            return BadRequest("An organization role cannot be selected more than once.");
+        }
+
         var role = assignment.Role;
         if (role.Code == "OWNER")
         {
-            if (request.RoleId != role.Id || request.IsActive != assignment.IsActive)
+            if (requestedRoleIds.Length != 1 ||
+                requestedRoleIds[0] != role.Id ||
+                request.IsActive != assignment.IsActive)
             {
                 return Conflict("The organization owner role and access status are managed by the platform.");
             }
+            assignment.RoleAssignments = SynchronizeRoleAssignments(assignment, [role]);
         }
         else
         {
-            role = await db.OrganizationRoles.SingleOrDefaultAsync(
-                x => x.Id == request.RoleId && x.OrganizationId == organizationId,
-                cancellationToken);
-            if (role is null) return NotFound("Role was not found in the organization.");
-            if (role.Code == "OWNER")
+            var roles = await db.OrganizationRoles
+                .Where(x => requestedRoleIds.Contains(x.Id) && x.OrganizationId == organizationId)
+                .ToListAsync(cancellationToken);
+            if (roles.Count != requestedRoleIds.Length)
+            {
+                return NotFound("One or more roles were not found in the organization.");
+            }
+            if (roles.Any(x => x.Code == "OWNER"))
             {
                 return Conflict("The organization owner role can only be assigned through the owner invitation process.");
             }
+            var rolesById = roles.ToDictionary(x => x.Id);
+            var orderedRoles = requestedRoleIds.Select(id => rolesById[id]).ToArray();
+            role = orderedRoles[0];
+            assignment.RoleAssignments = SynchronizeRoleAssignments(assignment, orderedRoles);
         }
 
         if (request.IsActive && (!assignment.User.IsActive || !assignment.User.EmailConfirmed))
@@ -230,17 +263,7 @@ public sealed class AccessAdministrationController(
         assignment.BranchId = request.BranchId;
         await db.SaveChangesAsync(cancellationToken);
 
-        return Ok(new OrganizationStaffAssignmentResponse(
-            assignment.UserId,
-            assignment.User.DisplayName,
-            assignment.User.Email,
-            role.Id,
-            role.Code,
-            role.Name,
-            assignment.BranchId,
-            assignment.IsActive,
-            assignment.User.IsActive,
-            assignment.User.EmailConfirmed));
+        return Ok(ToStaffAssignmentResponse(assignment));
     }
 
     [HttpPost("assignments")]
@@ -266,14 +289,30 @@ public sealed class AccessAdministrationController(
             return Conflict("Only active users with verified email addresses can be added to an organization.");
         }
 
-        var role = await db.OrganizationRoles.SingleOrDefaultAsync(
-            x => x.Id == request.RoleId && x.OrganizationId == organizationId,
-            cancellationToken);
-        if (role is null) return NotFound("Role was not found in the organization.");
-        if (role.Code == "OWNER")
+        var requestedRoleIds = GetRequestedRoleIds(request.RoleIds, request.RoleId);
+        if (requestedRoleIds.Length == 0)
+        {
+            return BadRequest("At least one organization role must be selected.");
+        }
+        if (requestedRoleIds.Distinct().Count() != requestedRoleIds.Length)
+        {
+            return BadRequest("An organization role cannot be selected more than once.");
+        }
+
+        var roles = await db.OrganizationRoles
+            .Where(x => requestedRoleIds.Contains(x.Id) && x.OrganizationId == organizationId)
+            .ToListAsync(cancellationToken);
+        if (roles.Count != requestedRoleIds.Length)
+        {
+            return NotFound("One or more roles were not found in the organization.");
+        }
+        if (roles.Any(x => x.Code == "OWNER"))
         {
             return Conflict("The organization owner role can only be assigned through the owner invitation process.");
         }
+        var rolesById = roles.ToDictionary(x => x.Id);
+        var orderedRoles = requestedRoleIds.Select(id => rolesById[id]).ToArray();
+        var role = orderedRoles[0];
 
         if (await db.OrganizationUserAssignments.IgnoreQueryFilters()
                 .AnyAsync(x => x.OrganizationId == organizationId && x.UserId == user.Id, cancellationToken))
@@ -293,25 +332,86 @@ public sealed class AccessAdministrationController(
             OrganizationId = organizationId,
             UserId = user.Id,
             RoleId = role.Id,
+            Role = role,
             BranchId = request.BranchId,
-            IsActive = true
+            IsActive = true,
+            RoleAssignments = orderedRoles.Select(selectedRole => new OrganizationUserAssignmentRole
+            {
+                OrganizationId = organizationId,
+                UserId = user.Id,
+                RoleId = selectedRole.Id,
+                Role = selectedRole
+            }).ToArray()
         };
         db.OrganizationUserAssignments.Add(assignment);
         await db.SaveChangesAsync(cancellationToken);
 
-        return Ok(new OrganizationStaffAssignmentResponse(
-            user.Id,
-            user.DisplayName,
-            user.Email,
-            role.Id,
-            role.Code,
-            role.Name,
-            assignment.BranchId,
-            true,
-            user.IsActive,
-            user.EmailConfirmed));
+        return Ok(ToStaffAssignmentResponse(assignment, user));
     }
 
     private static string[]? NormalizePermissions(IReadOnlyList<string>? requested)
         => OrganizationPermissionCatalog.NormalizePermissions(requested);
+
+    private static Guid[] GetRequestedRoleIds(IReadOnlyList<Guid>? roleIds, Guid? roleId) =>
+        roleIds?.ToArray() ?? (roleId is Guid id ? [id] : []);
+
+    private static ICollection<OrganizationUserAssignmentRole> SynchronizeRoleAssignments(
+        OrganizationUserAssignment assignment,
+        IReadOnlyList<OrganizationRole> roles)
+    {
+        var selectedRoleIds = roles.Select(role => role.Id).ToHashSet();
+        var existingRoles = assignment.RoleAssignments.ToDictionary(roleAssignment => roleAssignment.RoleId);
+        foreach (var roleAssignment in assignment.RoleAssignments.Where(roleAssignment =>
+                     !selectedRoleIds.Contains(roleAssignment.RoleId)).ToArray())
+        {
+            assignment.RoleAssignments.Remove(roleAssignment);
+        }
+
+        foreach (var role in roles)
+        {
+            if (!existingRoles.ContainsKey(role.Id))
+            {
+                assignment.RoleAssignments.Add(new OrganizationUserAssignmentRole
+                {
+                    UserId = assignment.UserId,
+                    OrganizationId = assignment.OrganizationId,
+                    RoleId = role.Id,
+                    Assignment = assignment,
+                    Role = role
+                });
+            }
+        }
+
+        return assignment.RoleAssignments;
+    }
+
+    private static OrganizationStaffAssignmentResponse ToStaffAssignmentResponse(
+        OrganizationUserAssignment assignment,
+        CredoraUser? user = null)
+    {
+        var assignedRoles = assignment.RoleAssignments
+            .Select(roleAssignment => roleAssignment.Role)
+            .Append(assignment.Role)
+            .DistinctBy(role => role.Id)
+            .OrderBy(role => role.Id == assignment.RoleId ? 0 : 1)
+            .ThenBy(role => role.Code, StringComparer.Ordinal)
+            .Select(role => new OrganizationStaffRoleSummary(role.Id, role.Code, role.Name))
+            .ToArray();
+        var assignedUser = user ?? assignment.User;
+        var primaryRole = assignedRoles.First(role => role.Id == assignment.RoleId);
+
+        return new OrganizationStaffAssignmentResponse(
+            assignment.UserId,
+            assignedUser.DisplayName,
+            assignedUser.Email,
+            assignment.RoleId,
+            primaryRole.Code,
+            primaryRole.Name,
+            assignment.BranchId,
+            assignment.IsActive,
+            assignedUser.IsActive,
+            assignedUser.EmailConfirmed,
+            assignedRoles.Select(role => role.Id).ToArray(),
+            assignedRoles);
+    }
 }

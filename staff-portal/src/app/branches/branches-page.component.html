@@ -5,7 +5,7 @@
     <p class="mb-0 mt-2 text-sm text-muted">Manage organization branches and service locations.</p>
   </div>
   @if (canManage()) {
-    <a routerLink="/branches/create" class="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+    <a routerLink="/branches/create" class="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
       New branch
     </a>
   }
@@ -49,7 +49,7 @@
         <h3 class="m-0 text-sm font-semibold">No branches yet</h3>
         <p class="mb-0 mt-1 text-xs leading-5 text-muted">Add your organization’s first branch or service location to get started.</p>
         @if (canManage()) {
-          <a routerLink="/branches/create" class="mt-4 inline-flex rounded-lg border border-primary bg-primary px-3 py-2 text-xs font-semibold text-sidebar-foreground">Create branch</a>
+          <a routerLink="/branches/create" class="mt-4 inline-flex rounded-lg border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">Create branch</a>
         }
       </div>
     </div>

@@ -3,6 +3,7 @@ using System.Text;
 using Credora.Api.Auth;
 using Credora.Api.Authorization;
 using Credora.Api.Documents;
+using Credora.Api.Profiles;
 using Credora.Api.Audit;
 using Credora.Api.Email;
 using Credora.Api.Notifications;
@@ -63,6 +64,7 @@ else
 }
 builder.Services.Configure<CustomerDocumentOptions>(builder.Configuration.GetSection("CustomerDocuments"));
 builder.Services.AddSingleton<ICustomerDocumentStorage, LocalCustomerDocumentStorage>();
+builder.Services.AddSingleton<IProfilePhotoStorage, LocalProfilePhotoStorage>();
 builder.Services.AddSingleton<IDocumentMalwareScanner, ClamAvMalwareScanner>();
 builder.Services.AddDbContext<CredoraDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Credora")));
@@ -84,7 +86,7 @@ builder.Services.AddIdentityCore<CredoraUser>(options =>
         options.Tokens.AuthenticatorTokenProvider = TokenOptions.DefaultAuthenticatorProvider;
     })
     .AddEntityFrameworkStores<CredoraDbContext>()
-    .AddTokenProvider<AuthenticatorTokenProvider<CredoraUser>>(TokenOptions.DefaultAuthenticatorProvider);
+    .AddDefaultTokenProviders();
 builder.Services.AddSingleton(tokenSettings);
 builder.Services.AddSingleton<JwtTokenIssuer>();
 builder.Services.AddSingleton<MfaEmailOtpCodeHasher>();
@@ -216,6 +218,54 @@ builder.Services.AddAuthorization(options =>
             .RequireClaim("permission", PermissionCodes.LoanApplicationReverseCharge)
             .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
             .RequireClaim("permission", PermissionCodes.CustomerRead));
+    options.AddPolicy(PermissionCodes.LoanApplicationRepaymentReversalRequest, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.LoanApplicationRepaymentReversalRequest or
+                    PermissionCodes.LoanApplicationReverseRepayment))
+            .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead));
+    options.AddPolicy(PermissionCodes.LoanApplicationApproveRepaymentReversal, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.LoanApplicationApproveRepaymentReversal or
+                    PermissionCodes.LoanApplicationReverseRepayment))
+            .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead));
+    options.AddPolicy(PermissionCodes.LoanApplicationChargeReversalRequest, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.LoanApplicationChargeReversalRequest or
+                    PermissionCodes.LoanApplicationReverseCharge))
+            .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead));
+    options.AddPolicy(PermissionCodes.LoanApplicationApproveChargeReversal, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.LoanApplicationApproveChargeReversal or
+                    PermissionCodes.LoanApplicationReverseCharge))
+            .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead));
+    options.AddPolicy(PermissionCodes.LoanApplicationLifecycleRequest, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.LoanApplicationLifecycleRequest or
+                    PermissionCodes.LoanApplicationManageLifecycle))
+            .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead));
+    options.AddPolicy(PermissionCodes.LoanApplicationApproveLifecycleAction, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.LoanApplicationApproveLifecycleAction or
+                    PermissionCodes.LoanApplicationManageLifecycle))
+            .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead));
     options.AddPolicy(PermissionCodes.LoanApplicationSubmitAccess, policy =>
         policy.RequireAuthenticatedUser()
             .RequireClaim("organization_id")
@@ -260,6 +310,26 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAuthenticatedUser()
             .RequireClaim("organization_id")
             .RequireClaim("permission", PermissionCodes.LoanApplicationRecordDisbursement)
+            .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead)
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.LoanProductRead or PermissionCodes.LoanProductManage)));
+    options.AddPolicy(PermissionCodes.LoanApplicationDisbursementRequest, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.LoanApplicationDisbursementRequest or
+                    PermissionCodes.LoanApplicationRecordDisbursement))
+            .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead)
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.LoanProductRead or PermissionCodes.LoanProductManage)));
+    options.AddPolicy(PermissionCodes.LoanApplicationApproveDisbursement, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.LoanApplicationApproveDisbursement or
+                    PermissionCodes.LoanApplicationRecordDisbursement))
             .RequireClaim("permission", PermissionCodes.LoanApplicationRead)
             .RequireClaim("permission", PermissionCodes.CustomerRead)
             .RequireAssertion(context => context.User.FindAll("permission")
@@ -350,12 +420,52 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(PermissionCodes.InventoryAccess, policy =>
         policy.RequireAuthenticatedUser()
             .RequireClaim("organization_id")
-            .RequireClaim("permission", PermissionCodes.InventoryRead, PermissionCodes.InventoryManage));
+            .RequireClaim("permission",
+                PermissionCodes.InventoryRead,
+                PermissionCodes.InventoryManage,
+                PermissionCodes.InventoryPurchaseOrderRecord,
+                PermissionCodes.InventoryPurchaseOrderApprove,
+                PermissionCodes.InventoryStockMovementRecord,
+                PermissionCodes.InventoryStockMovementApprove));
+    options.AddPolicy(PermissionCodes.InventoryPurchaseOrderRecord, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.InventoryPurchaseOrderRecord or
+                    PermissionCodes.InventoryManage)));
+    options.AddPolicy(PermissionCodes.InventoryPurchaseOrderApprove, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.InventoryPurchaseOrderApprove or
+                    PermissionCodes.InventoryManage)));
+    options.AddPolicy(PermissionCodes.InventoryStockMovementRecord, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.InventoryStockMovementRecord or
+                    PermissionCodes.InventoryManage)));
+    options.AddPolicy(PermissionCodes.InventoryStockMovementApprove, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.InventoryStockMovementApprove or
+                    PermissionCodes.InventoryManage)));
     options.AddPolicy(PermissionCodes.HRAccess, policy =>
         policy.RequireAuthenticatedUser()
             .RequireClaim("organization_id")
             .RequireClaim("permission", PermissionCodes.HRRead, PermissionCodes.HRManage,
                 PermissionCodes.HRPayrollManage, PermissionCodes.HRPayrollApprove));
+    options.AddPolicy(PermissionCodes.HRLeaveAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.HRLeaveRequest, PermissionCodes.HRLeaveRead,
+                PermissionCodes.HRLeaveManage, PermissionCodes.HRLeaveApprove));
+    options.AddPolicy(PermissionCodes.HRLeaveSubmit, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.HRLeaveRequest or PermissionCodes.HRLeaveManage)));
     options.AddPolicy(PermissionCodes.ReportAccess, policy =>
         policy.RequireAuthenticatedUser()
             .RequireClaim("organization_id")
@@ -482,6 +592,10 @@ builder.Services.AddAuthorization(options =>
                  PermissionCodes.InventoryManage,
                  PermissionCodes.HRRead,
                  PermissionCodes.HRManage,
+                 PermissionCodes.HRLeaveRequest,
+                 PermissionCodes.HRLeaveRead,
+                 PermissionCodes.HRLeaveManage,
+                 PermissionCodes.HRLeaveApprove,
                  PermissionCodes.HRPayrollManage,
                  PermissionCodes.HRPayrollApprove,
                  PermissionCodes.ReportRead,

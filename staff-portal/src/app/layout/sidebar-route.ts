@@ -35,6 +35,7 @@ export type SidebarRouteItem =
   | 'hr-attendance'
   | 'hr-salary-structures'
   | 'hr-payroll'
+  | 'hr-leave'
   | 'notification-templates'
   | 'notification-delivery'
   | 'staff-invitations'
@@ -57,6 +58,7 @@ const exactRoutes: Partial<Record<SidebarRouteItem, string>> = {
   'hr-attendance': '/hr/attendance',
   'hr-salary-structures': '/hr/salary-structures',
   'hr-payroll': '/hr/payroll',
+  'hr-leave': '/hr/leave',
   profile: '/account/profile',
   security: '/account/security',
 };

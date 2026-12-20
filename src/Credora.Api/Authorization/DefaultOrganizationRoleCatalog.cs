@@ -126,6 +126,8 @@ public static class DefaultOrganizationRoleCatalog
         [
             PermissionCodes.HRRead,
             PermissionCodes.HRManage,
+            PermissionCodes.HRLeaveRead,
+            PermissionCodes.HRLeaveManage,
             PermissionCodes.HRPayrollManage
         ]),
         new("PAYROLL_OFFICER", "Payroll Officer",
@@ -169,19 +171,111 @@ public static class DefaultOrganizationRoleCatalog
             PermissionCodes.NotificationsRead,
             PermissionCodes.AuditRead,
             PermissionCodes.ReportExport
+        ]),
+        new("MAKER", "Maker",
+        [
+            PermissionCodes.BranchRead,
+            PermissionCodes.BranchBusinessDaysRead,
+            PermissionCodes.TellerSessionsRead,
+            PermissionCodes.TellerSessionsOpen,
+            PermissionCodes.TellerSessionsClose,
+            PermissionCodes.TellerCashTransactionsRecord,
+            PermissionCodes.CustomerRead,
+            PermissionCodes.CustomerCreate,
+            PermissionCodes.MembershipRead,
+            PermissionCodes.MembershipApply,
+            PermissionCodes.MembershipSubscriptionRecord,
+            PermissionCodes.MemberRead,
+            PermissionCodes.ShareProductRead,
+            PermissionCodes.DepositProductRead,
+            PermissionCodes.DepositAccountRead,
+            PermissionCodes.DepositAccountOpen,
+            PermissionCodes.LoanProductRead,
+            PermissionCodes.LoanApplicationRead,
+            PermissionCodes.LoanApplicationCreate,
+            PermissionCodes.LoanApplicationSubmit,
+            PermissionCodes.LoanApplicationSecurityCapture,
+            PermissionCodes.LoanApplicationDisbursementRequest,
+            PermissionCodes.LoanApplicationRecordRepaymentSchedule,
+            PermissionCodes.LoanApplicationRecordRepayment,
+            PermissionCodes.LoanApplicationRecordRestructuringRequest,
+            PermissionCodes.LoanApplicationLifecycleRequest,
+            PermissionCodes.LoanApplicationRepaymentReversalRequest,
+            PermissionCodes.LoanApplicationChargeReversalRequest,
+            PermissionCodes.ChartOfAccountsRead,
+            PermissionCodes.JournalVouchersRead,
+            PermissionCodes.JournalVouchersManage,
+            PermissionCodes.AccountingPeriodsRead,
+            PermissionCodes.PaymentsRead,
+            PermissionCodes.PaymentsRecord,
+            PermissionCodes.InventoryRead,
+            PermissionCodes.InventoryPurchaseOrderRecord,
+            PermissionCodes.InventoryStockMovementRecord,
+            PermissionCodes.HRRead,
+            PermissionCodes.HRPayrollManage
+        ]),
+        new("CHECKER", "Checker",
+        [
+            PermissionCodes.BranchRead,
+            PermissionCodes.BranchBusinessDaysRead,
+            PermissionCodes.TellerSessionsRead,
+            PermissionCodes.TellerCashTransactionsApprove,
+            PermissionCodes.CustomerRead,
+            PermissionCodes.CustomerVerify,
+            PermissionCodes.MembershipRead,
+            PermissionCodes.MembershipReview,
+            PermissionCodes.MembershipSubscriptionApprove,
+            PermissionCodes.MembershipFinalApprove,
+            PermissionCodes.MemberRead,
+            PermissionCodes.MemberManage,
+            PermissionCodes.ShareProductRead,
+            PermissionCodes.DepositProductRead,
+            PermissionCodes.DepositAccountRead,
+            PermissionCodes.DepositAccountApprove,
+            PermissionCodes.LoanProductRead,
+            PermissionCodes.LoanApplicationRead,
+            PermissionCodes.LoanApplicationAssess,
+            PermissionCodes.LoanApplicationApprove,
+            PermissionCodes.LoanApplicationSanction,
+            PermissionCodes.LoanApplicationApproveDisbursement,
+            PermissionCodes.LoanApplicationConfirmRepayment,
+            PermissionCodes.LoanApplicationAssessRestructuringRequest,
+            PermissionCodes.LoanApplicationApproveRestructuring,
+            PermissionCodes.LoanApplicationApproveLifecycleAction,
+            PermissionCodes.LoanApplicationApproveRepaymentReversal,
+            PermissionCodes.LoanApplicationApproveChargeReversal,
+            PermissionCodes.ChartOfAccountsRead,
+            PermissionCodes.JournalVouchersRead,
+            PermissionCodes.JournalVouchersPost,
+            PermissionCodes.AccountingPeriodsRead,
+            PermissionCodes.PaymentsRead,
+            PermissionCodes.PaymentsConfirm,
+            PermissionCodes.InventoryRead,
+            PermissionCodes.InventoryPurchaseOrderApprove,
+            PermissionCodes.InventoryStockMovementApprove,
+            PermissionCodes.HRRead,
+            PermissionCodes.HRLeaveRead,
+            PermissionCodes.HRLeaveApprove,
+            PermissionCodes.HRPayrollApprove
         ])
     ];
 
     public static List<OrganizationRole> CreateForOrganization(Guid organizationId) =>
-        All.Select(role => new OrganizationRole
+        All.Select(role =>
         {
-            OrganizationId = organizationId,
-            Code = role.Code,
-            Name = role.Name,
-            Permissions = role.Permissions.Select(permission => new OrganizationRolePermission
+            var permissions = role.Code == "READ_ONLY_AUDITOR"
+                ? role.Permissions
+                : role.Permissions.Append(PermissionCodes.HRLeaveRequest);
+            return new OrganizationRole
             {
                 OrganizationId = organizationId,
-                PermissionCode = permission
-            }).ToList()
+                Code = role.Code,
+                Name = role.Name,
+                Permissions = permissions.Distinct().Select(permission => new OrganizationRolePermission
+                {
+                    OrganizationId = organizationId,
+                    PermissionCode = permission
+                }).ToList()
+            };
         }).ToList();
 }

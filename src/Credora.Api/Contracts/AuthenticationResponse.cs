@@ -22,4 +22,5 @@ public sealed record OrganizationAccessSummary(
     Guid? BranchId,
     IReadOnlyList<string> Permissions,
     string? BranchCode = null,
-    string? BranchName = null);
+    string? BranchName = null,
+    IReadOnlyList<string>? RoleCodes = null);

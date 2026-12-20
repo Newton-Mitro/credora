@@ -38,7 +38,7 @@
         <app-select-field id="loan-collateral-required" name="requiresCollateral" label="Collateral policy" [options]="booleanOptions" [(ngModel)]="draft.requiresCollateral" placeholder="Choose a policy" class="min-w-0 sm:col-span-2" />
         <div class="col-span-full flex justify-end gap-3">
           <a routerLink="/loan-products/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
-          <button type="submit" [disabled]="isSaving()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">{{ isSaving() ? 'Saving…' : 'Save changes' }}</button>
+          <button type="submit" [disabled]="isSaving()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">{{ isSaving() ? 'Saving…' : 'Save changes' }}</button>
         </div>
       </form>
     </section>

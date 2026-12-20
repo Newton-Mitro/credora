@@ -17,8 +17,8 @@
         Track quantities through directly recorded receipts, issues, transfers, adjustments, and returns. Every movement requires a different staff member to approve it.
       </p>
     </div>
-    @if (canManage()) {
-      <button type="button" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:opacity-90" (click)="showForm.set(!showForm())">
+    @if (canRecord()) {
+      <button type="button" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90" (click)="showForm.set(!showForm())">
         <app-icon name="plus" />
         {{ showForm() ? 'Close form' : 'Request movement' }}
       </button>
@@ -42,7 +42,7 @@
     <div class="mb-5 rounded-xl border border-primary/30 bg-accent px-4 py-3 text-sm" role="status">{{ successMessage() }}</div>
   }
 
-  @if (showForm() && canManage()) {
+  @if (showForm() && canRecord()) {
     <section class="mb-6 rounded-2xl border border-border bg-surface p-5 shadow-sm">
       <div class="mb-4">
         <h2 class="m-0 text-base font-semibold">Request a stock movement</h2>
@@ -129,7 +129,7 @@
         </label>
         <div class="flex flex-wrap justify-end gap-2 md:col-span-2">
           <button type="button" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium" (click)="showForm.set(false)">Cancel</button>
-          <button type="submit" [disabled]="movementForm.invalid || isSaving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="submit" [disabled]="movementForm.invalid || isSaving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">
             {{ isSaving() ? 'Saving…' : 'Submit for approval' }}
           </button>
         </div>
@@ -193,7 +193,7 @@
                   <td class="px-5 py-4">{{ movementStatusLabel(movement.status) }}</td>
                   <td class="px-5 py-4">{{ movement.requestedAt | date:'medium' }}</td>
                   <td class="px-5 py-4 text-right">
-                    @if (movement.status === InventoryStockMovementStatus.PendingApproval && canManage() && !isRequester(movement)) {
+                    @if (movement.status === InventoryStockMovementStatus.PendingApproval && canApprove() && !isRequester(movement)) {
                       <div class="flex justify-end gap-2">
                         <button type="button" [disabled]="activeAction() !== null" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold disabled:opacity-50" (click)="approveMovement(movement)">Approve</button>
                         <button type="button" [disabled]="activeAction() !== null" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium disabled:opacity-50" (click)="rejectMovement(movement)">Reject</button>

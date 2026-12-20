@@ -91,7 +91,7 @@ public sealed class InventoryStockController(
     }
 
     [HttpPost("stock-movements")]
-    [Authorize(Policy = PermissionCodes.InventoryManage)]
+    [Authorize(Policy = PermissionCodes.InventoryStockMovementRecord)]
     public async Task<ActionResult<InventoryStockMovementResponse>> CreateMovement(
         CreateInventoryStockMovementRequest request,
         CancellationToken cancellationToken)
@@ -270,7 +270,7 @@ public sealed class InventoryStockController(
     }
 
     [HttpPost("stock-movements/{id:guid}/approve")]
-    [Authorize(Policy = PermissionCodes.InventoryManage)]
+    [Authorize(Policy = PermissionCodes.InventoryStockMovementApprove)]
     public async Task<ActionResult<InventoryStockMovementResponse>> ApproveMovement(
         Guid id,
         CancellationToken cancellationToken)
@@ -536,7 +536,7 @@ public sealed class InventoryStockController(
     }
 
     [HttpPost("stock-movements/{id:guid}/reject")]
-    [Authorize(Policy = PermissionCodes.InventoryManage)]
+    [Authorize(Policy = PermissionCodes.InventoryStockMovementApprove)]
     public async Task<ActionResult<InventoryStockMovementResponse>> RejectMovement(
         Guid id,
         RejectInventoryStockMovementRequest request,

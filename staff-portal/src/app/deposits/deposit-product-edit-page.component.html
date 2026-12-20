@@ -34,7 +34,7 @@
         <app-text-field id="deposit-early-withdrawal-penalty" name="earlyWithdrawalPenaltyPercent" label="Early withdrawal penalty (%)" type="number" [(ngModel)]="draft.earlyWithdrawalPenaltyPercent" min="0" max="100" step="0.0001" class="min-w-0" />
         <div class="col-span-full flex justify-end gap-3">
           <a routerLink="/deposit-products/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
-          <button type="submit" [disabled]="isSaving()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground disabled:opacity-60">{{ isSaving() ? 'Saving…' : 'Save changes' }}</button>
+          <button type="submit" [disabled]="isSaving()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">{{ isSaving() ? 'Saving…' : 'Save changes' }}</button>
         </div>
       </form>
     </section>

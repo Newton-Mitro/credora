@@ -12,7 +12,7 @@ public sealed class CustomerKycReviewTests
     {
         var customer = new Customer { Status = CustomerStatus.PendingKyc };
 
-        customer.ApplyKycReview(decision);
+        customer.ApplyKycReview(decision, Guid.NewGuid());
 
         Assert.Equal(expectedStatus, customer.Status);
     }
@@ -22,7 +22,25 @@ public sealed class CustomerKycReviewTests
     {
         var customer = new Customer { Status = CustomerStatus.Suspended };
 
-        Assert.Throws<InvalidOperationException>(() => customer.ApplyKycReview(CustomerKycDecision.Approved));
+        Assert.Throws<InvalidOperationException>(() =>
+            customer.ApplyKycReview(CustomerKycDecision.Approved, Guid.NewGuid()));
         Assert.Equal(CustomerStatus.Suspended, customer.Status);
+    }
+
+    [Fact]
+    public void CustomerCreatorCannotReviewTheirOwnKyc()
+    {
+        var creator = Guid.NewGuid();
+        var customer = new Customer
+        {
+            CreatedById = creator,
+            Status = CustomerStatus.PendingKyc
+        };
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            customer.ApplyKycReview(CustomerKycDecision.Approved, creator));
+
+        Assert.Equal("The staff member who created the customer cannot review their KYC.", exception.Message);
+        Assert.Equal(CustomerStatus.PendingKyc, customer.Status);
     }
 }

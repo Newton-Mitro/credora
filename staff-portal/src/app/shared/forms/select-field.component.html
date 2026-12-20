@@ -18,7 +18,7 @@
       [attr.aria-describedby]="hint ? id + '-hint' : null"
       [attr.aria-required]="required"
       [attr.aria-label]="label ? null : (ariaLabel || id)"
-      [class]="('block min-h-[2.625rem] w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground transition-[border-color,box-shadow] duration-150 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:text-muted disabled:opacity-70 flex items-center justify-between gap-3 text-left ' + controlClass).trim()"
+      [class]="('block min-h-[2.625rem] w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground transition-[border-color,box-shadow] duration-150 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary disabled:cursor-not-allowed disabled:text-muted disabled:opacity-70 flex items-center justify-between gap-3 text-left ' + controlClass).trim()"
       [disabled]="isDisabled"
       (click)="toggleDropdown()"
       (keydown)="handleTriggerKeydown($event)"
@@ -35,7 +35,7 @@
       <div
         #dropdownPanel
         popover="manual"
-        class="fixed z-[1000] m-0 inset-auto overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-xl"
+        class="fixed z-[1000] m-0 inset-auto overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-sm"
       >
         @if (showSearch) {
           <input
@@ -48,7 +48,7 @@
             [attr.aria-label]="'Filter ' + (label || id)"
             [attr.aria-controls]="id + '-listbox'"
             [attr.aria-activedescendant]="activeOptionId"
-            class="mb-2 block min-h-[2.625rem] w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2.5 text-sm max-[600px]:text-base text-foreground transition-[border-color,box-shadow] duration-150 placeholder:text-muted/70 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:text-muted disabled:opacity-70"
+            class="mb-2 block min-h-[2.625rem] w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2.5 text-sm max-[600px]:text-base text-foreground transition-[border-color,box-shadow] duration-150 placeholder:text-muted focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary disabled:cursor-not-allowed disabled:text-muted disabled:opacity-70"
             (input)="updateSearch($event)"
             (keydown)="handleSearchKeydown($event)"
           >

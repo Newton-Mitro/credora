@@ -37,7 +37,7 @@
             <code class="rounded-lg border border-border bg-surface px-2 py-2 text-center font-mono text-xs font-semibold tracking-wide">{{ code }}</code>
           }
         </div>
-        <button type="button" class="mt-4 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground" (click)="finishRecoveryCodeReview()">I’ve saved these — sign out</button>
+        <button type="button" class="mt-4 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground" (click)="finishRecoveryCodeReview()">I’ve saved these — sign out</button>
       </div>
     } @else if (isEnabled()) {
       <form class="grid gap-4 rounded-xl border border-border bg-background/60 p-4 sm:grid-cols-12 sm:p-5" [formGroup]="securityForm">
@@ -94,7 +94,7 @@
           <app-text-field class="min-w-0 sm:col-span-7" id="setup-code" label="Enter the 6-digit code from your authenticator app" inputMode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" formControlName="code" controlClass="bg-surface px-4 py-3 font-mono text-lg tracking-[.25em]" />
           <div class="flex items-end gap-2 sm:col-span-5">
             <button type="button" class="rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium text-foreground" (click)="cancelSetup()">Cancel</button>
-            <button type="submit" class="rounded-xl border border-primary bg-primary px-4 py-3 text-sm font-semibold text-sidebar-foreground disabled:opacity-50" [disabled]="setupForm.invalid || saving()">{{ saving() ? 'Verifying…' : 'Verify and enable' }}</button>
+            <button type="submit" class="rounded-xl border border-primary bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50" [disabled]="setupForm.invalid || saving()">{{ saving() ? 'Verifying…' : 'Verify and enable' }}</button>
           </div>
         </form>
         @if (setupForm.controls.code.touched && setupForm.controls.code.invalid) {
@@ -106,7 +106,7 @@
         <p class="mb-4 text-sm leading-6 text-muted">Add a second layer of security to your account. You’ll enter a fresh code from your authenticator app after your password at sign-in.</p>
         <form class="flex flex-wrap items-end gap-3" [formGroup]="startForm" (ngSubmit)="beginSetup()">
           <app-text-field class="min-w-56 flex-1" id="setup-password" label="Confirm your password to begin" type="password" autocomplete="current-password" formControlName="password" controlClass="bg-surface" />
-          <button type="submit" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-sidebar-foreground shadow-sm transition hover:shadow-md disabled:opacity-50" [disabled]="startForm.invalid || saving()">
+          <button type="submit" class="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:shadow-sm disabled:opacity-50" [disabled]="startForm.invalid || saving()">
             <app-icon name="lock" />
             {{ saving() ? 'Preparing setup…' : 'Set up authenticator' }}
           </button>

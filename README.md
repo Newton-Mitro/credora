@@ -161,12 +161,22 @@ Organization owners invite their own staff, create and edit staff roles, and
 manage staff assignments within their organization. Organization-scoped access
 administration requires the active organization context and the
 `organization.staff.manage` permission.
+Staff can hold multiple organization roles at once. Their permissions are
+combined, while their optional branch assignment remains shared across those
+roles. The reserved **Owner** role remains exclusive and cannot be combined
+with staff roles. New invitations start with one role; additional roles can be
+assigned after the invitee accepts from the staff assignments page.
 
 New organizations receive editable **Branch Manager**, **Teller / Cashier**,
 **Loan Officer**, **Accountant**, **HR Officer**, and **Read-only Auditor**
-roles during organization creation. Existing organizations are not backfilled
-automatically. These roles are not assigned automatically; owner and approval
-permissions remain excluded from the presets.
+roles during organization creation, plus separate **Maker** and **Checker**
+roles for workflows with approval steps. Existing organizations are not
+backfilled automatically, and roles are not assigned automatically. Assign a
+different staff member to Maker and Checker: transaction-level checks prevent
+the person who creates or submits a request from approving it. The pair uses
+separate permissions for customer KYC, deposit and teller transactions,
+membership, loans, journal vouchers, payments, payroll, and inventory
+approvals; older combined permissions remain supported for existing roles.
 The branch manager preset can transfer teller sessions; tellers can read and
 record payments; loan officers can record repayment schedules and restructuring
 requests; and auditors can export reports. Existing preset roles receive these
@@ -218,10 +228,13 @@ TOTP/recovery-verified sessions (`amr=mfa`) and email-fallback sessions
 (`amr=email_otp`). Sensitive API policies can require `amr=mfa` to reject the
 lower-assurance email fallback.
 
-Staff can view their account details and change their password from
-**Account → My profile**. A password change requires the current password and
-revokes all refresh sessions, so the staff member must sign in again on each
-device.
+Staff can update their display name and JPEG/PNG profile photo, change their
+email after verifying the new address, and change their password from
+**Account → My profile**. Email and password changes require the current
+password; the old email remains active until verification. Email confirmation
+and password changes revoke refresh sessions. Profile photos are scanned,
+limited to 3 MiB, and stored privately under the configured customer-document
+storage root.
 
 Authenticator secrets are protected in the Identity token store using ASP.NET
 Core Data Protection. Keep the Data Protection key ring stable and private
