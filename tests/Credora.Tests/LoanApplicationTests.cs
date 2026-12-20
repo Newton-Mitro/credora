@@ -193,7 +193,7 @@ public sealed class LoanApplicationTests
     }
 
     [Fact]
-    public void RecordApprovalDecision_RequiresEligibilityAndSeparateMakerChecker()
+    public void RecordApprovalDecision_AllowsEligibilityReviewerButNotApplicationMaker()
     {
         var submitted = CreateSubmittedApplication();
         Assert.Throws<InvalidOperationException>(() => submitted.RecordApprovalDecision(
@@ -206,17 +206,23 @@ public sealed class LoanApplicationTests
         var assessorId = eligible.EligibilityAssessments.Single().ReviewerUserId;
         var creatorId = eligible.CreatedById!.Value;
         var submitterId = eligible.SubmittedByUserId!.Value;
-        foreach (var disallowedApproverId in new[] { assessorId, creatorId, submitterId })
+        foreach (var makerId in new[] { creatorId, submitterId })
         {
             Assert.Throws<InvalidOperationException>(() => eligible.RecordApprovalDecision(
                 LoanApprovalDecision.Approved,
-                disallowedApproverId,
+                makerId,
                 DateTimeOffset.UtcNow,
-                "Must be a separate approver."));
+                "The application maker cannot approve."));
         }
 
-        Assert.Equal(LoanApplicationStatus.Eligible, eligible.Status);
-        Assert.Empty(eligible.Approvals);
+        var approval = eligible.RecordApprovalDecision(
+            LoanApprovalDecision.Approved,
+            assessorId,
+            DateTimeOffset.UtcNow,
+            "The eligibility reviewer may also approve.");
+
+        Assert.Equal(LoanApplicationStatus.Approved, eligible.Status);
+        Assert.Equal(assessorId, approval.ApproverUserId);
     }
 
     [Theory]
@@ -351,7 +357,7 @@ public sealed class LoanApplicationTests
     }
 
     [Fact]
-    public void RecordSanction_RequiresApprovedStatusAndSeparateSanctioner()
+    public void RecordSanction_RequiresApprovalAndAllowsTheSecondStaffMemberToSanction()
     {
         var eligible = CreateEligibleApplication();
         Assert.Throws<InvalidOperationException>(() =>
@@ -360,22 +366,29 @@ public sealed class LoanApplicationTests
                 DateTimeOffset.UtcNow, "Not approved."));
 
         var application = CreateApprovedApplication();
-        var disallowedUsers = new[]
+        foreach (var makerId in new[]
         {
             application.CreatedById!.Value,
-            application.SubmittedByUserId!.Value,
-            application.EligibilityAssessments.Single().ReviewerUserId,
-            application.Approvals.Single().ApproverUserId
-        };
-        foreach (var disallowedUserId in disallowedUsers)
+            application.SubmittedByUserId!.Value
+        }.Distinct())
         {
             Assert.Throws<InvalidOperationException>(() =>
                 application.RecordSanction(
-                    100m, 24, application.LoanProductPolicyVersion!, disallowedUserId,
-                    DateTimeOffset.UtcNow, "Separate duties."));
+                    100m, 24, application.LoanProductPolicyVersion!, makerId,
+                    DateTimeOffset.UtcNow, "The application maker cannot sanction."));
         }
-        Assert.Equal(LoanApplicationStatus.Approved, application.Status);
-        Assert.Null(application.Sanction);
+
+        var sanctionerId = application.Approvals.Single().ApproverUserId;
+        var sanction = application.RecordSanction(
+            100m,
+            24,
+            application.LoanProductPolicyVersion!,
+            sanctionerId,
+            DateTimeOffset.UtcNow,
+            "The approval staff member may also sanction.");
+
+        Assert.Equal(LoanApplicationStatus.Sanctioned, application.Status);
+        Assert.Equal(sanctionerId, sanction.SanctionedByUserId);
     }
 
     [Fact]
@@ -604,32 +617,89 @@ public sealed class LoanApplicationTests
     }
 
     [Fact]
-    public void RequestDisbursement_RequiresSanctionAndSeparateRequester()
+    public void RequestDisbursement_RequiresSanctionAndSupportsTwoPersonApproval()
     {
         var approved = CreateApprovedApplication();
         Assert.Throws<InvalidOperationException>(() =>
             RequestTellerCashDisbursement(approved, 100m));
 
         var application = CreateSanctionedApplication();
-        var disallowedUsers = new[]
-        {
-            application.CreatedById!.Value,
-            application.SubmittedByUserId!.Value,
-            application.EligibilityAssessments.Single().ReviewerUserId,
-            application.Approvals.Single().ApproverUserId,
-            application.Sanction!.SanctionedByUserId
-        };
-        foreach (var disallowedUserId in disallowedUsers)
-        {
-            Assert.Throws<InvalidOperationException>(() =>
-                application.RequestDisbursement(
-                    Guid.NewGuid(), 100m, LoanDisbursementChannel.TellerCash, Guid.NewGuid(),
-                    Guid.NewGuid(), Guid.NewGuid(), null, null, disallowedUserId,
-                    DateTimeOffset.UtcNow, "Separate duties."));
-        }
+        var makerId = application.CreatedById!.Value;
+        var checkerId = application.EligibilityAssessments.Single().ReviewerUserId;
+        var request = RequestTellerCashDisbursement(application, 100m, makerId);
+        var record = application.ApproveDisbursementRequest(
+            request.Id,
+            checkerId,
+            DateTimeOffset.UtcNow,
+            new DateOnly(2027, 1, 15),
+            Guid.NewGuid());
 
-        Assert.Equal(LoanApplicationStatus.Sanctioned, application.Status);
-        Assert.Null(application.DisbursementRecord);
+        Assert.Equal(makerId, request.RequestedByUserId);
+        Assert.Equal(checkerId, record.ApprovedByUserId);
+        Assert.Equal(LoanApplicationStatus.DisbursementRecorded, application.Status);
+    }
+
+    [Fact]
+    public void StandardLoanWorkflowCanBeCompletedByTwoStaffMembers()
+    {
+        var makerId = Guid.NewGuid();
+        var checkerId = Guid.NewGuid();
+        var application = CreateSubmittedApplication(makerId);
+
+        application.AssessEligibility(
+            LoanEligibilityDecision.Eligible,
+            checkerId,
+            DateTimeOffset.UtcNow,
+            "Eligibility assessed.");
+        application.RecordApprovalDecision(
+            LoanApprovalDecision.Approved,
+            checkerId,
+            DateTimeOffset.UtcNow,
+            "Application approved.");
+        application.RecordSanction(
+            200m,
+            24,
+            application.LoanProductPolicyVersion!,
+            checkerId,
+            DateTimeOffset.UtcNow,
+            "Loan sanctioned.");
+
+        var request = RequestTellerCashDisbursement(application, 150.25m, makerId);
+        application.ApproveDisbursementRequest(
+            request.Id,
+            checkerId,
+            DateTimeOffset.UtcNow,
+            new DateOnly(2027, 1, 15),
+            Guid.NewGuid());
+        var schedule = application.RecordRepaymentSchedule(
+            [new LoanApplicationRepaymentInstallmentInput(new DateOnly(2027, 2, 15), 150.25m)],
+            makerId,
+            DateTimeOffset.UtcNow,
+            "Principal schedule.");
+        var entry = application.RecordRepaymentEntry(
+            schedule.Installments.Single().Id,
+            1m,
+            new DateOnly(2027, 2, 15),
+            Guid.NewGuid(),
+            checkerId,
+            DateTimeOffset.UtcNow,
+            "Repayment recorded.");
+        var receipt = application.ConfirmRepaymentEntryReceipt(
+            entry.Id,
+            makerId,
+            DateTimeOffset.UtcNow,
+            "Receipt confirmed.");
+
+        Assert.Equal(makerId, application.CreatedById);
+        Assert.Equal(makerId, application.SubmittedByUserId);
+        Assert.Equal(checkerId, application.EligibilityAssessments.Single().ReviewerUserId);
+        Assert.Equal(checkerId, application.Approvals.Single().ApproverUserId);
+        Assert.Equal(checkerId, application.Sanction!.SanctionedByUserId);
+        Assert.Equal(makerId, request.RequestedByUserId);
+        Assert.Equal(checkerId, application.DisbursementRecord!.ApprovedByUserId);
+        Assert.Equal(makerId, schedule.RecordedByUserId);
+        Assert.Equal(checkerId, entry.RecordedByUserId);
+        Assert.Equal(makerId, receipt.ConfirmedByUserId);
     }
 
     [Theory]
@@ -740,7 +810,7 @@ public sealed class LoanApplicationTests
     }
 
     [Fact]
-    public void RecordRepaymentSchedule_RequiresDisbursementAndSeparateRecorder()
+    public void RecordRepaymentSchedule_RequiresDisbursementAndAllowsPriorWorkflowStaff()
     {
         var sanctioned = CreateSanctionedApplication();
         Assert.Throws<InvalidOperationException>(() => sanctioned.RecordRepaymentSchedule(
@@ -750,26 +820,15 @@ public sealed class LoanApplicationTests
             "No disbursement entry."));
 
         var application = CreateDisbursementRecordedApplication();
-        var disallowedUsers = new[]
-        {
-            application.CreatedById!.Value,
-            application.SubmittedByUserId!.Value,
-            application.EligibilityAssessments.Single().ReviewerUserId,
-            application.Approvals.Single().ApproverUserId,
-            application.Sanction!.SanctionedByUserId,
-            application.DisbursementRecord!.RecordedByUserId
-        };
-        foreach (var disallowedUserId in disallowedUsers)
-        {
-            Assert.Throws<InvalidOperationException>(() => application.RecordRepaymentSchedule(
-                [new LoanApplicationRepaymentInstallmentInput(new DateOnly(2027, 1, 15), 150.25m)],
-                disallowedUserId,
-                DateTimeOffset.UtcNow,
-                "Separate duties."));
-        }
+        var makerId = application.CreatedById!.Value;
+        var schedule = application.RecordRepaymentSchedule(
+            [new LoanApplicationRepaymentInstallmentInput(new DateOnly(2027, 1, 15), 150.25m)],
+            makerId,
+            DateTimeOffset.UtcNow,
+            "Schedule recorded by an existing workflow participant.");
 
-        Assert.Equal(LoanApplicationStatus.DisbursementRecorded, application.Status);
-        Assert.Null(application.RepaymentSchedule);
+        Assert.Equal(LoanApplicationStatus.RepaymentScheduleRecorded, application.Status);
+        Assert.Equal(makerId, schedule.RecordedByUserId);
     }
 
     [Fact]
@@ -926,27 +985,28 @@ public sealed class LoanApplicationTests
 
         var application = CreateScheduledApplication();
         var installment = application.RepaymentSchedule!.Installments.First();
-        var disallowedUsers = new[]
+        Assert.Throws<InvalidOperationException>(() => application.RecordRepaymentEntry(
+            installment.Id,
+            1m,
+            new DateOnly(2027, 1, 15),
+            Guid.NewGuid(),
+            application.RepaymentSchedule.RecordedByUserId,
+            DateTimeOffset.UtcNow,
+            "The schedule recorder cannot record a repayment."));
+        var existingStaffUserId = application.CreatedById!.Value;
+        if (existingStaffUserId == application.RepaymentSchedule.RecordedByUserId)
         {
-            application.CreatedById!.Value,
-            application.SubmittedByUserId!.Value,
-            application.EligibilityAssessments.Single().ReviewerUserId,
-            application.Approvals.Single().ApproverUserId,
-            application.Sanction!.SanctionedByUserId,
-            application.DisbursementRecord!.RecordedByUserId,
-            application.RepaymentSchedule.RecordedByUserId
-        };
-        foreach (var disallowedUserId in disallowedUsers)
-        {
-            Assert.Throws<InvalidOperationException>(() => application.RecordRepaymentEntry(
-                installment.Id,
-                1m,
-                new DateOnly(2027, 1, 15),
-                Guid.NewGuid(),
-                disallowedUserId,
-                DateTimeOffset.UtcNow,
-                "Separate duties."));
+            existingStaffUserId = application.SubmittedByUserId!.Value;
         }
+        var repaymentEntry = application.RecordRepaymentEntry(
+            installment.Id,
+            1m,
+            new DateOnly(2027, 1, 15),
+            Guid.NewGuid(),
+            existingStaffUserId,
+            DateTimeOffset.UtcNow,
+            "An existing workflow participant may record a repayment.");
+        Assert.Equal(existingStaffUserId, repaymentEntry.RecordedByUserId);
         Assert.Throws<InvalidOperationException>(() => application.RecordRepaymentEntry(
             Guid.NewGuid(),
             1m,
@@ -955,7 +1015,7 @@ public sealed class LoanApplicationTests
             Guid.NewGuid(),
             DateTimeOffset.UtcNow,
             "Unknown installment."));
-        Assert.Equal(LoanApplicationStatus.RepaymentScheduleRecorded, application.Status);
+        Assert.Equal(LoanApplicationStatus.RepaymentRecorded, application.Status);
     }
 
     [Fact]
@@ -1016,7 +1076,7 @@ public sealed class LoanApplicationTests
     }
 
     [Fact]
-    public void ConfirmRepaymentEntryReceipt_RejectsPriorWorkflowActorsAndInvalidEvidence()
+    public void ConfirmRepaymentEntryReceipt_AllowsPriorActorsButRejectsInvalidEvidence()
     {
         var application = CreateScheduledApplication();
         var installment = application.RepaymentSchedule!.Installments.First();
@@ -1028,25 +1088,17 @@ public sealed class LoanApplicationTests
             Guid.NewGuid(),
             DateTimeOffset.UtcNow,
             "Tracking entry.");
-        var disallowedUsers = new[]
+        var confirmerId = application.CreatedById!.Value;
+        if (confirmerId == entry.RecordedByUserId)
         {
-            application.CreatedById!.Value,
-            application.SubmittedByUserId!.Value,
-            application.EligibilityAssessments.Single().ReviewerUserId,
-            application.Approvals.Single().ApproverUserId,
-            application.Sanction!.SanctionedByUserId,
-            application.DisbursementRecord!.RecordedByUserId,
-            application.RepaymentSchedule.RecordedByUserId
-        };
-
-        foreach (var disallowedUserId in disallowedUsers)
-        {
-            Assert.Throws<InvalidOperationException>(() => application.ConfirmRepaymentEntryReceipt(
-                entry.Id,
-                disallowedUserId,
-                DateTimeOffset.UtcNow,
-                "Separate duties."));
+            confirmerId = application.SubmittedByUserId!.Value;
         }
+        var confirmation = application.ConfirmRepaymentEntryReceipt(
+            entry.Id,
+            confirmerId,
+            DateTimeOffset.UtcNow,
+            "Prior workflow staff may confirm the receipt.");
+        Assert.Equal(confirmerId, confirmation.ConfirmedByUserId);
 
         Assert.Throws<InvalidOperationException>(() => application.ConfirmRepaymentEntryReceipt(
             entry.Id,
@@ -1059,7 +1111,7 @@ public sealed class LoanApplicationTests
             DateTimeOffset.UtcNow,
             new string('x', 1001)));
         Assert.Equal(LoanApplicationStatus.RepaymentRecorded, application.Status);
-        Assert.Null(entry.ReceiptConfirmation);
+        Assert.NotNull(entry.ReceiptConfirmation);
     }
 
     [Fact]
@@ -1143,7 +1195,7 @@ public sealed class LoanApplicationTests
         var application = CreateScheduledApplication();
         var request = application.RecordRestructuringRequest(
             Guid.NewGuid(),
-            Guid.NewGuid(),
+            application.CreatedById!.Value,
             DateTimeOffset.UtcNow,
             "Request.");
 
@@ -1154,9 +1206,9 @@ public sealed class LoanApplicationTests
             "Missing idempotency key."));
         Assert.Throws<InvalidOperationException>(() => application.RecordRestructuringRequest(
             Guid.NewGuid(),
-            application.CreatedById!.Value,
+            Guid.Empty,
             DateTimeOffset.UtcNow,
-            "Prior workflow actor."));
+            "Missing requester."));
         Assert.Throws<InvalidOperationException>(() => application.RecordRestructuringRequest(
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -1183,6 +1235,57 @@ public sealed class LoanApplicationTests
             DateTimeOffset.UtcNow,
             new string('x', 1001)));
         Assert.Null(request.Assessment);
+    }
+
+    [Fact]
+    public void RestructuringAssessorCanApproveButRequesterCannot()
+    {
+        var application = CreateScheduledApplication();
+        application.LoanAccount = new LoanAccount
+        {
+            OrganizationId = application.OrganizationId,
+            LoanApplicationId = application.Id,
+            CustomerId = application.CustomerId,
+            LoanProductId = application.LoanProductId,
+            CurrencyCode = application.CurrencyCode,
+            AccountReference = "loan-account"
+        };
+        var requesterId = application.CreatedById!.Value;
+        var assessorId = Guid.NewGuid();
+        var request = application.RecordRestructuringRequest(
+            Guid.NewGuid(),
+            requesterId,
+            DateTimeOffset.UtcNow,
+            "Request a revised repayment schedule.");
+        application.AssessRestructuringRequest(
+            request.Id,
+            assessorId,
+            DateTimeOffset.UtcNow,
+            "Assessment completed.");
+
+        Assert.Throws<InvalidOperationException>(() => application.ApproveRestructuringRequest(
+            request.Id,
+            100m,
+            24,
+            new DateOnly(2027, 3, 15),
+            requesterId,
+            DateTimeOffset.UtcNow,
+            "Requester cannot approve."));
+
+        application.ApproveRestructuringRequest(
+            request.Id,
+            100m,
+            24,
+            new DateOnly(2027, 3, 15),
+            assessorId,
+            DateTimeOffset.UtcNow,
+            "Assessor approves the revised schedule.");
+
+        Assert.Equal(LoanApplicationRestructuringStatus.Approved, request.Status);
+        Assert.Equal(assessorId, request.Assessment!.AssessedByUserId);
+        Assert.Equal(assessorId, request.ApprovedByUserId);
+        Assert.Equal(100m, application.LoanAccount.PrincipalOutstanding);
+        Assert.True(application.RepaymentSchedule!.PolicyGenerated);
     }
 
     [Theory]
@@ -1253,7 +1356,8 @@ public sealed class LoanApplicationTests
 
     private static LoanApplicationDisbursementRequest RequestTellerCashDisbursement(
         LoanApplication application,
-        decimal amount)
+        decimal amount,
+        Guid? requesterId = null)
     {
         return application.RequestDisbursement(
             Guid.NewGuid(),
@@ -1264,7 +1368,7 @@ public sealed class LoanApplicationTests
             Guid.NewGuid(),
             null,
             null,
-            Guid.NewGuid(),
+            requesterId ?? Guid.NewGuid(),
             DateTimeOffset.UtcNow,
             "Payout request.");
     }
@@ -1304,12 +1408,12 @@ public sealed class LoanApplicationTests
         return application;
     }
 
-    private static LoanApplication CreateSubmittedApplication()
+    private static LoanApplication CreateSubmittedApplication(Guid? makerAndSubmitter = null)
     {
         var application = new LoanApplication
         {
             OrganizationId = Guid.NewGuid(),
-            CreatedById = Guid.NewGuid(),
+            CreatedById = makerAndSubmitter ?? Guid.NewGuid(),
             LoanProductId = Guid.NewGuid(),
             CustomerId = Guid.NewGuid(),
             RequestedAmount = 250m,
@@ -1318,7 +1422,7 @@ public sealed class LoanApplicationTests
         var policy = CompletePolicyFor(application);
         application.AttachPolicyVersion(policy.Id);
         application.LoanProductPolicyVersion = policy;
-        application.Submit(Guid.NewGuid(), DateTimeOffset.UtcNow);
+        application.Submit(makerAndSubmitter ?? Guid.NewGuid(), DateTimeOffset.UtcNow);
         return application;
     }
 

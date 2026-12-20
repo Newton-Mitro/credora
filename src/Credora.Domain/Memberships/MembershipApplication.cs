@@ -142,10 +142,9 @@ public sealed class MembershipApplication : OrganizationScopedEntity
             throw new InvalidOperationException("A reviewing user is required.");
         }
         if (reviewerUserId == CreatedById ||
-            reviewerUserId == SubmittedByUserId ||
-            reviewerUserId == ReviewedByUserId)
+            reviewerUserId == SubmittedByUserId)
         {
-            throw new InvalidOperationException("The application creator, submitter, or eligibility reviewer cannot make the final decision.");
+            throw new InvalidOperationException("The application creator or submitter cannot make the final decision.");
         }
 
         var normalizedNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();

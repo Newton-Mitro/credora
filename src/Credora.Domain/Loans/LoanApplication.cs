@@ -164,11 +164,10 @@ public sealed class LoanApplication : OrganizationScopedEntity
             throw new InvalidOperationException("An approving user is required.");
         }
         if (approverUserId == CreatedById ||
-            approverUserId == SubmittedByUserId ||
-            EligibilityAssessments.Any(x => x.ReviewerUserId == approverUserId))
+            approverUserId == SubmittedByUserId)
         {
             throw new InvalidOperationException(
-                "The application creator, submitter, or eligibility reviewer cannot decide approval.");
+                "The application creator or submitter cannot decide approval.");
         }
 
         var normalizedNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
@@ -305,12 +304,10 @@ public sealed class LoanApplication : OrganizationScopedEntity
             throw new InvalidOperationException("A sanctioning user is required.");
         }
         if (sanctionedByUserId == CreatedById ||
-            sanctionedByUserId == SubmittedByUserId ||
-            EligibilityAssessments.Any(x => x.ReviewerUserId == sanctionedByUserId) ||
-            Approvals.Any(x => x.ApproverUserId == sanctionedByUserId))
+            sanctionedByUserId == SubmittedByUserId)
         {
             throw new InvalidOperationException(
-                "The application creator, submitter, eligibility reviewer, or approver cannot record the sanction.");
+                "The application creator or submitter cannot record the sanction.");
         }
 
         var normalizedNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
@@ -415,7 +412,7 @@ public sealed class LoanApplication : OrganizationScopedEntity
         {
             throw new InvalidOperationException("Resolve the pending disbursement request before creating another.");
         }
-        EnsureDifferentFromPriorLoanActors(requestedByUserId, "request a disbursement");
+        EnsureStaffUser(requestedByUserId);
 
         var request = new LoanApplicationDisbursementRequest
         {
@@ -459,7 +456,7 @@ public sealed class LoanApplication : OrganizationScopedEntity
         {
             throw new InvalidOperationException("Select a pending disbursement request from this application.");
         }
-        EnsureDifferentFromPriorLoanActors(approverUserId, "approve a disbursement");
+        EnsureStaffUser(approverUserId);
         if (request.RequestedByUserId == approverUserId)
         {
             throw new InvalidOperationException("The staff member who requested the disbursement cannot approve it.");
@@ -507,7 +504,7 @@ public sealed class LoanApplication : OrganizationScopedEntity
         {
             throw new InvalidOperationException("Select a pending disbursement request from this application.");
         }
-        EnsureDifferentFromPriorLoanActors(reviewerUserId, "reject a disbursement");
+        EnsureStaffUser(reviewerUserId);
         request.Reject(reviewerUserId, rejectedAt, reason);
         Revision++;
     }
@@ -530,21 +527,6 @@ public sealed class LoanApplication : OrganizationScopedEntity
         {
             throw new InvalidOperationException("At least one installment is required.");
         }
-        if (recordedByUserId == Guid.Empty)
-        {
-            throw new InvalidOperationException("A recording user is required.");
-        }
-        if (recordedByUserId == CreatedById ||
-            recordedByUserId == SubmittedByUserId ||
-            EligibilityAssessments.Any(x => x.ReviewerUserId == recordedByUserId) ||
-            Approvals.Any(x => x.ApproverUserId == recordedByUserId) ||
-            Sanction?.SanctionedByUserId == recordedByUserId ||
-            DisbursementRecord.RecordedByUserId == recordedByUserId)
-        {
-            throw new InvalidOperationException(
-                "The application creator, submitter, eligibility reviewer, approver, sanctioner, or disbursement recorder cannot record the schedule.");
-        }
-
         var normalizedNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
         if (normalizedNotes is null || normalizedNotes.Length > 1000)
         {
@@ -752,19 +734,9 @@ public sealed class LoanApplication : OrganizationScopedEntity
         {
             throw new InvalidOperationException("A recording user is required.");
         }
-        if (recordedByUserId == CreatedById ||
-            recordedByUserId == SubmittedByUserId ||
-            EligibilityAssessments.Any(x => x.ReviewerUserId == recordedByUserId) ||
-            Approvals.Any(x => x.ApproverUserId == recordedByUserId) ||
-            Sanction?.SanctionedByUserId == recordedByUserId ||
-            DisbursementRecord?.RecordedByUserId == recordedByUserId ||
-            DisbursementRecord?.ApprovedByUserId == recordedByUserId ||
-            DisbursementRequests.Any(x =>
-                x.RequestedByUserId == recordedByUserId || x.ResolvedByUserId == recordedByUserId) ||
-            RepaymentSchedule.RecordedByUserId == recordedByUserId)
+        if (RepaymentSchedule.RecordedByUserId == recordedByUserId)
         {
-            throw new InvalidOperationException(
-                "The application creator, submitter, eligibility reviewer, approver, sanctioner, disbursement recorder, or schedule recorder cannot record a repayment.");
+            throw new InvalidOperationException("The schedule recorder cannot record a repayment against that schedule.");
         }
 
         var entry = new LoanApplicationRepaymentEntry
@@ -832,17 +804,9 @@ public sealed class LoanApplication : OrganizationScopedEntity
             throw new InvalidOperationException("This repayment entry already has a receipt confirmation.");
         }
 
-        if (confirmedByUserId == CreatedById ||
-            confirmedByUserId == SubmittedByUserId ||
-            EligibilityAssessments.Any(x => x.ReviewerUserId == confirmedByUserId) ||
-            Approvals.Any(x => x.ApproverUserId == confirmedByUserId) ||
-            Sanction?.SanctionedByUserId == confirmedByUserId ||
-            DisbursementRecord?.RecordedByUserId == confirmedByUserId ||
-            RepaymentSchedule.RecordedByUserId == confirmedByUserId ||
-            entry.RecordedByUserId == confirmedByUserId)
+        if (entry.RecordedByUserId == confirmedByUserId)
         {
-            throw new InvalidOperationException(
-                "The application creator, submitter, eligibility reviewer, approver, sanctioner, disbursement recorder, schedule recorder, or repayment-entry recorder cannot confirm this receipt.");
+            throw new InvalidOperationException("The repayment-entry recorder cannot confirm its receipt.");
         }
 
         var confirmation = new LoanApplicationRepaymentReceiptConfirmation
@@ -906,12 +870,9 @@ public sealed class LoanApplication : OrganizationScopedEntity
             }
             throw new InvalidOperationException("This reversal key was already used with different details.");
         }
-        if (requestedByUserId == Guid.Empty ||
-            requestedByUserId == entry.RecordedByUserId ||
-            requestedByUserId == entry.ReceiptConfirmation.ConfirmedByUserId)
+        if (requestedByUserId == Guid.Empty)
         {
-            throw new InvalidOperationException(
-                "The reversal requester must be separate from the repayment recorder and receipt confirmer.");
+            throw new InvalidOperationException("A reversal requester is required.");
         }
 
         var reversal = new LoanApplicationRepaymentReversal
@@ -951,7 +912,6 @@ public sealed class LoanApplication : OrganizationScopedEntity
         {
             throw new InvalidOperationException("The reversal approver must be separate from the requester.");
         }
-        EnsureDifferentFromPriorLoanActors(approvedByUserId, "approve a repayment reversal");
 
         var entry = RepaymentSchedule?.Installments
             .SelectMany(x => x.RepaymentEntries)
@@ -1059,7 +1019,6 @@ public sealed class LoanApplication : OrganizationScopedEntity
         {
             throw new InvalidOperationException("The charge reversal approver must be separate from the requester.");
         }
-        EnsureDifferentFromPriorLoanActors(approvedByUserId, "approve a charge reversal");
 
         reversal.Status = LoanChargeReversalStatus.Approved;
         reversal.ApprovedByUserId = approvedByUserId;
@@ -1095,7 +1054,7 @@ public sealed class LoanApplication : OrganizationScopedEntity
 
             throw new InvalidOperationException("This restructuring request key was already used with different details.");
         }
-        EnsureDifferentFromPriorLoanActors(requestedByUserId, "record a restructuring request");
+        EnsureStaffUser(requestedByUserId);
 
         var request = new LoanApplicationRestructuringRequest
         {
@@ -1143,7 +1102,7 @@ public sealed class LoanApplication : OrganizationScopedEntity
         {
             throw new InvalidOperationException("The staff member who recorded the request cannot assess it.");
         }
-        EnsureDifferentFromPriorLoanActors(assessedByUserId, "assess a restructuring request");
+        EnsureStaffUser(assessedByUserId);
 
         var assessment = new LoanApplicationRestructuringAssessment
         {
@@ -1284,7 +1243,6 @@ public sealed class LoanApplication : OrganizationScopedEntity
         {
             throw new InvalidOperationException("The approver must be separate from the requester.");
         }
-        EnsureDifferentFromPriorLoanActors(approvedByUserId, "approve a lifecycle action");
         var normalizedNotes = NormalizeRequiredLoanNotes(
             approvalNotes,
             "Lifecycle action approval notes");
@@ -1314,7 +1272,6 @@ public sealed class LoanApplication : OrganizationScopedEntity
         {
             throw new InvalidOperationException("The rejector must be separate from the requester.");
         }
-        EnsureDifferentFromPriorLoanActors(rejectedByUserId, "reject a lifecycle action");
         action.Status = LoanAccountLifecycleActionStatus.Rejected;
         action.RejectedByUserId = rejectedByUserId;
         action.RejectedAt = rejectedAt;
@@ -1357,12 +1314,10 @@ public sealed class LoanApplication : OrganizationScopedEntity
         {
             throw new InvalidOperationException("An approval user is required.");
         }
-        if (approvedByUserId == request.RequestedByUserId ||
-            approvedByUserId == request.Assessment.AssessedByUserId)
+        if (approvedByUserId == request.RequestedByUserId)
         {
-            throw new InvalidOperationException("The restructuring approver must be separate from the requester and assessor.");
+            throw new InvalidOperationException("The restructuring approver must be separate from the requester.");
         }
-        EnsureDifferentFromPriorLoanActors(approvedByUserId, "approve a restructuring request");
         if (replacementPrincipalAmount <= 0 ||
             decimal.Round(replacementPrincipalAmount, 4) != replacementPrincipalAmount ||
             replacementPrincipalAmount > DisbursementRecord?.Amount)
@@ -1416,28 +1371,11 @@ public sealed class LoanApplication : OrganizationScopedEntity
         }
     }
 
-    private void EnsureDifferentFromPriorLoanActors(Guid userId, string action)
+    private static void EnsureStaffUser(Guid userId)
     {
         if (userId == Guid.Empty)
         {
             throw new InvalidOperationException("A staff user is required.");
-        }
-        if (userId == CreatedById ||
-            userId == SubmittedByUserId ||
-            EligibilityAssessments.Any(x => x.ReviewerUserId == userId) ||
-            Approvals.Any(x => x.ApproverUserId == userId) ||
-            Sanction?.SanctionedByUserId == userId ||
-            DisbursementRecord?.RecordedByUserId == userId ||
-            DisbursementRecord?.ApprovedByUserId == userId ||
-            DisbursementRequests.Any(x =>
-                x.RequestedByUserId == userId || x.ResolvedByUserId == userId) ||
-            RepaymentSchedule?.RecordedByUserId == userId ||
-            RepaymentSchedule?.Installments
-                .SelectMany(x => x.RepaymentEntries)
-                .Any(x => x.RecordedByUserId == userId || x.ReceiptConfirmation?.ConfirmedByUserId == userId) == true)
-        {
-            throw new InvalidOperationException(
-                $"Prior application workflow staff cannot {action}.");
         }
     }
 

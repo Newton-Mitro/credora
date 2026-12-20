@@ -65,8 +65,7 @@ public sealed class MembersController(
                 on member.OrganizationId equals organizationRecord.Id
             where member.Id == id &&
                   member.OrganizationId == organization.OrganizationId.Value &&
-                  member.Status == MemberStatus.Active &&
-                  organizationRecord.Status == OrganizationStatus.Active
+                  member.Status == MemberStatus.Active
             select new
             {
                 member.MemberNumber,

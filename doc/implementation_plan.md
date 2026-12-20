@@ -397,16 +397,18 @@ information required assessment with required notes, reviewer attribution, and
 append-only history. The creator and submitter cannot assess; a request for
 more information may be reassessed. No KYC or lending eligibility criteria are
 automated. Eligible applications can receive one manual approve/decline
-decision with required notes from a separate approver; the creator, submitter,
-and eligibility reviewers cannot decide. After approval, a separate sanctioner
-can record one manually entered positive amount up to the requested amount, in
-the application currency, with required notes. The creator, submitter,
-eligibility reviewers, and approver cannot sanction. The sanctioner now
-records an approved term alongside the amount, bounded by the application's
-immutable effective loan-product policy version. Sanctioning is blocked until
-every policy field required for sanctioning is explicitly configured; missing
-values are not treated as defaults. Policy-based processing fees and
-amortization schedules are generated atomically after payout approval. After
+decision with required notes from a separate approver; the creator and submitter
+cannot decide. The eligibility reviewer may also make the final decision,
+allowing one checker to complete both review stages. After approval, an
+authorized staff member can record one manually entered positive amount up to
+the requested amount, in the application currency, with required notes. The
+creator and submitter cannot sanction; a prior eligibility reviewer or
+approver may do so. The sanctioner records an approved term alongside the
+amount, bounded by the application's immutable effective loan-product policy
+version. Sanctioning is blocked until every policy field required for
+sanctioning is explicitly configured; missing values are not treated as
+defaults. Policy-based processing fees and amortization schedules are
+generated atomically after payout approval. After
 sanction, a staff member can request
 payout through their own open teller session or a manually executed bank
 transfer with a reference and date. Teller cash is reserved while the request
@@ -426,16 +428,17 @@ a due date; the action is idempotent and posts debit receivable/credit
 interest-income journal lines in an open accounting period. Legacy
 tracking-only disbursement entries are not backfilled to the ledger or
 subledger. The schema migrations for payout, account creation, and sanction
-terms are applied to the local database. After a posted disbursement, a separate staff member can record
-one immutable principal-only schedule with chronological due dates and positive
-installments totaling exactly the recorded amount. This does not calculate
-interest or fees, collect payments, or post to the ledger. Separate staff can
-record multiple partial repayment entries against a scheduled installment,
-capped at its remaining principal. Entries require payment dates and notes, are
-idempotent on retry, and do not confirm receipt, collect or post funds, apply
-interest or fees. Another separately authorized staff member can append a
-receipt confirmation with evidence notes to a tracking entry; the entry
-recorder and prior application workflow actors cannot confirm it. Unconfirmed
+terms are applied to the local database. After a posted disbursement, authorized
+staff can record one immutable principal-only schedule with chronological due
+dates and positive installments totaling exactly the recorded amount. The
+schedule recorder cannot record repayment entries against it. This does not
+calculate interest or fees, collect payments, or post to the ledger. Authorized
+staff can record multiple partial repayment entries against a scheduled
+installment, capped at its remaining principal. Entries require payment dates
+and notes, are idempotent on retry, and do not confirm receipt, collect or post
+funds, apply interest or fees. Another staff member must append a receipt
+confirmation with evidence notes to a tracking entry; the entry recorder cannot
+confirm it, while earlier loan workflow participants may. Unconfirmed
 entries do not reduce confirmed principal. An installment becomes overdue on
 the calendar day after its due date when confirmed receipts do not cover its
 scheduled principal (zero-day grace period, compared with the staff portal's
@@ -448,11 +451,12 @@ eligible and before its approval decision. Capture is information-only and
 does not verify guarantees, valuations, ownership, eligibility, enforceability,
 or security rights.
 Restructuring requests can be recorded after a repayment schedule exists,
-and a separate staff member can append an assessment. Assessed requests can
-then be approved independently with a replacement principal, term, effective
-date, and notes. Approval updates the sanction and servicing principal and
-replaces the schedule with a policy-generated schedule while retaining request,
-assessment, and approval history.
+and a staff member other than the requester can append an assessment. An
+assessed request can then be approved by a staff member other than the requester;
+the assessor may also approve it. Approval records a replacement principal,
+term, effective date, and notes, updates the sanction and servicing principal,
+and replaces the schedule with a policy-generated schedule while retaining
+request, assessment, and approval history.
 
 **Loan lifecycle still outstanding:**
 

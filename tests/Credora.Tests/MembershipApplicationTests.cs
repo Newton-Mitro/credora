@@ -89,7 +89,7 @@ public sealed class MembershipApplicationTests
     }
 
     [Fact]
-    public void FinalApproval_RequiresAnApprovedSubscriptionAndDifferentReviewer()
+    public void FinalApproval_AllowsEligibilityReviewerButNotApplicationMaker()
     {
         var application = EligibleApplication(out var creatorId, out var submitterId, out var eligibilityReviewerId);
 
@@ -109,28 +109,30 @@ public sealed class MembershipApplicationTests
                 Guid.NewGuid(),
                 DateTimeOffset.UtcNow,
                 null));
-        Assert.Throws<InvalidOperationException>(() =>
-            application.RecordFinalDecision(
-                MembershipApplicationDecision.Approved,
-                hasApprovedSubscription: true,
-                hasPendingSubscription: false,
-                eligibilityReviewerId,
-                DateTimeOffset.UtcNow,
-                null));
+        foreach (var makerId in new[] { creatorId, submitterId })
+        {
+            Assert.Throws<InvalidOperationException>(() =>
+                application.RecordFinalDecision(
+                    MembershipApplicationDecision.Approved,
+                    hasApprovedSubscription: true,
+                    hasPendingSubscription: false,
+                    makerId,
+                    DateTimeOffset.UtcNow,
+                    null));
+        }
 
-        var finalReviewerId = Guid.NewGuid();
         application.RecordFinalDecision(
             MembershipApplicationDecision.Approved,
             hasApprovedSubscription: true,
             hasPendingSubscription: false,
-            finalReviewerId,
+            eligibilityReviewerId,
             DateTimeOffset.UtcNow,
             "Final approval.");
 
-        Assert.NotEqual(creatorId, finalReviewerId);
-        Assert.NotEqual(submitterId, finalReviewerId);
+        Assert.NotEqual(creatorId, eligibilityReviewerId);
+        Assert.NotEqual(submitterId, eligibilityReviewerId);
         Assert.Equal(MembershipApplicationStatus.Approved, application.Status);
-        Assert.Equal(finalReviewerId, application.FinalReviewedByUserId);
+        Assert.Equal(eligibilityReviewerId, application.FinalReviewedByUserId);
     }
 
     [Fact]
