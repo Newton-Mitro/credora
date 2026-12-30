@@ -103,20 +103,8 @@ public sealed class MembershipApplication : OrganizationScopedEntity
         Revision++;
     }
 
-    public void RecordShareSubscriptionChange()
-    {
-        if (Status != MembershipApplicationStatus.Eligible)
-        {
-            throw new InvalidOperationException("Share subscriptions can only be recorded for an eligible application.");
-        }
-
-        Revision++;
-    }
-
     public void RecordFinalDecision(
         MembershipApplicationDecision decision,
-        bool hasApprovedSubscription,
-        bool hasPendingSubscription,
         Guid reviewerUserId,
         DateTimeOffset reviewedAt,
         string? notes)
@@ -128,14 +116,6 @@ public sealed class MembershipApplication : OrganizationScopedEntity
         if (!Enum.IsDefined(decision))
         {
             throw new InvalidOperationException("The final membership decision is invalid.");
-        }
-        if (decision == MembershipApplicationDecision.Approved && !hasApprovedSubscription)
-        {
-            throw new InvalidOperationException("An approved share subscription is required before final membership approval.");
-        }
-        if (hasPendingSubscription)
-        {
-            throw new InvalidOperationException("All share subscription requests must be decided before final membership approval.");
         }
         if (reviewerUserId == Guid.Empty)
         {

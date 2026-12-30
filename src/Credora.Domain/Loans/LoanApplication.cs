@@ -269,6 +269,79 @@ public sealed class LoanApplication : OrganizationScopedEntity
         return collateral;
     }
 
+    public LoanApplicationCollateral AddAccountCollateral(
+        LoanApplicationCollateralSource source,
+        Guid accountId,
+        decimal pledgedAmount,
+        string? currencyCode,
+        string? accountReference,
+        string? notes)
+    {
+        EnsureEligibleForSecurityCapture();
+        if (source is not (LoanApplicationCollateralSource.ShareAccount or
+            LoanApplicationCollateralSource.DepositAccount))
+        {
+            throw new InvalidOperationException("Select a share or deposit account as collateral.");
+        }
+        if (accountId == Guid.Empty)
+        {
+            throw new InvalidOperationException("A collateral account is required.");
+        }
+        if (pledgedAmount <= 0 ||
+            pledgedAmount > 99_999_999_999_999.9999m ||
+            decimal.Round(pledgedAmount, 4) != pledgedAmount)
+        {
+            throw new InvalidOperationException("The pledged amount must be positive and have at most four decimal places.");
+        }
+        if (string.IsNullOrWhiteSpace(currencyCode) || currencyCode.Trim().Length != 3)
+        {
+            throw new InvalidOperationException("The collateral account must have a three-character currency code.");
+        }
+        if (string.IsNullOrWhiteSpace(accountReference) || accountReference.Trim().Length > 1000)
+        {
+            throw new InvalidOperationException("A collateral account reference is required.");
+        }
+        var normalizedNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        if (normalizedNotes?.Length > 1000)
+        {
+            throw new InvalidOperationException("Collateral notes cannot exceed 1000 characters.");
+        }
+
+        var collateral = new LoanApplicationCollateral
+        {
+            OrganizationId = OrganizationId,
+            LoanApplicationId = Id,
+            OwnerCustomerId = CustomerId,
+            Source = source,
+            ShareAccountId = source == LoanApplicationCollateralSource.ShareAccount ? accountId : null,
+            DepositAccountId = source == LoanApplicationCollateralSource.DepositAccount ? accountId : null,
+            PledgedAmount = pledgedAmount,
+            PledgedCurrencyCode = currencyCode.Trim().ToUpperInvariant(),
+            Type = source == LoanApplicationCollateralSource.ShareAccount ? "Share account" : "Deposit account",
+            Description = accountReference.Trim(),
+            Notes = normalizedNotes
+        };
+        Collateral.Add(collateral);
+        Revision++;
+        return collateral;
+    }
+
+    public void ReleaseCollateral(
+        Guid collateralId,
+        Guid releasedByUserId,
+        DateTimeOffset releasedAt,
+        string? notes)
+    {
+        var collateral = Collateral.SingleOrDefault(x => x.Id == collateralId);
+        if (collateral is null)
+        {
+            throw new InvalidOperationException("The collateral record was not found on this application.");
+        }
+
+        collateral.Release(releasedByUserId, releasedAt, notes);
+        Revision++;
+    }
+
     public LoanApplicationSanction RecordSanction(
         decimal sanctionedAmount,
         int termMonths,

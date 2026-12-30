@@ -24,6 +24,7 @@ public sealed class DepositAccountsController(
     [Authorize(Policy = PermissionCodes.DepositAccountAccess)]
     public async Task<ActionResult<PagedResponse<DepositAccountResponse>>> GetPaged(
         [FromQuery] PaginationQuery pagination,
+        [FromQuery] Guid? customerId,
         CancellationToken cancellationToken)
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
@@ -34,6 +35,10 @@ public sealed class DepositAccountsController(
             .Include(x => x.Product)
             .Include(x => x.OpeningDecision)
             .AsQueryable();
+        if (customerId.HasValue)
+        {
+            query = query.Where(account => account.CustomerId == customerId.Value);
+        }
         var search = pagination.Search?.Trim().ToLowerInvariant();
         if (!string.IsNullOrEmpty(search))
         {

@@ -4,14 +4,18 @@ using Credora.Api.Branches;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
 using Credora.Domain.Accounting;
+using Credora.Domain.Customers;
 using Credora.Domain.Deposits;
 using Credora.Domain.Loans;
+using Credora.Domain.Memberships;
+using Credora.Domain.Shares;
 using Credora.Domain.Organizations;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace Credora.Api.Controllers;
@@ -21,7 +25,8 @@ namespace Credora.Api.Controllers;
 public sealed class LoanApplicationsController(
     CredoraDbContext db,
     IOrganizationContext organization,
-    ICurrentActorContext actor) : ControllerBase
+    ICurrentActorContext actor,
+    ILogger<LoanApplicationsController> logger) : ControllerBase
 {
     [HttpGet]
     [Authorize(Policy = PermissionCodes.LoanApplicationRead)]
@@ -63,12 +68,17 @@ public sealed class LoanApplicationsController(
     [Authorize(Policy = PermissionCodes.LoanApplicationRead)]
     public async Task<ActionResult<PagedResponse<LoanApplicationResponse>>> GetPaged(
         [FromQuery] PaginationQuery pagination,
+        [FromQuery] Guid? customerId,
         CancellationToken cancellationToken)
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
         if (!pagination.IsValid) return BadRequest(PaginationQuery.InvalidMessage);
 
         var query = db.LoanApplications.AsNoTracking();
+        if (customerId.HasValue)
+        {
+            query = query.Where(application => application.CustomerId == customerId.Value);
+        }
         var totalCount = await query.CountAsync(cancellationToken);
         var applications = await query.AsSplitQuery()
             .Include(x => x.EligibilityAssessments)
@@ -2480,13 +2490,15 @@ public sealed class LoanApplicationsController(
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (application is null) return NotFound();
 
+        var expectedRevision = application.Revision;
         try
         {
-            application.AssessEligibility(
+            var assessment = application.AssessEligibility(
                 decision,
                 actor.UserId.Value,
                 DateTimeOffset.UtcNow,
                 request.Notes);
+            db.LoanEligibilityAssessments.Add(assessment);
         }
         catch (InvalidOperationException exception)
         {
@@ -2497,9 +2509,25 @@ public sealed class LoanApplicationsController(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException exception)
         {
-            return Conflict("The application was assessed by another reviewer. Reload the application.");
+            var databaseValues = await db.Entry(application).GetDatabaseValuesAsync(cancellationToken);
+            var databaseRevision = databaseValues?.GetValue<int>(nameof(LoanApplication.Revision));
+            var databaseStatus = databaseValues?.GetValue<LoanApplicationStatus>(nameof(LoanApplication.Status));
+            var conflictingEntities = string.Join(
+                ", ",
+                exception.Entries.Select(entry => entry.Metadata.ClrType.Name));
+            logger.LogWarning(
+                exception,
+                "Could not save eligibility assessment for application {ApplicationId} in organization {OrganizationId} by reviewer {ReviewerId}. Expected revision {ExpectedRevision}; database revision {DatabaseRevision}; database status {DatabaseStatus}; conflicting entities: {ConflictingEntities}.",
+                id,
+                organization.OrganizationId,
+                actor.UserId,
+                expectedRevision,
+                databaseRevision,
+                databaseStatus,
+                conflictingEntities);
+            return Conflict("The application changed while the assessment was being saved. No assessment was recorded. Reload and retry.");
         }
 
         return Ok(ToResponse(application));
@@ -2534,11 +2562,12 @@ public sealed class LoanApplicationsController(
 
         try
         {
-            application.RecordApprovalDecision(
+            var approval = application.RecordApprovalDecision(
                 decision,
                 actor.UserId.Value,
                 DateTimeOffset.UtcNow,
                 request.Notes);
+            db.LoanApplicationApprovals.Add(approval);
         }
         catch (InvalidOperationException exception)
         {
@@ -2576,7 +2605,11 @@ public sealed class LoanApplicationsController(
 
         try
         {
-            application.AddGuarantor(request.GuarantorCustomerId, request.Relationship, request.Notes);
+            var guarantor = application.AddGuarantor(
+                request.GuarantorCustomerId,
+                request.Relationship,
+                request.Notes);
+            db.LoanApplicationGuarantors.Add(guarantor);
         }
         catch (InvalidOperationException exception)
         {
@@ -2595,6 +2628,20 @@ public sealed class LoanApplicationsController(
         return Ok(ToResponse(application));
     }
 
+    [HttpGet("{id:guid}/collateral-options")]
+    [Authorize(Policy = PermissionCodes.LoanApplicationSecurityCaptureAccess)]
+    public async Task<ActionResult<LoanApplicationCollateralOptionsResponse>> GetCollateralOptions(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        var application = await db.LoanApplications
+            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (application is null) return NotFound();
+
+        return Ok(await GetCollateralOptionsAsync(application, cancellationToken));
+    }
+
     [HttpPost("{id:guid}/collateral")]
     [Authorize(Policy = PermissionCodes.LoanApplicationSecurityCaptureAccess)]
     public async Task<ActionResult<LoanApplicationResponse>> AddCollateral(
@@ -2604,38 +2651,148 @@ public sealed class LoanApplicationsController(
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
         if (!actor.UserId.HasValue) return Unauthorized();
-        if (request.OwnerCustomerId.HasValue &&
-            !await db.Customers.AnyAsync(x => x.Id == request.OwnerCustomerId.Value, cancellationToken))
+        if (!Enum.IsDefined(request.Source)) return BadRequest("Select a valid collateral source.");
+        if (request.Source == LoanApplicationCollateralSource.Other &&
+            (request.ShareAccountId.HasValue || request.DepositAccountId.HasValue || request.PledgedAmount.HasValue))
         {
-            return NotFound("Collateral owner customer was not found in the active organization.");
+            return BadRequest("Manual collateral cannot include account or pledged amount fields.");
+        }
+        if (request.Source != LoanApplicationCollateralSource.Other &&
+            (!request.PledgedAmount.HasValue || !IsValidAmount(request.PledgedAmount.Value)))
+        {
+            return BadRequest("Enter a positive pledged amount with at most four decimal places.");
+        }
+        if (request.Source == LoanApplicationCollateralSource.ShareAccount &&
+            (!request.ShareAccountId.HasValue || request.DepositAccountId.HasValue))
+        {
+            return BadRequest("Select exactly one share account.");
+        }
+        if (request.Source == LoanApplicationCollateralSource.DepositAccount &&
+            (!request.DepositAccountId.HasValue || request.ShareAccountId.HasValue))
+        {
+            return BadRequest("Select exactly one deposit account.");
+        }
+        if (request.Source == LoanApplicationCollateralSource.Other &&
+            request.OwnerCustomerId == Guid.Empty)
+        {
+            return BadRequest("Select a valid collateral owner.");
         }
 
-        var application = await LoadSecurityCaptureApplication(id, cancellationToken);
-        if (application is null) return NotFound();
-
+        await using var transaction = await BeginSerializableTransactionAsync(cancellationToken);
         try
         {
-            application.AddCollateral(
-                request.Type,
-                request.Description,
-                request.OwnerCustomerId,
-                request.Notes);
+            var application = await LoadSecurityCaptureApplication(id, cancellationToken);
+            if (application is null) return NotFound();
+
+            LoanApplicationCollateral collateral;
+            if (request.Source == LoanApplicationCollateralSource.Other)
+            {
+                if (request.OwnerCustomerId.HasValue &&
+                    !await db.Customers.AnyAsync(x => x.Id == request.OwnerCustomerId.Value, cancellationToken))
+                {
+                    return NotFound("Collateral owner customer was not found in the active organization.");
+                }
+
+                collateral = application.AddCollateral(
+                    request.Type,
+                    request.Description,
+                    request.OwnerCustomerId,
+                    request.Notes);
+            }
+            else
+            {
+                if (request.OwnerCustomerId.HasValue && request.OwnerCustomerId != application.CustomerId)
+                {
+                    return BadRequest("Account-backed collateral must be owned by the loan applicant.");
+                }
+
+                var selectedAccount =
+                    await GetSelectedCollateralAccountAsync(application, request, cancellationToken);
+                if (selectedAccount is null) return NotFound("The selected collateral account was not found for the loan applicant.");
+                if (!string.Equals(selectedAccount.CurrencyCode, application.CurrencyCode, StringComparison.Ordinal))
+                {
+                    return Conflict("The collateral account currency must match the loan application currency.");
+                }
+                if (request.PledgedAmount!.Value > selectedAccount.AvailableAmount)
+                {
+                    return Conflict("The pledged amount exceeds the account value available after existing holds and withdrawals.");
+                }
+
+                var accountId = request.Source == LoanApplicationCollateralSource.ShareAccount
+                    ? request.ShareAccountId!.Value
+                    : request.DepositAccountId!.Value;
+                collateral = application.AddAccountCollateral(
+                    request.Source,
+                    accountId,
+                    request.PledgedAmount.Value,
+                    selectedAccount.CurrencyCode,
+                    selectedAccount.AccountReference,
+                    request.Notes);
+            }
+
+            db.LoanApplicationCollateral.Add(collateral);
+            await db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+            return Ok(ToResponse(application));
         }
         catch (InvalidOperationException exception)
         {
             return Conflict(exception.Message);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The application or collateral account changed while the hold was being recorded. Reload and retry.");
+        }
+        catch (Exception exception) when (IsSerializationFailure(exception))
+        {
+            return Conflict("The collateral account balance changed concurrently. Refresh the available amount and retry.");
+        }
+    }
 
+    [HttpPost("{id:guid}/collateral/{collateralId:guid}/release")]
+    [Authorize(Policy = PermissionCodes.LoanApplicationSecurityCaptureAccess)]
+    public async Task<ActionResult<LoanApplicationResponse>> ReleaseCollateral(
+        Guid id,
+        Guid collateralId,
+        ReleaseLoanApplicationCollateralRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
+        if (!actor.UserId.HasValue) return Unauthorized();
+        if (string.IsNullOrWhiteSpace(request.Notes) || request.Notes.Trim().Length > 1000)
+        {
+            return BadRequest("Release notes are required and cannot exceed 1000 characters.");
+        }
+
+        await using var transaction = await BeginSerializableTransactionAsync(cancellationToken);
         try
         {
+            var application = await db.LoanApplications
+                .Include(x => x.Collateral)
+                .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+            if (application is null) return NotFound();
+
+            application.ReleaseCollateral(
+                collateralId,
+                actor.UserId.Value,
+                DateTimeOffset.UtcNow,
+                request.Notes);
             await db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+            return Ok(ToResponse(application));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(exception.Message);
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Conflict("The application changed while collateral was being recorded. Reload and try again.");
+            return Conflict("The collateral hold changed while it was being released. Reload and retry.");
         }
-
-        return Ok(ToResponse(application));
+        catch (Exception exception) when (IsSerializationFailure(exception))
+        {
+            return Conflict("The collateral hold changed concurrently. Reload and retry.");
+        }
     }
 
     [HttpPost("{id:guid}/sanctions")]
@@ -2702,6 +2859,241 @@ public sealed class LoanApplicationsController(
         return Ok(ToResponse(application));
     }
 
+    private async Task<LoanApplicationCollateralOptionsResponse> GetCollateralOptionsAsync(
+        LoanApplication application,
+        CancellationToken cancellationToken)
+    {
+        var shareAccounts = await db.ShareAccounts.AsNoTracking()
+            .Where(account =>
+                account.Member!.CustomerId == application.CustomerId &&
+                account.Member.Status == MemberStatus.Active &&
+                account.Member.Customer!.Status == CustomerStatus.Verified &&
+                account.CurrencyCode == application.CurrencyCode)
+            .Select(account => new
+            {
+                account.Id,
+                account.AccountReference,
+                account.CurrencyCode,
+                ProductName = account.ShareProduct!.Name
+            })
+            .OrderBy(account => account.AccountReference)
+            .ToListAsync(cancellationToken);
+        var shareAccountIds = shareAccounts.Select(account => account.Id).ToArray();
+        var shareValues = await db.SharePurchaseTransactions
+            .Where(transaction =>
+                shareAccountIds.Contains(transaction.ShareAccountId) &&
+                transaction.Status == SharePurchaseStatus.Posted)
+            .GroupBy(transaction => transaction.ShareAccountId)
+            .Select(group => new { AccountId = group.Key, Value = group.Sum(transaction => transaction.Amount) })
+            .ToDictionaryAsync(row => row.AccountId, row => row.Value, cancellationToken);
+        var shareHolds = await db.LoanApplicationCollateral
+            .Where(collateral => collateral.ShareAccountId.HasValue && collateral.ReleasedAt == null)
+            .GroupBy(collateral => collateral.ShareAccountId!.Value)
+            .Select(group => new
+            {
+                AccountId = group.Key,
+                Amount = group.Sum(collateral => collateral.PledgedAmount ?? 0m)
+            })
+            .ToDictionaryAsync(row => row.AccountId, row => row.Amount, cancellationToken);
+        var shareOptions = shareAccounts
+            .Select(account =>
+            {
+                var currentValue = shareValues.GetValueOrDefault(account.Id);
+                var pledged = shareHolds.GetValueOrDefault(account.Id);
+                return new LoanCollateralAccountOptionResponse(
+                    account.Id,
+                    account.AccountReference,
+                    account.ProductName,
+                    account.CurrencyCode,
+                    currentValue,
+                    pledged,
+                    Math.Max(0m, currentValue - pledged));
+            })
+            .ToList();
+
+        var depositAccounts = await db.DepositAccounts.AsNoTracking()
+            .Where(account =>
+                account.CustomerId == application.CustomerId &&
+                account.Status == DepositAccountStatus.Active &&
+                account.Customer.Status == CustomerStatus.Verified &&
+                account.CurrencyCode == application.CurrencyCode)
+            .Select(account => new
+            {
+                account.Id,
+                account.AccountReference,
+                account.CurrencyCode,
+                account.OpeningBalance,
+                MinimumBalance = account.PolicyVersion.MinimumBalance ?? 0m,
+                ProductName = account.Product.Name
+            })
+            .OrderBy(account => account.AccountReference)
+            .ToListAsync(cancellationToken);
+        var depositAccountIds = depositAccounts.Select(account => account.Id).ToArray();
+        var depositBalanceChanges = await db.DepositCashTransactions
+            .Where(transaction =>
+                depositAccountIds.Contains(transaction.DepositAccountId) &&
+                transaction.Status == DepositCashTransactionStatus.Posted)
+            .GroupBy(transaction => transaction.DepositAccountId)
+            .Select(group => new
+            {
+                AccountId = group.Key,
+                BalanceChange = group.Sum(transaction =>
+                    transaction.Type == DepositCashTransactionType.Deposit
+                        ? transaction.Amount
+                        : -transaction.Amount)
+            })
+            .ToDictionaryAsync(row => row.AccountId, row => row.BalanceChange, cancellationToken);
+        var pendingDepositWithdrawals = await db.DepositCashTransactions
+            .Where(transaction =>
+                depositAccountIds.Contains(transaction.DepositAccountId) &&
+                transaction.Type == DepositCashTransactionType.Withdrawal &&
+                transaction.Status == DepositCashTransactionStatus.PendingApproval)
+            .GroupBy(transaction => transaction.DepositAccountId)
+            .Select(group => new { AccountId = group.Key, Amount = group.Sum(transaction => transaction.Amount) })
+            .ToDictionaryAsync(row => row.AccountId, row => row.Amount, cancellationToken);
+        var depositHolds = await db.LoanApplicationCollateral
+            .Where(collateral => collateral.DepositAccountId.HasValue && collateral.ReleasedAt == null)
+            .GroupBy(collateral => collateral.DepositAccountId!.Value)
+            .Select(group => new
+            {
+                AccountId = group.Key,
+                Amount = group.Sum(collateral => collateral.PledgedAmount ?? 0m)
+            })
+            .ToDictionaryAsync(row => row.AccountId, row => row.Amount, cancellationToken);
+        var depositOptions = depositAccounts
+            .Select(account =>
+            {
+                var currentValue = account.OpeningBalance + depositBalanceChanges.GetValueOrDefault(account.Id);
+                var pledged = depositHolds.GetValueOrDefault(account.Id);
+                var pendingWithdrawals = pendingDepositWithdrawals.GetValueOrDefault(account.Id);
+                var available = Math.Max(
+                    0m,
+                    currentValue - pledged - pendingWithdrawals - account.MinimumBalance);
+                return new LoanCollateralAccountOptionResponse(
+                    account.Id,
+                    account.AccountReference,
+                    account.ProductName,
+                    account.CurrencyCode,
+                    currentValue,
+                    pledged,
+                    available);
+            })
+            .ToList();
+
+        return new LoanApplicationCollateralOptionsResponse(shareOptions, depositOptions);
+    }
+
+    private async Task<SelectedCollateralAccount?> GetSelectedCollateralAccountAsync(
+        LoanApplication application,
+        LoanApplicationCollateralRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request.Source == LoanApplicationCollateralSource.ShareAccount)
+        {
+            var account = await db.ShareAccounts
+                .Include(x => x.Member)
+                    .ThenInclude(x => x!.Customer)
+                .Include(x => x.ShareProduct)
+                .SingleOrDefaultAsync(
+                    x => x.Id == request.ShareAccountId!.Value &&
+                         x.Member!.CustomerId == application.CustomerId,
+                    cancellationToken);
+            if (account is null) return null;
+            if (account.Member!.Status != MemberStatus.Active ||
+                account.Member.Customer!.Status != CustomerStatus.Verified)
+            {
+                throw new InvalidOperationException("The applicant must have an active share account and verified customer profile.");
+            }
+
+            var currentValue = await db.SharePurchaseTransactions
+                .Where(transaction =>
+                    transaction.ShareAccountId == account.Id &&
+                    transaction.Status == SharePurchaseStatus.Posted)
+                .SumAsync(transaction => (decimal?)transaction.Amount, cancellationToken) ?? 0m;
+            var alreadyPledged = await GetActiveShareCollateralAmountAsync(account.Id, cancellationToken);
+            return new SelectedCollateralAccount(
+                account.CurrencyCode,
+                $"{account.AccountReference} — {account.ShareProduct!.Name}",
+                Math.Max(0m, currentValue - alreadyPledged));
+        }
+
+        var depositAccount = await db.DepositAccounts
+            .Include(x => x.Customer)
+            .Include(x => x.Product)
+            .Include(x => x.PolicyVersion)
+            .SingleOrDefaultAsync(
+                x => x.Id == request.DepositAccountId!.Value &&
+                     x.CustomerId == application.CustomerId,
+                cancellationToken);
+        if (depositAccount is null) return null;
+        if (depositAccount.Status != DepositAccountStatus.Active ||
+            depositAccount.Customer.Status != CustomerStatus.Verified)
+        {
+            throw new InvalidOperationException("The applicant must have an active deposit account and verified customer profile.");
+        }
+
+        var balance = await GetDepositAccountBalanceAsync(depositAccount, cancellationToken);
+        var pendingWithdrawals = await GetPendingDepositWithdrawalsAsync(depositAccount.Id, cancellationToken);
+        var alreadyPledgedAmount = await GetActiveDepositCollateralAmountAsync(depositAccount.Id, cancellationToken);
+        var minimumBalance = depositAccount.PolicyVersion.MinimumBalance ?? 0m;
+        return new SelectedCollateralAccount(
+            depositAccount.CurrencyCode,
+            $"{depositAccount.AccountReference} — {depositAccount.Product.Name}",
+            Math.Max(0m, balance - pendingWithdrawals - alreadyPledgedAmount - minimumBalance));
+    }
+
+    private async Task<decimal> GetDepositAccountBalanceAsync(
+        DepositAccount account,
+        CancellationToken cancellationToken)
+    {
+        var balanceChange = await db.DepositCashTransactions
+            .Where(transaction =>
+                transaction.DepositAccountId == account.Id &&
+                transaction.Status == DepositCashTransactionStatus.Posted)
+            .SumAsync(
+                transaction => (decimal?)(transaction.Type == DepositCashTransactionType.Deposit
+                    ? transaction.Amount
+                    : -transaction.Amount),
+                cancellationToken) ?? 0m;
+        return account.OpeningBalance + balanceChange;
+    }
+
+    private async Task<decimal> GetPendingDepositWithdrawalsAsync(
+        Guid depositAccountId,
+        CancellationToken cancellationToken) =>
+        await db.DepositCashTransactions
+            .Where(transaction =>
+                transaction.DepositAccountId == depositAccountId &&
+                transaction.Type == DepositCashTransactionType.Withdrawal &&
+                transaction.Status == DepositCashTransactionStatus.PendingApproval)
+            .SumAsync(transaction => (decimal?)transaction.Amount, cancellationToken)
+            ?? 0m;
+
+    private async Task<decimal> GetActiveShareCollateralAmountAsync(
+        Guid shareAccountId,
+        CancellationToken cancellationToken) =>
+        await db.LoanApplicationCollateral
+            .Where(collateral =>
+                collateral.ShareAccountId == shareAccountId &&
+                collateral.ReleasedAt == null)
+            .SumAsync(collateral => (decimal?)collateral.PledgedAmount, cancellationToken)
+            ?? 0m;
+
+    private async Task<decimal> GetActiveDepositCollateralAmountAsync(
+        Guid depositAccountId,
+        CancellationToken cancellationToken) =>
+        await db.LoanApplicationCollateral
+            .Where(collateral =>
+                collateral.DepositAccountId == depositAccountId &&
+                collateral.ReleasedAt == null)
+            .SumAsync(collateral => (decimal?)collateral.PledgedAmount, cancellationToken)
+            ?? 0m;
+
+    private sealed record SelectedCollateralAccount(
+        string CurrencyCode,
+        string AccountReference,
+        decimal AvailableAmount);
+
     private Task<LoanApplication?> LoadSecurityCaptureApplication(Guid id, CancellationToken cancellationToken) =>
         db.LoanApplications
             .AsSplitQuery()
@@ -2766,6 +3158,10 @@ public sealed class LoanApplicationsController(
             .SumAsync(
                 x => (decimal?)(x.Type == DepositCashTransactionType.Deposit ? x.Amount : -x.Amount),
                 cancellationToken) ?? 0m;
+        var postedSharePurchases = await db.SharePurchaseTransactions
+            .Where(x => x.TellerSessionId == session.Id &&
+                        x.Status == SharePurchaseStatus.Posted)
+            .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
         var pendingWithdrawals = await db.DepositCashTransactions
             .Where(x => x.TellerSessionId == session.Id &&
                         x.Type == DepositCashTransactionType.Withdrawal &&
@@ -2793,8 +3189,9 @@ public sealed class LoanApplicationsController(
         return session.OpeningCash +
                incomingTransfers -
                acceptedOutgoingTransfers +
-               postedDepositCash
-               - postedLoanDisbursements
+               postedDepositCash +
+               postedSharePurchases -
+               postedLoanDisbursements
                + confirmedTellerRepayments
                - pendingOutgoingTransfers
                - pendingWithdrawals
@@ -2877,7 +3274,15 @@ public sealed class LoanApplicationsController(
                 x.Description,
                 x.Notes,
                 x.CreatedById,
-                x.CreatedAt))
+                x.CreatedAt,
+                x.Source,
+                x.ShareAccountId,
+                x.DepositAccountId,
+                x.PledgedAmount,
+                x.PledgedCurrencyCode,
+                x.ReleasedAt,
+                x.ReleasedByUserId,
+                x.ReleaseNotes))
             .ToList(),
         application.Sanction is null
             ? null

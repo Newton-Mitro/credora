@@ -28,7 +28,7 @@
   } @else {
     <div class="table-responsive relative w-full min-w-0 max-w-full">
       <table class="w-full border-collapse text-left text-sm">
-      <thead class="bg-background/70 text-xs text-muted"><tr><th class="px-5 py-3 font-medium">Member number</th><th class="px-5 py-3 font-medium">Status</th><th class="px-5 py-3 font-medium">Activated</th><th class="px-5 py-3 font-medium">Customer</th><th class="px-5 py-3 text-right font-medium">Certificate</th>@if (canManagePortalAccounts()) { <th class="min-w-72 px-5 py-3 font-medium">Member portal</th> }</tr></thead>
+      <thead class="bg-background/70 text-xs text-muted"><tr><th class="px-5 py-3 font-medium">Member number</th><th class="px-5 py-3 font-medium">Status</th><th class="px-5 py-3 font-medium">Activated</th><th class="px-5 py-3 font-medium">Customer</th><th class="px-5 py-3 text-right font-medium">Print documents</th>@if (canManagePortalAccounts()) { <th class="min-w-72 px-5 py-3 font-medium">Member portal</th> }</tr></thead>
         <tbody>
           @for (member of members(); track member.id) {
           <tr class="border-t border-border">
@@ -38,7 +38,10 @@
             <td class="px-5 py-4 font-mono text-xs text-muted">{{ member.customerId }}</td>
             <td class="px-5 py-4 text-right">
               @if (member.status === 1 && canReadCertificate()) {
-                <a [routerLink]="['/members', member.id, 'certificate']" class="rounded-lg border border-primary/30 bg-accent px-3 py-2 text-xs font-semibold text-primary">View / print</a>
+                <div class="flex flex-wrap justify-end gap-2">
+                  <a [routerLink]="['/members', member.id, 'certificate']" class="rounded-lg border border-primary/30 bg-accent px-3 py-2 text-xs font-semibold text-primary">Certificate</a>
+                  <a [routerLink]="['/members', member.id, 'card']" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground">Membership card</a>
+                </div>
               } @else if (member.status !== 1) {
                 <span class="text-xs text-muted">Active members only</span>
               } @else {

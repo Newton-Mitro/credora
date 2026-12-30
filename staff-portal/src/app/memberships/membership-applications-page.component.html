@@ -15,7 +15,7 @@
     <div class="min-w-0">
       <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">People &amp; membership</p>
       <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Membership applications</h1>
-      <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">Review eligibility, track policy-based share subscriptions, then make the final membership decision.</p>
+      <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">Review eligibility, then make the final membership decision. Active members can open share accounts separately.</p>
     </div>
     @if (canStartApplication()) {
       <a
@@ -164,85 +164,6 @@
                       }
                     } @else if (application.status === MembershipApplicationStatus.Eligible) {
                       <div class="grid w-full min-w-0 gap-3 text-left">
-                        <div>
-                          <p class="mb-1 text-xs font-semibold">Share subscriptions</p>
-                          @if (application.shareSubscriptions.length === 0) {
-                            <p class="m-0 text-xs text-muted">No subscription recorded yet. Product unit limits are applied from the effective policy.</p>
-                          }
-                          @for (subscription of application.shareSubscriptions; track subscription.id) {
-                            <div class="mt-2 rounded-lg border border-border bg-background p-3">
-                              <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="min-w-0 break-words text-xs font-medium">{{ subscription.shareProductCode }} · {{ subscription.shareClass }}</span>
-                                <span class="shrink-0 text-xs text-muted">{{ subscriptionStatusLabel(subscription.status) }}</span>
-                              </div>
-                              <p class="mb-0 mt-1 text-xs text-muted">
-                                {{ subscription.units }} units × {{ subscription.unitValue | number:'1.2-4' }}
-                                = {{ subscription.totalValue | number:'1.2-4' }} {{ subscription.currencyCode }}
-                              </p>
-                              @if (subscription.decisionNotes) {
-                                <p class="mb-0 mt-1 whitespace-pre-wrap text-xs text-muted">{{ subscription.decisionNotes }}</p>
-                              }
-                              @if (subscription.status === ShareSubscriptionStatus.PendingApproval && canApproveShareSubscriptions()) {
-                                <div class="mt-2 flex flex-wrap justify-end gap-2 max-[1100px]:justify-start">
-                                  <button
-                                    type="button"
-                                    class="rounded-lg border border-secondary/40 bg-secondary/15 px-3 py-2 text-xs font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                                    [disabled]="!!decidingSubscriptionId()"
-                                    (click)="decideShareSubscription(application, subscription, ShareSubscriptionDecision.Rejected)"
-                                  >Reject</button>
-                                  <button
-                                    type="button"
-                                    class="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs font-semibold text-success disabled:cursor-not-allowed disabled:opacity-50"
-                                    [disabled]="!!decidingSubscriptionId()"
-                                    (click)="decideShareSubscription(application, subscription, ShareSubscriptionDecision.Approved)"
-                                  >Approve subscription</button>
-                                </div>
-                              }
-                            </div>
-                          }
-                        </div>
-
-                        @if (canRecordShareSubscriptions()) {
-                          <div class="grid gap-2 rounded-lg border border-border bg-background p-3">
-                            <app-select-field
-                              class="min-w-0"
-                              [id]="'share-product-' + application.id"
-                              [name]="'share-product-' + application.id"
-                              label="Share product"
-                              [options]="shareProductOptions()"
-                              [ngModel]="shareProductByApplication()[application.id] ?? ''"
-                              [ngModelOptions]="{ standalone: true }"
-                              (ngModelChange)="updateShareProduct(application.id, $event)"
-                              placeholder="Choose a product"
-                              [controlClass]="'rounded-lg border border-border bg-surface px-3 py-2 text-sm'"
-                            />
-                            @if (shareProducts().length === 0) {
-                              <p class="m-0 text-xs text-muted">No active share products are available.</p>
-                            }
-                            <app-text-field
-                              [id]="'share-units-' + application.id"
-                              [name]="'share-units-' + application.id"
-                              label="Subscription units"
-                              labelClass="text-xs"
-                              type="number"
-                              min="0.0001"
-                              step="0.0001"
-                              controlClass="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-                              [ngModel]="shareUnitsByApplication()[application.id] ?? ''"
-                              [ngModelOptions]="{ standalone: true }"
-                              (ngModelChange)="updateShareUnits(application.id, $event)"
-                            />
-                            <button
-                              type="button"
-                              class="justify-self-end rounded-lg border border-primary/30 bg-accent px-3 py-2 text-xs font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50"
-                              [disabled]="recordingSubscriptionApplicationId() === application.id || !shareProductByApplication()[application.id] || !hasPositiveUnits(shareUnitsByApplication()[application.id])"
-                              (click)="createShareSubscription(application)"
-                            >
-                              {{ recordingSubscriptionApplicationId() === application.id ? 'Recording…' : 'Record subscription' }}
-                            </button>
-                          </div>
-                        }
-
                         @if (canFinalizeApplications()) {
                           <div class="grid gap-2 border-t border-border pt-3">
                             <div class="flex flex-wrap justify-end gap-2 max-[1100px]:justify-start">
@@ -255,13 +176,10 @@
                               <button
                                 type="button"
                                 class="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs font-semibold text-success disabled:cursor-not-allowed disabled:opacity-50"
-                                [disabled]="!!finalizingApplicationId() || !hasApprovedSubscription(application)"
+                                  [disabled]="!!finalizingApplicationId()"
                                 (click)="finalizeMembership(application, MembershipApplicationDecision.Approved)"
                               >Approve &amp; activate</button>
                             </div>
-                            @if (!hasApprovedSubscription(application)) {
-                              <p class="m-0 text-right text-xs text-muted">An approved share subscription is required before final approval.</p>
-                            }
                           </div>
                         }
                       </div>
@@ -291,6 +209,6 @@
   }
 
   <p class="mt-4 rounded-xl border border-border bg-surface px-4 py-3 text-xs leading-5 text-muted">
-    Subscription approval is manual tracking only: it does not collect money, transfer funds, post to the ledger, or allocate shares. Final membership approval creates an active member with an opaque generated member number.
+    Final membership approval creates an active member with an opaque generated member number. Share accounts and cash purchase transactions are managed separately.
   </p>
 }

@@ -89,33 +89,15 @@ public sealed class MembershipApplicationTests
     }
 
     [Fact]
-    public void FinalApproval_AllowsEligibilityReviewerButNotApplicationMaker()
+    public void FinalApproval_AllowsEligibilityReviewerWithoutShareSubscriptionButNotApplicationMaker()
     {
         var application = EligibleApplication(out var creatorId, out var submitterId, out var eligibilityReviewerId);
 
-        Assert.Throws<InvalidOperationException>(() =>
-            application.RecordFinalDecision(
-                MembershipApplicationDecision.Approved,
-                hasApprovedSubscription: false,
-                hasPendingSubscription: false,
-                Guid.NewGuid(),
-                DateTimeOffset.UtcNow,
-                null));
-        Assert.Throws<InvalidOperationException>(() =>
-            application.RecordFinalDecision(
-                MembershipApplicationDecision.Approved,
-                hasApprovedSubscription: true,
-                hasPendingSubscription: true,
-                Guid.NewGuid(),
-                DateTimeOffset.UtcNow,
-                null));
         foreach (var makerId in new[] { creatorId, submitterId })
         {
             Assert.Throws<InvalidOperationException>(() =>
                 application.RecordFinalDecision(
                     MembershipApplicationDecision.Approved,
-                    hasApprovedSubscription: true,
-                    hasPendingSubscription: false,
                     makerId,
                     DateTimeOffset.UtcNow,
                     null));
@@ -123,8 +105,6 @@ public sealed class MembershipApplicationTests
 
         application.RecordFinalDecision(
             MembershipApplicationDecision.Approved,
-            hasApprovedSubscription: true,
-            hasPendingSubscription: false,
             eligibilityReviewerId,
             DateTimeOffset.UtcNow,
             "Final approval.");
@@ -136,35 +116,17 @@ public sealed class MembershipApplicationTests
     }
 
     [Fact]
-    public void FinalRejection_DoesNotRequireAnApprovedSubscription()
+    public void FinalRejection_DoesNotRequireAShareSubscription()
     {
         var application = EligibleApplication(out _, out _, out _);
 
         application.RecordFinalDecision(
             MembershipApplicationDecision.Rejected,
-            hasApprovedSubscription: false,
-            hasPendingSubscription: false,
             Guid.NewGuid(),
             DateTimeOffset.UtcNow,
             "Final rejection.");
 
         Assert.Equal(MembershipApplicationStatus.Rejected, application.Status);
-    }
-
-    [Fact]
-    public void ShareSubscriptionChanges_RequireEligibilityAndAdvanceApplicationRevision()
-    {
-        var application = SubmittedApplication();
-        Assert.Throws<InvalidOperationException>(application.RecordShareSubscriptionChange);
-
-        application.ReviewEligibility(
-            MembershipEligibilityDecision.Eligible,
-            Guid.NewGuid(),
-            DateTimeOffset.UtcNow,
-            null);
-        application.RecordShareSubscriptionChange();
-
-        Assert.Equal(3, application.Revision);
     }
 
     private static MembershipApplication SubmittedApplication()

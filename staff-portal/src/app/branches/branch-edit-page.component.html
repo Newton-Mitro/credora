@@ -20,12 +20,12 @@
     <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
   }
   <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-    <form #branchForm="ngForm" class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" (ngSubmit)="update(branchForm)">
-      <app-text-field id="branch-code" name="code" label="Code" [uppercase]="true" required minlength="2" maxlength="30" [(ngModel)]="draft.code" />
-      <app-text-field id="branch-name" name="name" label="Name" required minlength="2" maxlength="200" [(ngModel)]="draft.name" />
+    <form #branchForm="ngForm" class="grid items-start gap-4 sm:grid-cols-2" (ngSubmit)="update(branchForm)">
+      <app-text-field class="min-w-0" id="branch-code" name="code" label="Code" [uppercase]="true" required minlength="2" maxlength="30" [(ngModel)]="draft.code" />
+      <app-text-field class="min-w-0" id="branch-name" name="name" label="Name" required minlength="2" maxlength="200" [(ngModel)]="draft.name" />
       <app-text-field class="sm:col-span-2" id="branch-address" name="address" label="Address" maxlength="300" [(ngModel)]="draft.address" />
-      <app-text-field id="branch-phone" name="phone" label="Phone" type="tel" maxlength="50" [(ngModel)]="draft.phone" />
-      <app-checkbox-field class="self-start rounded-xl border border-border px-3 py-2.5" id="branch-active" name="isActive" label="Active branch" [(ngModel)]="draft.isActive" />
+      <app-text-field class="min-w-0" id="branch-phone" name="phone" label="Phone" type="tel" maxlength="50" [(ngModel)]="draft.phone" />
+      <app-checkbox-field class="flex min-h-[2.625rem] items-center self-start rounded-xl border border-border px-3 sm:mt-[26px]" id="branch-active" name="isActive" label="Active branch" [(ngModel)]="draft.isActive" />
       <div class="flex justify-end gap-2 border-t border-border pt-4 sm:col-span-2">
         <a routerLink="/branches/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
         <button type="submit" [disabled]="branchForm.invalid || saving()" class="rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{{ saving() ? 'Updating…' : 'Update branch' }}</button>

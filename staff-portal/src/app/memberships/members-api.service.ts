@@ -20,6 +20,15 @@ export interface MemberCertificate {
   memberNumber: string;
   membershipActivatedAt: string | null;
   generatedAt: string;
+  accounts: MemberCertificateAccount[];
+}
+
+export interface MemberCertificateAccount {
+  accountType: string;
+  accountReference: string;
+  productName: string;
+  currencyCode: string;
+  currentBalance: number;
 }
 
 export interface MemberPortalAccountSummary {

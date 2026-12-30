@@ -8,4 +8,12 @@ public sealed record MemberCertificateResponse(
     string MemberName,
     string MemberNumber,
     DateTimeOffset? MembershipActivatedAt,
-    DateTimeOffset GeneratedAt);
+    DateTimeOffset GeneratedAt,
+    IReadOnlyList<MemberCertificateAccountResponse> Accounts);
+
+public sealed record MemberCertificateAccountResponse(
+    string AccountType,
+    string AccountReference,
+    string ProductName,
+    string CurrencyCode,
+    decimal CurrentBalance);

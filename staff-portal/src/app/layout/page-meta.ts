@@ -8,6 +8,7 @@ export interface PageMeta {
 }
 
 const pageMeta: { path: string; meta: PageMeta }[] = [
+  { path: '/customers/overview', meta: { title: 'Customer overview', icon: 'chartColumn' } },
   { path: '/customers', meta: { title: 'Customers', icon: 'addressCard', createTitle: 'Create customer' } },
   { path: '/membership-applications', meta: { title: 'Membership applications', icon: 'fileCheck', createTitle: 'New membership application' } },
   { path: '/members', meta: { title: 'Members', icon: 'userCheck' } },
@@ -16,6 +17,7 @@ const pageMeta: { path: string; meta: PageMeta }[] = [
   { path: '/branches/teller-cash-transactions', meta: { title: 'Cash transactions', icon: 'moneyTransfer' } },
   { path: '/branches/teller-sessions', meta: { title: 'Teller sessions', icon: 'moneyTransfer', createTitle: 'Open teller session' } },
   { path: '/branches', meta: { title: 'Branches', icon: 'location', createTitle: 'Create branch', editTitle: 'Edit branch' } },
+  { path: '/share-accounts', meta: { title: 'Share accounts', icon: 'wallet' } },
   { path: '/share-products', meta: { title: 'Share products', icon: 'coins', createTitle: 'Create share product', editTitle: 'Edit share product' } },
   { path: '/deposit-products', meta: { title: 'Deposit products', icon: 'piggyBank', createTitle: 'Create deposit product', editTitle: 'Edit deposit product' } },
   { path: '/deposit-accounts', meta: { title: 'Deposit accounts', icon: 'wallet', createTitle: 'Open deposit account' } },
@@ -57,10 +59,17 @@ const pageMeta: { path: string; meta: PageMeta }[] = [
 export function resolvePageMeta(route: string, isPlatformAdministrator: boolean): PageMeta {
   const match = pageMeta.find((item) => route.startsWith(item.path));
   const base = match?.meta ?? { title: 'Dashboard', icon: 'house' as AppIconName };
+  if (route === '/customers/overview') return base;
   const isCustomerProfile = /^\/customers\/[^/]+(?:\/edit)?$/.test(route);
   const isLoanApplicationDetail = /^\/loan-applications\/[^/]+$/.test(route) &&
     route !== '/loan-applications/index' &&
     route !== '/loan-applications/create';
+  if (/^\/members\/[^/]+\/certificate$/.test(route)) {
+    return { ...base, title: 'Membership certificate' };
+  }
+  if (/^\/members\/[^/]+\/card$/.test(route)) {
+    return { ...base, title: 'Membership card' };
+  }
 
   if (route.endsWith('/create')) {
     return { ...base, title: base.createTitle ?? 'Create' };

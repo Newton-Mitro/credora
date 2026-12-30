@@ -494,7 +494,6 @@ public sealed class AccessAdministrationTests
         Assert.DoesNotContain(PermissionCodes.InventoryStockMovementApprove, makerPermissions);
         Assert.DoesNotContain(PermissionCodes.CustomerVerify, makerPermissions);
         Assert.DoesNotContain(PermissionCodes.MembershipReview, makerPermissions);
-        Assert.DoesNotContain(PermissionCodes.MembershipSubscriptionApprove, makerPermissions);
         Assert.DoesNotContain(PermissionCodes.MembershipFinalApprove, makerPermissions);
         Assert.DoesNotContain(PermissionCodes.DepositAccountApprove, makerPermissions);
         Assert.DoesNotContain(PermissionCodes.TellerCashTransactionsApprove, makerPermissions);
@@ -516,7 +515,6 @@ public sealed class AccessAdministrationTests
         Assert.Contains(PermissionCodes.InventoryStockMovementApprove, checkerPermissions);
         Assert.Contains(PermissionCodes.CustomerVerify, checkerPermissions);
         Assert.Contains(PermissionCodes.MembershipReview, checkerPermissions);
-        Assert.Contains(PermissionCodes.MembershipSubscriptionApprove, checkerPermissions);
         Assert.Contains(PermissionCodes.MembershipFinalApprove, checkerPermissions);
         Assert.Contains(PermissionCodes.DepositAccountApprove, checkerPermissions);
         Assert.Contains(PermissionCodes.TellerCashTransactionsApprove, checkerPermissions);
@@ -536,7 +534,6 @@ public sealed class AccessAdministrationTests
         Assert.DoesNotContain(PermissionCodes.InventoryStockMovementRecord, checkerPermissions);
         Assert.DoesNotContain(PermissionCodes.CustomerCreate, checkerPermissions);
         Assert.DoesNotContain(PermissionCodes.MembershipApply, checkerPermissions);
-        Assert.DoesNotContain(PermissionCodes.MembershipSubscriptionRecord, checkerPermissions);
         Assert.DoesNotContain(PermissionCodes.DepositAccountOpen, checkerPermissions);
         Assert.DoesNotContain(PermissionCodes.TellerCashTransactionsRecord, checkerPermissions);
         Assert.DoesNotContain(PermissionCodes.LoanApplicationSubmit, checkerPermissions);
@@ -550,7 +547,6 @@ public sealed class AccessAdministrationTests
         var restrictedPermissions = new[]
         {
             PermissionCodes.TellerCashTransactionsApprove,
-            PermissionCodes.MembershipSubscriptionApprove,
             PermissionCodes.MembershipFinalApprove,
             PermissionCodes.DepositAccountApprove,
             PermissionCodes.LoanApplicationApprove,

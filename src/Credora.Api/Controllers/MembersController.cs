@@ -2,8 +2,10 @@ using Credora.Api.Contracts;
 using Credora.Api.Authorization;
 using Credora.Application.Abstractions;
 using Credora.Domain.Customers;
+using Credora.Domain.Deposits;
 using Credora.Domain.Memberships;
 using Credora.Domain.Organizations;
+using Credora.Domain.Shares;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
@@ -68,6 +70,8 @@ public sealed class MembersController(
                   member.Status == MemberStatus.Active
             select new
             {
+                member.Id,
+                member.CustomerId,
                 member.MemberNumber,
                 member.ActivatedAt,
                 customer.CustomerType,
@@ -87,6 +91,70 @@ public sealed class MembersController(
             : string.Join(" ", new[] { record.FirstName, record.LastName }.Where(x => !string.IsNullOrWhiteSpace(x)));
         if (string.IsNullOrWhiteSpace(memberName)) memberName = "Unnamed member";
 
+        var depositAccounts = await db.DepositAccounts.AsNoTracking()
+            .Where(x => x.OrganizationId == organization.OrganizationId.Value &&
+                        x.CustomerId == record.CustomerId &&
+                        x.Status == DepositAccountStatus.Active)
+            .Select(x => new
+            {
+                x.Id,
+                x.AccountReference,
+                ProductName = x.Product.Name,
+                x.CurrencyCode,
+                x.OpeningBalance
+            })
+            .OrderBy(x => x.AccountReference)
+            .ToListAsync(cancellationToken);
+        var depositAccountIds = depositAccounts.Select(x => x.Id).ToArray();
+        var depositBalanceChanges = await db.DepositCashTransactions
+            .Where(x => depositAccountIds.Contains(x.DepositAccountId) &&
+                        x.Status == DepositCashTransactionStatus.Posted)
+            .GroupBy(x => x.DepositAccountId)
+            .Select(group => new
+            {
+                AccountId = group.Key,
+                BalanceChange = group.Sum(x =>
+                    x.Type == DepositCashTransactionType.Deposit ? x.Amount : -x.Amount)
+            })
+            .ToDictionaryAsync(x => x.AccountId, x => x.BalanceChange, cancellationToken);
+
+        var shareAccounts = await db.ShareAccounts.AsNoTracking()
+            .Where(x => x.OrganizationId == organization.OrganizationId.Value &&
+                        x.MemberId == record.Id)
+            .Select(x => new
+            {
+                x.Id,
+                x.AccountReference,
+                ProductName = x.ShareProduct!.Name,
+                x.CurrencyCode
+            })
+            .OrderBy(x => x.AccountReference)
+            .ToListAsync(cancellationToken);
+        var shareAccountIds = shareAccounts.Select(x => x.Id).ToArray();
+        var shareBalances = await db.SharePurchaseTransactions
+            .Where(x => shareAccountIds.Contains(x.ShareAccountId) &&
+                        x.Status == SharePurchaseStatus.Posted)
+            .GroupBy(x => x.ShareAccountId)
+            .Select(group => new { AccountId = group.Key, Balance = group.Sum(x => x.Amount) })
+            .ToDictionaryAsync(x => x.AccountId, x => x.Balance, cancellationToken);
+
+        var accounts = depositAccounts
+            .Select(x => new MemberCertificateAccountResponse(
+                "Deposit",
+                x.AccountReference,
+                x.ProductName,
+                x.CurrencyCode,
+                x.OpeningBalance + depositBalanceChanges.GetValueOrDefault(x.Id)))
+            .Concat(shareAccounts.Select(x => new MemberCertificateAccountResponse(
+                "Share",
+                x.AccountReference,
+                x.ProductName,
+                x.CurrencyCode,
+                shareBalances.GetValueOrDefault(x.Id))))
+            .OrderBy(x => x.AccountType)
+            .ThenBy(x => x.AccountReference)
+            .ToList();
+
         return Ok(new MemberCertificateResponse(
             record.OrganizationName,
             record.OrganizationCode,
@@ -95,7 +163,8 @@ public sealed class MembersController(
             memberName,
             record.MemberNumber,
             record.ActivatedAt,
-            DateTimeOffset.UtcNow));
+            DateTimeOffset.UtcNow,
+            accounts));
     }
 
     [HttpGet("portal-accounts")]

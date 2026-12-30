@@ -28,11 +28,7 @@ public static class PermissionCodes
     public const string MembershipRead = "membership.read";
     public const string MembershipApply = "membership.apply";
     public const string MembershipReview = "membership.review";
-    public const string MembershipSubscriptionRecord = "membership.share-subscriptions.record";
-    public const string MembershipSubscriptionApprove = "membership.share-subscriptions.approve";
     public const string MembershipFinalApprove = "membership.final-approve";
-    public const string MembershipSubscriptionRecordAccess = "membership.share-subscriptions.record-access";
-    public const string MembershipSubscriptionApprovalAccess = "membership.share-subscriptions.approval-access";
     public const string MembershipFinalApprovalAccess = "membership.final-approval-access";
     public const string MemberRead = "members.read";
     public const string MemberManage = "members.manage";
@@ -40,6 +36,14 @@ public static class PermissionCodes
     public const string ShareProductRead = "share-products.read";
     public const string ShareProductManage = "share-products.manage";
     public const string ShareProductAccess = "share-products.access";
+    public const string ShareAccountRead = "share-accounts.read";
+    public const string ShareAccountOpen = "share-accounts.open";
+    public const string ShareAccountPurchase = "share-accounts.purchase";
+    public const string ShareAccountApprove = "share-accounts.approve";
+    public const string ShareAccountAccess = "share-accounts.access";
+    public const string ShareAccountOpenAccess = "share-accounts.open-access";
+    public const string ShareAccountPurchaseAccess = "share-accounts.purchase-access";
+    public const string ShareAccountApprovalAccess = "share-accounts.approval-access";
     public const string DepositProductRead = "deposit-products.read";
     public const string DepositProductManage = "deposit-products.manage";
     public const string DepositProductAccess = "deposit-products.access";

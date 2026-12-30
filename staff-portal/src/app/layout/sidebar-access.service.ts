@@ -21,6 +21,12 @@ export class SidebarAccessService {
     return this.hasAnyPermission('share-products.read', 'share-products.manage');
   }
 
+  hasShareAccountAccess(): boolean {
+    return this.hasPermission('share-accounts.read') &&
+      this.hasPermission('members.read') &&
+      this.hasPermission('customers.read');
+  }
+
   hasDepositProductAccess(): boolean {
     return this.hasAnyPermission('deposit-products.read', 'deposit-products.manage');
   }

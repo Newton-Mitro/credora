@@ -16,7 +16,7 @@ public sealed class MemberConfiguration : IEntityTypeConfiguration<Member>
         builder.Property(x => x.MemberNumber).HasMaxLength(50).IsRequired();
         builder.HasIndex(x => new { x.OrganizationId, x.MemberNumber }).IsUnique();
         builder.HasIndex(x => new { x.OrganizationId, x.CustomerId }).IsUnique();
-        builder.HasOne<Customer>().WithMany()
+        builder.HasOne(x => x.Customer).WithMany()
             .HasForeignKey(x => new { x.CustomerId, x.OrganizationId })
             .HasPrincipalKey(x => new { x.Id, x.OrganizationId })
             .OnDelete(DeleteBehavior.Restrict);

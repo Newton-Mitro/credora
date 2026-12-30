@@ -53,6 +53,11 @@ export const routes: Routes = [
           { path: '', redirectTo: 'index', pathMatch: 'full' },
           { path: 'index', component: CustomerIndexPageComponent },
           { path: 'create', component: CustomerCreatePageComponent },
+          {
+            path: 'overview',
+            loadComponent: () => import('../customers/customer-financial-overview-page.component')
+              .then((component) => component.CustomerFinancialOverviewPageComponent),
+          },
           { path: ':id', component: CustomerProfilePageComponent },
           { path: ':id/edit', component: CustomerProfilePageComponent },
         ],
@@ -83,6 +88,11 @@ export const routes: Routes = [
           },
           {
             path: ':id/certificate',
+            loadComponent: () => import('../memberships/member-certificate-page.component')
+              .then((component) => component.MemberCertificatePageComponent),
+          },
+          {
+            path: ':id/card',
             loadComponent: () => import('../memberships/member-certificate-page.component')
               .then((component) => component.MemberCertificatePageComponent),
           },
@@ -178,6 +188,17 @@ export const routes: Routes = [
             path: ':id/edit',
             loadComponent: () => import('../branches/branch-edit-page.component')
               .then((component) => component.BranchEditPageComponent),
+          },
+        ],
+      },
+      {
+        path: 'share-accounts',
+        children: [
+          { path: '', redirectTo: 'index', pathMatch: 'full' },
+          {
+            path: 'index',
+            loadComponent: () => import('../shares/share-accounts-page.component')
+              .then((component) => component.ShareAccountsPageComponent),
           },
         ],
       },

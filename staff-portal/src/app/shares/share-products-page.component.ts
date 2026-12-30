@@ -318,7 +318,8 @@ export class ShareProductsPageComponent {
       createdById: version.createdById,
       summary: [
         `${version.shareClass}, unit value ${version.unitValue}`,
-        `Subscription ${format(version.minimumSubscriptionUnits)}-${format(version.maximumSubscriptionUnits)} units`,
+        `Minimum purchase ${format(version.minimumSubscriptionUnits)} units`,
+        `Maximum holding ${format(version.maximumSubscriptionUnits)} units`,
         `Transfer ${policy(version.transferAllowed)}`,
         `Redemption ${policy(version.redemptionAllowed)}`,
         `Minimum holding ${format(version.minimumHoldingPeriodDays)} days`,

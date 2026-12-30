@@ -132,19 +132,42 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAuthenticatedUser()
             .RequireClaim("organization_id")
             .RequireClaim("permission", PermissionCodes.ShareProductRead, PermissionCodes.ShareProductManage));
-    options.AddPolicy(PermissionCodes.MembershipSubscriptionRecordAccess, policy =>
+    options.AddPolicy(PermissionCodes.ShareAccountAccess, policy =>
         policy.RequireAuthenticatedUser()
             .RequireClaim("organization_id")
-            .RequireClaim("permission", PermissionCodes.MembershipSubscriptionRecord)
-            .RequireClaim("permission", PermissionCodes.MembershipRead)
+            .RequireClaim("permission", PermissionCodes.ShareAccountRead)
+            .RequireClaim("permission", PermissionCodes.MemberRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead));
+    options.AddPolicy(PermissionCodes.ShareAccountPurchaseAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.ShareAccountPurchase)
+            .RequireClaim("permission", PermissionCodes.ShareAccountRead)
+            .RequireClaim("permission", PermissionCodes.MemberRead)
+            .RequireClaim("permission", PermissionCodes.CustomerRead)
+            .RequireClaim("permission", PermissionCodes.BranchRead)
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.ShareProductRead or
+                    PermissionCodes.ShareProductManage))
+            .RequireAssertion(context => context.User.FindAll("permission")
+                .Any(claim => claim.Value is PermissionCodes.TellerSessionsRead or
+                    PermissionCodes.TellerSessionsOpen)));
+    options.AddPolicy(PermissionCodes.ShareAccountOpenAccess, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim("organization_id")
+            .RequireClaim("permission", PermissionCodes.ShareAccountOpen)
+            .RequireClaim("permission", PermissionCodes.ShareAccountRead)
+            .RequireClaim("permission", PermissionCodes.MemberRead)
             .RequireClaim("permission", PermissionCodes.CustomerRead)
             .RequireAssertion(context => context.User.FindAll("permission")
-                .Any(claim => claim.Value is PermissionCodes.ShareProductRead or PermissionCodes.ShareProductManage)));
-    options.AddPolicy(PermissionCodes.MembershipSubscriptionApprovalAccess, policy =>
+                .Any(claim => claim.Value is PermissionCodes.ShareProductRead or
+                    PermissionCodes.ShareProductManage)));
+    options.AddPolicy(PermissionCodes.ShareAccountApprovalAccess, policy =>
         policy.RequireAuthenticatedUser()
             .RequireClaim("organization_id")
-            .RequireClaim("permission", PermissionCodes.MembershipSubscriptionApprove)
-            .RequireClaim("permission", PermissionCodes.MembershipRead)
+            .RequireClaim("permission", PermissionCodes.ShareAccountApprove)
+            .RequireClaim("permission", PermissionCodes.ShareAccountRead)
+            .RequireClaim("permission", PermissionCodes.MemberRead)
             .RequireClaim("permission", PermissionCodes.CustomerRead));
     options.AddPolicy(PermissionCodes.MembershipFinalApprovalAccess, policy =>
         policy.RequireAuthenticatedUser()
@@ -552,8 +575,6 @@ builder.Services.AddAuthorization(options =>
                  PermissionCodes.MembershipRead,
                  PermissionCodes.MembershipApply,
                  PermissionCodes.MembershipReview,
-                 PermissionCodes.MembershipSubscriptionRecord,
-                 PermissionCodes.MembershipSubscriptionApprove,
                  PermissionCodes.MembershipFinalApprove,
                  PermissionCodes.MemberRead,
                  PermissionCodes.MemberManage,

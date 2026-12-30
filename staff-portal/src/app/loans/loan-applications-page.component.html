@@ -317,15 +317,36 @@
                     }
                     @if (application.collateral.length > 0) {
                       <section class="mb-4">
-                        <h3 class="m-0 text-sm font-semibold">Collateral descriptions</h3>
+                        <h3 class="m-0 text-sm font-semibold">Collateral and account holds</h3>
                         <ul class="mt-3 grid gap-3">
                           @for (item of application.collateral; track item.id) {
                             <li class="rounded-xl border border-border bg-surface p-3">
                               <p class="m-0 text-sm font-semibold">{{ item.type }}</p>
                               <p class="mb-0 mt-1 whitespace-pre-wrap text-sm">{{ item.description }}</p>
                               <p class="mb-0 mt-1 text-xs text-muted">Owner customer: {{ collateralOwnerName(item.ownerCustomerId) }}</p>
+                              @if (item.source !== LoanApplicationCollateralSource.Other && item.pledgedAmount !== null) {
+                                <p class="mb-0 mt-1 text-xs font-medium text-muted">
+                                  Held: {{ item.pledgedCurrencyCode }} {{ item.pledgedAmount.toFixed(4) }}
+                                  · {{ item.releasedAt ? 'Released' : 'Active hold' }}
+                                </p>
+                              }
                               @if (item.notes) { <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ item.notes }}</p> }
                               <p class="mb-0 mt-2 text-xs text-muted">Recorded {{ item.createdAt | date:'medium' }} by {{ item.recordedByUserId ?? 'Unknown user' }}</p>
+                              @if (item.releasedAt) {
+                                <p class="mb-0 mt-2 text-xs text-muted">Released {{ item.releasedAt | date:'medium' }} by {{ item.releasedByUserId ?? 'Unknown user' }}@if (item.releaseNotes) { · {{ item.releaseNotes }} }</p>
+                              } @else if (item.source !== LoanApplicationCollateralSource.Other && canCaptureSecurity()) {
+                                @if (collateralReleaseFormId() === item.id) {
+                                  <form #collateralReleaseForm="ngForm" class="mt-3 grid gap-3 rounded-xl border border-border bg-background p-3" (ngSubmit)="releaseCollateral(collateralReleaseForm, application, item.id)">
+                                    <app-textarea-field [id]="'collateral-release-notes-' + item.id" name="releaseNotes" label="Release notes" [ngModel]="collateralReleaseNotes()" (ngModelChange)="collateralReleaseNotes.set($event)" required minlength="1" maxlength="1000" [rows]="2" class="min-w-0" />
+                                    <div class="flex flex-wrap gap-2">
+                                      <button type="submit" [disabled]="releasingCollateralId() !== null" class="rounded-lg border border-primary bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">{{ releasingCollateralId() === item.id ? 'Releasing…' : 'Confirm release' }}</button>
+                                      <button type="button" (click)="cancelCollateralRelease()" [disabled]="releasingCollateralId() !== null" class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:opacity-50">Cancel</button>
+                                    </div>
+                                  </form>
+                                } @else {
+                                  <button type="button" (click)="startCollateralRelease(item.id)" [disabled]="releasingCollateralId() !== null" class="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground disabled:opacity-50">Release account hold</button>
+                                }
+                              }
                             </li>
                           }
                         </ul>
@@ -346,14 +367,34 @@
                     }
                     @if (securityFormApplicationId() === application.id && securityFormType() === 'collateral' && canCaptureSecurity()) {
                       <form #collateralForm="ngForm" class="grid max-w-3xl grid-cols-1 gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2" (ngSubmit)="recordCollateral(collateralForm, application)">
-                        <h3 class="col-span-full m-0 text-sm font-semibold">Record collateral description</h3>
-                        <p class="col-span-full m-0 text-xs text-muted">Information only. No value, ownership, enforceability, or security status is assessed.</p>
-                        <app-text-field [id]="'collateral-type-' + application.id" name="collateralType" label="Type" [(ngModel)]="collateralDraft.type" required minlength="1" maxlength="100" placeholder="Describe the category" class="min-w-0" />
-                        <app-textarea-field [id]="'collateral-description-' + application.id" name="collateralDescription" label="Description" [(ngModel)]="collateralDraft.description" required minlength="1" maxlength="1000" [rows]="3" class="col-span-full min-w-0" />
-                        <app-select-field [id]="'collateral-owner-' + application.id" name="collateralOwnerCustomerId" label="Owner customer (optional)" [options]="collateralOwnerOptions()" placeholder="Not specified" [(ngModel)]="collateralDraft.ownerCustomerId" class="col-span-full min-w-0" />
+                        <h3 class="col-span-full m-0 text-sm font-semibold">Record collateral</h3>
+                        <app-select-field [id]="'collateral-source-' + application.id" name="collateralSource" label="Collateral source" [options]="collateralSourceOptions" [(ngModel)]="collateralDraft.source" (ngModelChange)="changeCollateralSource($event)" required class="col-span-full min-w-0" />
+                        @if (collateralDraft.source === LoanApplicationCollateralSource.Other) {
+                          <p class="col-span-full m-0 text-xs text-muted">Information only. No value, ownership, enforceability, or security status is assessed.</p>
+                          <app-text-field [id]="'collateral-type-' + application.id" name="collateralType" label="Type" [(ngModel)]="collateralDraft.type" required minlength="1" maxlength="100" placeholder="Describe the category" class="min-w-0" />
+                          <app-textarea-field [id]="'collateral-description-' + application.id" name="collateralDescription" label="Description" [(ngModel)]="collateralDraft.description" required minlength="1" maxlength="1000" [rows]="3" class="col-span-full min-w-0" />
+                          <app-select-field [id]="'collateral-owner-' + application.id" name="collateralOwnerCustomerId" label="Owner customer (optional)" [options]="collateralOwnerOptions()" placeholder="Not specified" [(ngModel)]="collateralDraft.ownerCustomerId" class="col-span-full min-w-0" />
+                        } @else {
+                          <p class="col-span-full m-0 text-xs text-muted">The selected account must belong to this applicant and use {{ application.currencyCode }}. Incoming funds remain allowed; withdrawals that would use the held value are blocked until staff release the hold.</p>
+                          @if (loadingCollateralOptions()) {
+                            <p class="col-span-full m-0 text-sm text-muted">Loading eligible accounts…</p>
+                          } @else {
+                            <app-select-field [id]="'collateral-account-' + application.id" name="collateralAccountId" label="Applicant account" [options]="collateralAccountOptions()" placeholder="Select an account" [ngModel]="collateralDraft.source === LoanApplicationCollateralSource.ShareAccount ? collateralDraft.shareAccountId : collateralDraft.depositAccountId" (ngModelChange)="selectCollateralAccount($event)" required class="col-span-full min-w-0" />
+                            @if (collateralAccountOptions().length === 0) {
+                              <p class="col-span-full m-0 text-sm text-muted">No eligible {{ collateralDraft.source === LoanApplicationCollateralSource.ShareAccount ? 'share' : 'deposit' }} accounts are available in {{ application.currencyCode }}.</p>
+                            }
+                          }
+                          @if (selectedCollateralAccount(); as account) {
+                            <p class="col-span-full m-0 text-sm text-muted">
+                              Current value: {{ account.currencyCode }} {{ account.currentValue.toFixed(4) }} · Already held: {{ account.alreadyPledgedAmount.toFixed(4) }} · Available to pledge: {{ account.availableAmount.toFixed(4) }}.
+                              @if (account.availableAmount <= 0) { No amount is currently available to pledge; add funds or release an existing hold. }
+                            </p>
+                          }
+                          <app-text-field [id]="'collateral-pledged-amount-' + application.id" name="pledgedAmount" [label]="'Amount to hold (' + application.currencyCode + ')'" type="number" [(ngModel)]="collateralDraft.pledgedAmount" required min="0.0001" [max]="selectedCollateralAccount()?.availableAmount ?? 0" step="0.0001" class="min-w-0" />
+                        }
                         <app-textarea-field [id]="'collateral-notes-' + application.id" name="collateralNotes" label="Notes (optional)" [(ngModel)]="collateralDraft.notes" maxlength="1000" [rows]="3" class="col-span-full min-w-0" />
                         <div class="col-span-full flex flex-wrap gap-3">
-                          <button type="submit" [disabled]="savingSecurityApplicationId() !== null" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">{{ savingSecurityApplicationId() === application.id ? 'Recording…' : 'Record description' }}</button>
+                          <button type="submit" [disabled]="savingSecurityApplicationId() !== null || loadingCollateralOptions()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">{{ savingSecurityApplicationId() === application.id ? 'Recording…' : collateralDraft.source === LoanApplicationCollateralSource.Other ? 'Record description' : 'Record account hold' }}</button>
                           <button type="button" (click)="toggleSecurityForm(application, 'collateral')" [disabled]="savingSecurityApplicationId() !== null" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground disabled:opacity-60">Cancel</button>
                         </div>
                       </form>

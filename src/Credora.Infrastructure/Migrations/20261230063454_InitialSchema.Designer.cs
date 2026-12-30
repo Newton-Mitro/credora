@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Credora.Infrastructure.Migrations
 {
     [DbContext(typeof(CredoraDbContext))]
-    [Migration("20261220065720_EmployeeLeaveManagement")]
-    partial class EmployeeLeaveManagement
+    [Migration("20261230063454_InitialSchema")]
+    partial class InitialSchema
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -4650,9 +4650,6 @@ namespace Credora.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<Guid?>("TemplateId")
-                        .HasColumnType("uuid");
-
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -4664,68 +4661,9 @@ namespace Credora.Infrastructure.Migrations
                     b.HasIndex("OrganizationId", "IdempotencyKey")
                         .IsUnique();
 
-                    b.HasIndex("TemplateId", "OrganizationId");
-
                     b.HasIndex("OrganizationId", "Status", "NextAttemptAt");
 
                     b.ToTable("notification_messages", (string)null);
-                });
-
-            modelBuilder.Entity("Credora.Domain.Notifications.NotificationTemplate", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Body")
-                        .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)");
-
-                    b.Property<string>("Channel")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("CreatedById")
-                        .HasColumnType("uuid");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<Guid>("OrganizationId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Subject")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<DateTimeOffset?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("UpdatedById")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("OrganizationId", "Code")
-                        .IsUnique();
-
-                    b.ToTable("notification_templates", (string)null);
                 });
 
             modelBuilder.Entity("Credora.Domain.Organizations.Branch", b =>
@@ -5232,6 +5170,67 @@ namespace Credora.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Credora.Domain.Shares.ShareAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountReference")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OpenedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ShareProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MemberId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "AccountReference")
+                        .IsUnique();
+
+                    b.HasIndex("ShareProductId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "MemberId", "ShareProductId")
+                        .IsUnique();
+
+                    b.ToTable("share_accounts", (string)null);
+                });
+
             modelBuilder.Entity("Credora.Domain.Shares.ShareProduct", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5389,6 +5388,132 @@ namespace Credora.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("share_product_policy_versions", (string)null);
+                });
+
+            modelBuilder.Entity("Credora.Domain.Shares.SharePurchaseTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<Guid>("CashAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("JournalPostingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecordedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ResolvedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ShareAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ShareCapitalAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("TellerSessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("UnitValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("Units")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "OrganizationId");
+
+                    b.HasIndex("CashAccountId", "OrganizationId");
+
+                    b.HasIndex("JournalPostingId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId", "JournalPostingId")
+                        .IsUnique()
+                        .HasFilter("\"JournalPostingId\" IS NOT NULL");
+
+                    b.HasIndex("OrganizationId", "Reference")
+                        .IsUnique();
+
+                    b.HasIndex("ShareAccountId", "OrganizationId");
+
+                    b.HasIndex("ShareCapitalAccountId", "OrganizationId");
+
+                    b.HasIndex("TellerSessionId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId", "TellerSessionId", "Status");
+
+                    b.ToTable("share_purchase_transactions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_share_purchase_transactions_amount", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("CK_share_purchase_transactions_resolution", "(\"Status\" = 'PendingApproval' AND \"ResolvedAt\" IS NULL AND \"ResolvedById\" IS NULL AND \"JournalPostingId\" IS NULL AND \"RejectionReason\" IS NULL) OR (\"Status\" = 'Posted' AND \"ResolvedAt\" IS NOT NULL AND \"ResolvedById\" IS NOT NULL AND \"JournalPostingId\" IS NOT NULL AND \"RejectionReason\" IS NULL) OR (\"Status\" = 'Rejected' AND \"ResolvedAt\" IS NOT NULL AND \"ResolvedById\" IS NOT NULL AND \"JournalPostingId\" IS NULL AND \"RejectionReason\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_share_purchase_transactions_units", "\"Units\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("Credora.Infrastructure.Identity.CredoraUser", b =>
@@ -6985,12 +7110,14 @@ namespace Credora.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Credora.Domain.Customers.Customer", null)
+                    b.HasOne("Credora.Domain.Customers.Customer", "Customer")
                         .WithMany()
                         .HasForeignKey("CustomerId", "OrganizationId")
                         .HasPrincipalKey("Id", "OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Customer");
                 });
 
             modelBuilder.Entity("Credora.Domain.Memberships.MemberPortalAccount", b =>
@@ -7081,21 +7208,6 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("Credora.Domain.Notifications.NotificationMessage", b =>
-                {
-                    b.HasOne("Credora.Domain.Organizations.Organization", null)
-                        .WithMany()
-                        .HasForeignKey("OrganizationId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Credora.Domain.Notifications.NotificationTemplate", null)
-                        .WithMany()
-                        .HasForeignKey("TemplateId", "OrganizationId")
-                        .HasPrincipalKey("Id", "OrganizationId")
-                        .OnDelete(DeleteBehavior.Restrict);
-                });
-
-            modelBuilder.Entity("Credora.Domain.Notifications.NotificationTemplate", b =>
                 {
                     b.HasOne("Credora.Domain.Organizations.Organization", null)
                         .WithMany()
@@ -7229,6 +7341,27 @@ namespace Credora.Infrastructure.Migrations
                     b.Navigation("Organization");
                 });
 
+            modelBuilder.Entity("Credora.Domain.Shares.ShareAccount", b =>
+                {
+                    b.HasOne("Credora.Domain.Memberships.Member", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Credora.Domain.Shares.ShareProduct", "ShareProduct")
+                        .WithMany()
+                        .HasForeignKey("ShareProductId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Member");
+
+                    b.Navigation("ShareProduct");
+                });
+
             modelBuilder.Entity("Credora.Domain.Shares.ShareProduct", b =>
                 {
                     b.HasOne("Credora.Domain.Organizations.Organization", null)
@@ -7246,6 +7379,55 @@ namespace Credora.Infrastructure.Migrations
                         .HasPrincipalKey("Id", "OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Credora.Domain.Shares.SharePurchaseTransaction", b =>
+                {
+                    b.HasOne("Credora.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Credora.Domain.Accounting.ChartOfAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CashAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Credora.Domain.Accounting.JournalPosting", "JournalPosting")
+                        .WithMany()
+                        .HasForeignKey("JournalPostingId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Credora.Domain.Shares.ShareAccount", "ShareAccount")
+                        .WithMany()
+                        .HasForeignKey("ShareAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Credora.Domain.Accounting.ChartOfAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ShareCapitalAccountId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Credora.Domain.Organizations.TellerSession", "TellerSession")
+                        .WithMany()
+                        .HasForeignKey("TellerSessionId", "OrganizationId")
+                        .HasPrincipalKey("Id", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("JournalPosting");
+
+                    b.Navigation("ShareAccount");
+
+                    b.Navigation("TellerSession");
                 });
 
             modelBuilder.Entity("Credora.Infrastructure.Identity.MfaEmailOtpChallenge", b =>

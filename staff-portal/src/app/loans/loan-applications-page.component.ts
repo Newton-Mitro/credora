@@ -17,7 +17,10 @@ import { PaginationComponent } from '../shared/pagination.component';
 import {
   LoanApplication,
   LoanApprovalDecision,
+  LoanApplicationCollateralOptions,
+  LoanApplicationCollateralSource,
   LoanApplicationCollateralPayload,
+  LoanCollateralAccountOption,
   LoanApplicationDisbursementRecordPayload,
   LoanAccountStatus,
   LoanAccountSubledgerEntryType,
@@ -33,6 +36,7 @@ import {
   LoanApplicationRepaymentReversalApprovalPayload,
   LoanApplicationRepaymentReversalStatus,
   LoanApplicationRepaymentSchedulePayload,
+  ReleaseLoanApplicationCollateralPayload,
   LoanApplicationRestructuringAssessmentPayload,
   LoanApplicationRestructuringStatus,
   LoanApplicationRestructuringApprovalPayload,
@@ -81,6 +85,7 @@ export class LoanApplicationsPageComponent {
   protected readonly LoanProductType = LoanProductType;
   protected readonly CustomerType = CustomerType;
   protected readonly LoanApplicationStatus = LoanApplicationStatus;
+  protected readonly LoanApplicationCollateralSource = LoanApplicationCollateralSource;
   protected readonly LoanApprovalDecision = LoanApprovalDecision;
   protected readonly LoanDisbursementChannel = LoanDisbursementChannel;
   protected readonly LoanDisbursementRequestStatus = LoanDisbursementRequestStatus;
@@ -250,6 +255,11 @@ export class LoanApplicationsPageComponent {
   protected readonly securityFormApplicationId = signal<string | null>(null);
   protected readonly securityFormType = signal<'guarantor' | 'collateral' | null>(null);
   protected readonly savingSecurityApplicationId = signal<string | null>(null);
+  protected readonly collateralOptions = signal<LoanApplicationCollateralOptions | null>(null);
+  protected readonly loadingCollateralOptions = signal(false);
+  protected readonly collateralReleaseFormId = signal<string | null>(null);
+  protected readonly collateralReleaseNotes = signal('');
+  protected readonly releasingCollateralId = signal<string | null>(null);
   protected readonly sanctionFormApplicationId = signal<string | null>(null);
   protected readonly sanctioningApplicationId = signal<string | null>(null);
   protected readonly disbursementFormApplicationId = signal<string | null>(null);
@@ -300,6 +310,12 @@ export class LoanApplicationsPageComponent {
   protected disbursementDraft = this.emptyDisbursementDraft();
   protected readonly currentUserId = this.auth.currentUser()?.id ?? null;
   private disbursementOptionsRequestId = 0;
+  private collateralOptionsRequestId = 0;
+  protected readonly collateralSourceOptions: SelectFieldOption[] = [
+    { value: LoanApplicationCollateralSource.Other, label: 'Other property' },
+    { value: LoanApplicationCollateralSource.ShareAccount, label: 'Share account' },
+    { value: LoanApplicationCollateralSource.DepositAccount, label: 'Deposit account' },
+  ];
   protected readonly tellerSessionOptions = computed(() =>
     (this.disbursementOptions()?.tellerSessions ?? []).map((session) => ({
       value: session.id,
@@ -377,6 +393,12 @@ export class LoanApplicationsPageComponent {
       this.savingSecurityApplicationId.set(null);
       this.guarantorDraft = this.emptyGuarantorDraft();
       this.collateralDraft = this.emptyCollateralDraft();
+      this.collateralOptionsRequestId++;
+      this.collateralOptions.set(null);
+      this.loadingCollateralOptions.set(false);
+      this.collateralReleaseFormId.set(null);
+      this.collateralReleaseNotes.set('');
+      this.releasingCollateralId.set(null);
       this.sanctionFormApplicationId.set(null);
       this.sanctioningApplicationId.set(null);
       this.sanctionDraft = this.emptySanctionDraft();
@@ -716,7 +738,7 @@ export class LoanApplicationsPageComponent {
     });
   }
 
-  protected toggleRepaymentForm(application: LoanApplication): void {
+  protected toggleRepaymentForm(application: LoanApplication, installmentId?: string): void {
     if (!this.canRecordRepayment() ||
         !this.isRepayable(application) ||
         this.recordingRepaymentApplicationId()) return;
@@ -726,7 +748,9 @@ export class LoanApplicationsPageComponent {
       return;
     }
 
-    const firstInstallment = this.repayableInstallments(application)[0];
+    const repayableInstallments = this.repayableInstallments(application);
+    const firstInstallment = repayableInstallments.find((installment) => installment.id === installmentId) ??
+      repayableInstallments[0];
     if (!firstInstallment) return;
     this.repaymentFormApplicationId.set(application.id);
     this.repaymentDraft = {
@@ -1436,7 +1460,72 @@ export class LoanApplicationsPageComponent {
     this.securityFormType.set(formType);
     this.guarantorDraft = this.emptyGuarantorDraft();
     this.collateralDraft = this.emptyCollateralDraft();
+    this.collateralOptions.set(null);
+    if (formType === 'collateral') this.loadCollateralOptions(application);
     this.clearMessages();
+  }
+
+  protected changeCollateralSource(source: LoanApplicationCollateralSource): void {
+    this.collateralDraft.source = source;
+    this.collateralDraft.shareAccountId = '';
+    this.collateralDraft.depositAccountId = '';
+    this.collateralDraft.pledgedAmount = null;
+  }
+
+  protected selectCollateralAccount(accountId: string): void {
+    if (this.collateralDraft.source === LoanApplicationCollateralSource.ShareAccount) {
+      this.collateralDraft.shareAccountId = accountId;
+    } else if (this.collateralDraft.source === LoanApplicationCollateralSource.DepositAccount) {
+      this.collateralDraft.depositAccountId = accountId;
+    }
+    this.collateralDraft.pledgedAmount = null;
+  }
+
+  protected collateralAccountOptions(): SelectFieldOption[] {
+    const accounts = this.collateralDraft.source === LoanApplicationCollateralSource.ShareAccount
+      ? this.collateralOptions()?.shareAccounts ?? []
+      : this.collateralDraft.source === LoanApplicationCollateralSource.DepositAccount
+        ? this.collateralOptions()?.depositAccounts ?? []
+        : [];
+    return accounts.map((account) => ({
+      value: account.id,
+      label: `${account.accountReference} — ${account.productName} · Balance ${account.currencyCode} ${account.currentValue.toFixed(4)} · ${account.availableAmount.toFixed(4)} available to pledge`,
+    }));
+  }
+
+  protected selectedCollateralAccount(): LoanCollateralAccountOption | null {
+    const accountId = this.collateralDraft.source === LoanApplicationCollateralSource.ShareAccount
+      ? this.collateralDraft.shareAccountId
+      : this.collateralDraft.source === LoanApplicationCollateralSource.DepositAccount
+        ? this.collateralDraft.depositAccountId
+        : '';
+    if (!accountId) return null;
+    const accounts = this.collateralDraft.source === LoanApplicationCollateralSource.ShareAccount
+      ? this.collateralOptions()?.shareAccounts
+      : this.collateralOptions()?.depositAccounts;
+    return accounts?.find((account) => account.id === accountId) ?? null;
+  }
+
+  private loadCollateralOptions(application: LoanApplication): void {
+    const requestId = ++this.collateralOptionsRequestId;
+    const generation = this.organizationGeneration;
+    this.loadingCollateralOptions.set(true);
+    this.api.getCollateralOptions(application.id).pipe(
+      finalize(() => {
+        if (requestId === this.collateralOptionsRequestId) this.loadingCollateralOptions.set(false);
+      }),
+    ).subscribe({
+      next: (options) => {
+        if (generation === this.organizationGeneration && requestId === this.collateralOptionsRequestId) {
+          this.collateralOptions.set(options);
+        }
+      },
+      error: (error: unknown) => {
+        if (generation === this.organizationGeneration && requestId === this.collateralOptionsRequestId) {
+          this.actionError.set(this.describeError(error));
+        }
+      },
+    });
   }
 
   protected recordGuarantor(form: NgForm, application: LoanApplication): void {
@@ -1487,12 +1576,37 @@ export class LoanApplicationsPageComponent {
       return;
     }
 
+    const source = this.collateralDraft.source;
+    const account = this.selectedCollateralAccount();
+    if (source !== LoanApplicationCollateralSource.Other &&
+        (!account || !this.collateralDraft.pledgedAmount ||
+         this.collateralDraft.pledgedAmount > account.availableAmount)) {
+      this.actionError.set('Select an eligible account and enter a pledged amount within its available value.');
+      return;
+    }
+
     const generation = this.organizationGeneration;
     const payload: LoanApplicationCollateralPayload = {
-      ownerCustomerId: this.collateralDraft.ownerCustomerId || null,
-      type: this.collateralDraft.type.trim(),
-      description: this.collateralDraft.description.trim(),
+      ownerCustomerId: source === LoanApplicationCollateralSource.Other
+        ? this.collateralDraft.ownerCustomerId || null
+        : application.customerId,
+      type: source === LoanApplicationCollateralSource.Other
+        ? this.collateralDraft.type.trim()
+        : source === LoanApplicationCollateralSource.ShareAccount ? 'Share account' : 'Deposit account',
+      description: source === LoanApplicationCollateralSource.Other
+        ? this.collateralDraft.description.trim()
+        : `${account!.accountReference} — ${account!.productName}`,
       notes: this.collateralDraft.notes.trim() || null,
+      source,
+      shareAccountId: source === LoanApplicationCollateralSource.ShareAccount
+        ? this.collateralDraft.shareAccountId
+        : null,
+      depositAccountId: source === LoanApplicationCollateralSource.DepositAccount
+        ? this.collateralDraft.depositAccountId
+        : null,
+      pledgedAmount: source === LoanApplicationCollateralSource.Other
+        ? null
+        : this.collateralDraft.pledgedAmount,
     };
     this.actionError.set(null);
     this.successMessage.set(null);
@@ -1507,7 +1621,54 @@ export class LoanApplicationsPageComponent {
         this.applications.update((applications) =>
           applications.map((item) => item.id === updated.id ? updated : item));
         this.closeSecurityForm();
-        this.successMessage.set('Collateral description recorded. No value, ownership, or legal status was assessed.');
+        this.successMessage.set(source === LoanApplicationCollateralSource.Other
+          ? 'Collateral description recorded. No value, ownership, or legal status was assessed.'
+          : 'Collateral hold recorded. Incoming funds remain allowed; withdrawals cannot use the pledged amount.');
+      },
+      error: (error: unknown) => {
+        if (generation === this.organizationGeneration) this.actionError.set(this.describeError(error));
+      },
+    });
+  }
+
+  protected startCollateralRelease(collateralId: string): void {
+    this.collateralReleaseFormId.set(collateralId);
+    this.collateralReleaseNotes.set('');
+  }
+
+  protected cancelCollateralRelease(): void {
+    this.collateralReleaseFormId.set(null);
+    this.collateralReleaseNotes.set('');
+  }
+
+  protected releaseCollateral(
+    form: NgForm,
+    application: LoanApplication,
+    collateralId: string,
+  ): void {
+    if (form.invalid || !this.canCaptureSecurity() || this.releasingCollateralId()) {
+      form.control.markAllAsTouched();
+      return;
+    }
+
+    const generation = this.organizationGeneration;
+    const payload: ReleaseLoanApplicationCollateralPayload = {
+      notes: this.collateralReleaseNotes().trim(),
+    };
+    this.actionError.set(null);
+    this.successMessage.set(null);
+    this.releasingCollateralId.set(collateralId);
+    this.api.releaseCollateral(application.id, collateralId, payload).pipe(
+      finalize(() => {
+        if (generation === this.organizationGeneration) this.releasingCollateralId.set(null);
+      }),
+    ).subscribe({
+      next: (updated) => {
+        if (generation !== this.organizationGeneration) return;
+        this.applications.update((applications) =>
+          applications.map((item) => item.id === updated.id ? updated : item));
+        this.cancelCollateralRelease();
+        this.successMessage.set('Collateral hold released.');
       },
       error: (error: unknown) => {
         if (generation === this.organizationGeneration) this.actionError.set(this.describeError(error));
@@ -1733,6 +1894,10 @@ export class LoanApplicationsPageComponent {
               requestGeneration !== this.applicationsRequestGeneration) return;
           this.applications.set([application]);
           this.totalCount.set(1);
+          const repaymentInstallmentId = this.route.snapshot.queryParamMap.get('repaymentInstallment');
+          if (this.isDetailPage && repaymentInstallmentId && this.canRecordRepayment()) {
+            this.toggleRepaymentForm(application, repaymentInstallmentId);
+          }
           if (this.isEditPage && application.status === LoanApplicationStatus.Draft) {
             this.editingApplicationId.set(application.id);
             this.draft = {
@@ -1872,12 +2037,25 @@ export class LoanApplicationsPageComponent {
   }
 
   private emptyCollateralDraft(): {
+    source: LoanApplicationCollateralSource;
+    shareAccountId: string;
+    depositAccountId: string;
+    pledgedAmount: number | null;
     ownerCustomerId: string;
     type: string;
     description: string;
     notes: string;
   } {
-    return { ownerCustomerId: '', type: '', description: '', notes: '' };
+    return {
+      source: LoanApplicationCollateralSource.Other,
+      shareAccountId: '',
+      depositAccountId: '',
+      pledgedAmount: null,
+      ownerCustomerId: '',
+      type: '',
+      description: '',
+      notes: '',
+    };
   }
 
   private emptySanctionDraft(): {
@@ -1942,6 +2120,9 @@ export class LoanApplicationsPageComponent {
   }
 
   private closeSecurityForm(): void {
+    this.collateralOptionsRequestId++;
+    this.collateralOptions.set(null);
+    this.loadingCollateralOptions.set(false);
     this.securityFormApplicationId.set(null);
     this.securityFormType.set(null);
     this.guarantorDraft = this.emptyGuarantorDraft();

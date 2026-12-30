@@ -7,6 +7,7 @@ using Credora.Application.Abstractions;
 using Credora.Domain.Organizations;
 using Credora.Domain.Deposits;
 using Credora.Domain.Loans;
+using Credora.Domain.Shares;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -106,6 +107,12 @@ public sealed class TellerSessionsController(
             .GroupBy(x => x.TellerSessionId!.Value)
             .Select(x => new { SessionId = x.Key, Amount = x.Sum(disbursement => disbursement.Amount) })
             .ToDictionaryAsync(x => x.SessionId, x => x.Amount, cancellationToken);
+        var sharePurchaseAmounts = await db.SharePurchaseTransactions
+            .Where(x => sessionIds.Contains(x.TellerSessionId) &&
+                        x.Status == SharePurchaseStatus.Posted)
+            .GroupBy(x => x.TellerSessionId)
+            .Select(x => new { SessionId = x.Key, Amount = x.Sum(purchase => purchase.Amount) })
+            .ToDictionaryAsync(x => x.SessionId, x => x.Amount, cancellationToken);
         var rows = pageSessions
             .Select(x =>
             {
@@ -113,7 +120,8 @@ public sealed class TellerSessionsController(
                     incomingAmounts.GetValueOrDefault(x.Session.Id) -
                     outgoingAmounts.GetValueOrDefault(x.Session.Id) +
                     transactionAmounts.GetValueOrDefault(x.Session.Id) -
-                    loanDisbursementAmounts.GetValueOrDefault(x.Session.Id);
+                    loanDisbursementAmounts.GetValueOrDefault(x.Session.Id) +
+                    sharePurchaseAmounts.GetValueOrDefault(x.Session.Id);
                 return new TellerSessionResponse(
                     x.Session.Id,
                     x.BusinessDay.Id,
@@ -628,6 +636,13 @@ public sealed class TellerSessionsController(
             {
                 return Conflict("Resolve pending deposit cash transactions before closing this teller session.");
             }
+            if (await db.SharePurchaseTransactions.AnyAsync(
+                    x => x.TellerSessionId == session.Id &&
+                         x.Status == SharePurchaseStatus.PendingApproval,
+                    cancellationToken))
+            {
+                return Conflict("Resolve pending share purchases before closing this teller session.");
+            }
             if (await db.LoanApplicationDisbursementRequests.AnyAsync(
                     x => x.TellerSessionId == session.Id &&
                          x.Status == LoanDisbursementRequestStatus.Pending,
@@ -733,7 +748,10 @@ public sealed class TellerSessionsController(
                         x.Channel == LoanDisbursementChannel.TellerCash &&
                         x.Status == LoanDisbursementRequestStatus.Posted)
             .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
-        return deposits - withdrawals - loanDisbursements;
+        var sharePurchases = await db.SharePurchaseTransactions
+            .Where(x => x.TellerSessionId == sessionId && x.Status == SharePurchaseStatus.Posted)
+            .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+        return deposits - withdrawals - loanDisbursements + sharePurchases;
     }
 
     private static string FormatAmount(decimal amount) =>

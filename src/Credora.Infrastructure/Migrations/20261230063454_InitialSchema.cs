@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Credora.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class ConsolidatedCredoraSchema : Migration
+    public partial class InitialSchema : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -35,6 +35,8 @@ namespace Credora.Infrastructure.Migrations
                     IsActive = table.Column<bool>(type: "boolean", nullable: false),
                     IsPlatformAdministrator = table.Column<bool>(type: "boolean", nullable: false),
                     EmailOtpEnabled = table.Column<bool>(type: "boolean", nullable: false),
+                    ProfilePhotoId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ProfilePhotoContentType = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     UserName = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
                     NormalizedUserName = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
@@ -111,6 +113,64 @@ namespace Credora.Infrastructure.Migrations
                 {
                     table.PrimaryKey("PK_fixed_assets", x => x.Id);
                     table.UniqueConstraint("AK_fixed_assets_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
+                });
+
+            migrationBuilder.CreateTable(
+                name: "LeaveCalendarHolidays",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Date = table.Column<DateOnly>(type: "date", nullable: false),
+                    Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_LeaveCalendarHolidays", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "LeaveTypes",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Code = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    IsPaid = table.Column<bool>(type: "boolean", nullable: false),
+                    TracksBalance = table.Column<bool>(type: "boolean", nullable: false),
+                    AnnualEntitlementDays = table.Column<decimal>(type: "numeric(6,2)", precision: 6, scale: 2, nullable: false),
+                    CarryoverCapDays = table.Column<decimal>(type: "numeric(6,2)", precision: 6, scale: 2, nullable: false),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_LeaveTypes", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "OrganizationLeaveCalendars",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    WorkingDaysMask = table.Column<int>(type: "integer", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_OrganizationLeaveCalendars", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -426,16 +486,23 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "notification_templates",
+                name: "notification_messages",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    Code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
-                    Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     Channel = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    Recipient = table.Column<string>(type: "character varying(320)", maxLength: 320, nullable: false),
                     Subject = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     Body = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: false),
-                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
+                    Status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    AttemptCount = table.Column<int>(type: "integer", nullable: false),
+                    NextAttemptAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ProcessingStartedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeliveredAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ProviderReference = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    LastError = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    DeliveryOutcomeUnknown = table.Column<bool>(type: "boolean", nullable: false),
+                    IdempotencyKey = table.Column<Guid>(type: "uuid", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
@@ -444,10 +511,10 @@ namespace Credora.Infrastructure.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_notification_templates", x => x.Id);
-                    table.UniqueConstraint("AK_notification_templates_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
+                    table.PrimaryKey("PK_notification_messages", x => x.Id);
+                    table.UniqueConstraint("AK_notification_messages_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
                     table.ForeignKey(
-                        name: "FK_notification_templates_organizations_OrganizationId",
+                        name: "FK_notification_messages_organizations_OrganizationId",
                         column: x => x.OrganizationId,
                         principalTable: "organizations",
                         principalColumn: "Id",
@@ -726,24 +793,17 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "notification_messages",
+                name: "notification_delivery_attempts",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    TemplateId = table.Column<Guid>(type: "uuid", nullable: true),
-                    Channel = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    Recipient = table.Column<string>(type: "character varying(320)", maxLength: 320, nullable: false),
-                    Subject = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Body = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: false),
-                    Status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    AttemptCount = table.Column<int>(type: "integer", nullable: false),
-                    NextAttemptAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    ProcessingStartedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeliveredAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    NotificationMessageId = table.Column<Guid>(type: "uuid", nullable: false),
+                    AttemptNumber = table.Column<int>(type: "integer", nullable: false),
+                    Outcome = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    StartedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CompletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     ProviderReference = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    LastError = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    DeliveryOutcomeUnknown = table.Column<bool>(type: "boolean", nullable: false),
-                    IdempotencyKey = table.Column<Guid>(type: "uuid", nullable: false),
+                    Error = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
@@ -752,16 +812,15 @@ namespace Credora.Infrastructure.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_notification_messages", x => x.Id);
-                    table.UniqueConstraint("AK_notification_messages_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
+                    table.PrimaryKey("PK_notification_delivery_attempts", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_notification_messages_notification_templates_TemplateId_Org~",
-                        columns: x => new { x.TemplateId, x.OrganizationId },
-                        principalTable: "notification_templates",
+                        name: "FK_notification_delivery_attempts_notification_messages_Notifi~",
+                        columns: x => new { x.NotificationMessageId, x.OrganizationId },
+                        principalTable: "notification_messages",
                         principalColumns: new[] { "Id", "OrganizationId" },
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_notification_messages_organizations_OrganizationId",
+                        name: "FK_notification_delivery_attempts_organizations_OrganizationId",
                         column: x => x.OrganizationId,
                         principalTable: "organizations",
                         principalColumn: "Id",
@@ -1176,41 +1235,6 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "notification_delivery_attempts",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    NotificationMessageId = table.Column<Guid>(type: "uuid", nullable: false),
-                    AttemptNumber = table.Column<int>(type: "integer", nullable: false),
-                    Outcome = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    StartedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CompletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    ProviderReference = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    Error = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_notification_delivery_attempts", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_notification_delivery_attempts_notification_messages_Notifi~",
-                        columns: x => new { x.NotificationMessageId, x.OrganizationId },
-                        principalTable: "notification_messages",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_notification_delivery_attempts_organizations_OrganizationId",
-                        column: x => x.OrganizationId,
-                        principalTable: "organizations",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "inventory_purchase_order_lines",
                 columns: table => new
                 {
@@ -1537,6 +1561,46 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "EmployeeLeaveRequests",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    EmployeeId = table.Column<Guid>(type: "uuid", nullable: false),
+                    LeaveTypeId = table.Column<Guid>(type: "uuid", nullable: false),
+                    StartDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    EndDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    DaysRequested = table.Column<decimal>(type: "numeric(6,2)", precision: 6, scale: 2, nullable: false),
+                    Reason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: false),
+                    Status = table.Column<int>(type: "integer", nullable: false),
+                    SubmittedById = table.Column<Guid>(type: "uuid", nullable: false),
+                    SubmittedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    ResolvedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    ResolvedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ResolutionNotes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_EmployeeLeaveRequests", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_EmployeeLeaveRequests_LeaveTypes_LeaveTypeId",
+                        column: x => x.LeaveTypeId,
+                        principalTable: "LeaveTypes",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_EmployeeLeaveRequests_employees_EmployeeId",
+                        column: x => x.EmployeeId,
+                        principalTable: "employees",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "salary_structures",
                 columns: table => new
                 {
@@ -1571,6 +1635,31 @@ namespace Credora.Infrastructure.Migrations
                         principalTable: "organizations",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "organization_user_assignment_roles",
+                columns: table => new
+                {
+                    UserId = table.Column<Guid>(type: "uuid", nullable: false),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false),
+                    RoleId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_organization_user_assignment_roles", x => new { x.UserId, x.OrganizationId, x.RoleId });
+                    table.ForeignKey(
+                        name: "FK_organization_user_assignment_roles_organization_roles_RoleI~",
+                        columns: x => new { x.RoleId, x.OrganizationId },
+                        principalTable: "organization_roles",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_organization_user_assignment_roles_organization_user_assign~",
+                        columns: x => new { x.UserId, x.OrganizationId },
+                        principalTable: "organization_user_assignments",
+                        principalColumns: new[] { "UserId", "OrganizationId" },
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -1880,6 +1969,42 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "share_accounts",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    MemberId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ShareProductId = table.Column<Guid>(type: "uuid", nullable: false),
+                    AccountReference = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
+                    OpenedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    OpenedById = table.Column<Guid>(type: "uuid", nullable: false),
+                    Revision = table.Column<int>(type: "integer", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_share_accounts", x => x.Id);
+                    table.UniqueConstraint("AK_share_accounts_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
+                    table.ForeignKey(
+                        name: "FK_share_accounts_members_MemberId_OrganizationId",
+                        columns: x => new { x.MemberId, x.OrganizationId },
+                        principalTable: "members",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_share_accounts_share_products_ShareProductId_OrganizationId",
+                        columns: x => new { x.ShareProductId, x.OrganizationId },
+                        principalTable: "share_products",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "share_subscriptions",
                 columns: table => new
                 {
@@ -1925,6 +2050,31 @@ namespace Credora.Infrastructure.Migrations
                         principalTable: "share_products",
                         principalColumns: new[] { "Id", "OrganizationId" },
                         onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "EmployeeLeaveRequestYearAllocations",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    LeaveRequestId = table.Column<Guid>(type: "uuid", nullable: false),
+                    LeaveYear = table.Column<int>(type: "integer", nullable: false),
+                    DaysRequested = table.Column<decimal>(type: "numeric(6,2)", precision: 6, scale: 2, nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_EmployeeLeaveRequestYearAllocations", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_EmployeeLeaveRequestYearAllocations_EmployeeLeaveRequests_L~",
+                        column: x => x.LeaveRequestId,
+                        principalTable: "EmployeeLeaveRequests",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -3037,6 +3187,81 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "share_purchase_transactions",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    ShareAccountId = table.Column<Guid>(type: "uuid", nullable: false),
+                    TellerSessionId = table.Column<Guid>(type: "uuid", nullable: false),
+                    CashAccountId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ShareCapitalAccountId = table.Column<Guid>(type: "uuid", nullable: false),
+                    IdempotencyKey = table.Column<Guid>(type: "uuid", nullable: false),
+                    Units = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    UnitValue = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    Amount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
+                    Status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    Reference = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    Notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    RecordedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    RecordedById = table.Column<Guid>(type: "uuid", nullable: false),
+                    ResolvedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ResolvedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    RejectionReason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    JournalPostingId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Revision = table.Column<int>(type: "integer", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_share_purchase_transactions", x => x.Id);
+                    table.UniqueConstraint("AK_share_purchase_transactions_Id_OrganizationId", x => new { x.Id, x.OrganizationId });
+                    table.CheckConstraint("CK_share_purchase_transactions_amount", "\"Amount\" > 0");
+                    table.CheckConstraint("CK_share_purchase_transactions_resolution", "(\"Status\" = 'PendingApproval' AND \"ResolvedAt\" IS NULL AND \"ResolvedById\" IS NULL AND \"JournalPostingId\" IS NULL AND \"RejectionReason\" IS NULL) OR (\"Status\" = 'Posted' AND \"ResolvedAt\" IS NOT NULL AND \"ResolvedById\" IS NOT NULL AND \"JournalPostingId\" IS NOT NULL AND \"RejectionReason\" IS NULL) OR (\"Status\" = 'Rejected' AND \"ResolvedAt\" IS NOT NULL AND \"ResolvedById\" IS NOT NULL AND \"JournalPostingId\" IS NULL AND \"RejectionReason\" IS NOT NULL)");
+                    table.CheckConstraint("CK_share_purchase_transactions_units", "\"Units\" > 0");
+                    table.ForeignKey(
+                        name: "FK_share_purchase_transactions_chart_of_accounts_CashAccountId~",
+                        columns: x => new { x.CashAccountId, x.OrganizationId },
+                        principalTable: "chart_of_accounts",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_share_purchase_transactions_chart_of_accounts_ShareCapitalA~",
+                        columns: x => new { x.ShareCapitalAccountId, x.OrganizationId },
+                        principalTable: "chart_of_accounts",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_share_purchase_transactions_journal_postings_JournalPosting~",
+                        columns: x => new { x.JournalPostingId, x.OrganizationId },
+                        principalTable: "journal_postings",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_share_purchase_transactions_organizations_OrganizationId",
+                        column: x => x.OrganizationId,
+                        principalTable: "organizations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_share_purchase_transactions_share_accounts_ShareAccountId_O~",
+                        columns: x => new { x.ShareAccountId, x.OrganizationId },
+                        principalTable: "share_accounts",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_share_purchase_transactions_teller_sessions_TellerSessionId~",
+                        columns: x => new { x.TellerSessionId, x.OrganizationId },
+                        principalTable: "teller_sessions",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "journal_voucher_lines",
                 columns: table => new
                 {
@@ -3519,6 +3744,22 @@ namespace Credora.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_EmployeeLeaveRequests_EmployeeId",
+                table: "EmployeeLeaveRequests",
+                column: "EmployeeId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EmployeeLeaveRequests_LeaveTypeId",
+                table: "EmployeeLeaveRequests",
+                column: "LeaveTypeId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EmployeeLeaveRequestYearAllocations_LeaveRequestId_LeaveYear",
+                table: "EmployeeLeaveRequestYearAllocations",
+                columns: new[] { "LeaveRequestId", "LeaveYear" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "IX_employees_BranchId_OrganizationId",
                 table: "employees",
                 columns: new[] { "BranchId", "OrganizationId" });
@@ -3789,6 +4030,18 @@ namespace Credora.Infrastructure.Migrations
                 name: "IX_journal_vouchers_ReversalOfPostingId_OrganizationId",
                 table: "journal_vouchers",
                 columns: new[] { "ReversalOfPostingId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LeaveCalendarHolidays_OrganizationId_Date",
+                table: "LeaveCalendarHolidays",
+                columns: new[] { "OrganizationId", "Date" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LeaveTypes_OrganizationId_Code",
+                table: "LeaveTypes",
+                columns: new[] { "OrganizationId", "Code" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_loan_account_lifecycle_actions_LoanAccountId_OrganizationId",
@@ -4387,17 +4640,6 @@ namespace Credora.Infrastructure.Migrations
                 columns: new[] { "OrganizationId", "Status", "NextAttemptAt" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_notification_messages_TemplateId_OrganizationId",
-                table: "notification_messages",
-                columns: new[] { "TemplateId", "OrganizationId" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_notification_templates_OrganizationId_Code",
-                table: "notification_templates",
-                columns: new[] { "OrganizationId", "Code" },
-                unique: true);
-
-            migrationBuilder.CreateIndex(
                 name: "IX_organization_invitations_BranchId_OrganizationId",
                 table: "organization_invitations",
                 columns: new[] { "BranchId", "OrganizationId" });
@@ -4430,6 +4672,11 @@ namespace Credora.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_organization_user_assignment_roles_RoleId_OrganizationId",
+                table: "organization_user_assignment_roles",
+                columns: new[] { "RoleId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_organization_user_assignments_BranchId_OrganizationId",
                 table: "organization_user_assignments",
                 columns: new[] { "BranchId", "OrganizationId" });
@@ -4443,6 +4690,12 @@ namespace Credora.Infrastructure.Migrations
                 name: "IX_organization_user_assignments_RoleId_OrganizationId",
                 table: "organization_user_assignments",
                 columns: new[] { "RoleId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OrganizationLeaveCalendars_OrganizationId",
+                table: "OrganizationLeaveCalendars",
+                column: "OrganizationId",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_organizations_Code",
@@ -4559,6 +4812,28 @@ namespace Credora.Infrastructure.Migrations
                 columns: new[] { "OrganizationId", "EmployeeId", "EffectiveFrom" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_share_accounts_MemberId_OrganizationId",
+                table: "share_accounts",
+                columns: new[] { "MemberId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_share_accounts_OrganizationId_AccountReference",
+                table: "share_accounts",
+                columns: new[] { "OrganizationId", "AccountReference" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_share_accounts_OrganizationId_MemberId_ShareProductId",
+                table: "share_accounts",
+                columns: new[] { "OrganizationId", "MemberId", "ShareProductId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_share_accounts_ShareProductId_OrganizationId",
+                table: "share_accounts",
+                columns: new[] { "ShareProductId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_share_product_policy_versions_OrganizationId_ShareProductId",
                 table: "share_product_policy_versions",
                 columns: new[] { "OrganizationId", "ShareProductId" },
@@ -4581,6 +4856,55 @@ namespace Credora.Infrastructure.Migrations
                 table: "share_products",
                 columns: new[] { "OrganizationId", "Code" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_share_purchase_transactions_CashAccountId_OrganizationId",
+                table: "share_purchase_transactions",
+                columns: new[] { "CashAccountId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_share_purchase_transactions_JournalPostingId_OrganizationId",
+                table: "share_purchase_transactions",
+                columns: new[] { "JournalPostingId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_share_purchase_transactions_OrganizationId_IdempotencyKey",
+                table: "share_purchase_transactions",
+                columns: new[] { "OrganizationId", "IdempotencyKey" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_share_purchase_transactions_OrganizationId_JournalPostingId",
+                table: "share_purchase_transactions",
+                columns: new[] { "OrganizationId", "JournalPostingId" },
+                unique: true,
+                filter: "\"JournalPostingId\" IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_share_purchase_transactions_OrganizationId_Reference",
+                table: "share_purchase_transactions",
+                columns: new[] { "OrganizationId", "Reference" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_share_purchase_transactions_OrganizationId_TellerSessionId_~",
+                table: "share_purchase_transactions",
+                columns: new[] { "OrganizationId", "TellerSessionId", "Status" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_share_purchase_transactions_ShareAccountId_OrganizationId",
+                table: "share_purchase_transactions",
+                columns: new[] { "ShareAccountId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_share_purchase_transactions_ShareCapitalAccountId_Organizat~",
+                table: "share_purchase_transactions",
+                columns: new[] { "ShareCapitalAccountId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_share_purchase_transactions_TellerSessionId_OrganizationId",
+                table: "share_purchase_transactions",
+                columns: new[] { "TellerSessionId", "OrganizationId" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_share_subscription_decision_records_ShareSubscriptionId_Org~",
@@ -4768,6 +5092,9 @@ namespace Credora.Infrastructure.Migrations
                 name: "deposit_cash_transactions");
 
             migrationBuilder.DropTable(
+                name: "EmployeeLeaveRequestYearAllocations");
+
+            migrationBuilder.DropTable(
                 name: "fixed_asset_depreciation_runs");
 
             migrationBuilder.DropTable(
@@ -4775,6 +5102,9 @@ namespace Credora.Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "journal_ledger_entries");
+
+            migrationBuilder.DropTable(
+                name: "LeaveCalendarHolidays");
 
             migrationBuilder.DropTable(
                 name: "loan_account_lifecycle_actions");
@@ -4834,7 +5164,10 @@ namespace Credora.Infrastructure.Migrations
                 name: "organization_role_permissions");
 
             migrationBuilder.DropTable(
-                name: "organization_user_assignments");
+                name: "organization_user_assignment_roles");
+
+            migrationBuilder.DropTable(
+                name: "OrganizationLeaveCalendars");
 
             migrationBuilder.DropTable(
                 name: "payment_transactions");
@@ -4849,6 +5182,9 @@ namespace Credora.Infrastructure.Migrations
                 name: "salary_structures");
 
             migrationBuilder.DropTable(
+                name: "share_purchase_transactions");
+
+            migrationBuilder.DropTable(
                 name: "share_subscription_decision_records");
 
             migrationBuilder.DropTable(
@@ -4856,6 +5192,9 @@ namespace Credora.Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "AspNetRoles");
+
+            migrationBuilder.DropTable(
+                name: "EmployeeLeaveRequests");
 
             migrationBuilder.DropTable(
                 name: "fixed_assets");
@@ -4879,13 +5218,10 @@ namespace Credora.Infrastructure.Migrations
                 name: "loan_accounts");
 
             migrationBuilder.DropTable(
-                name: "members");
-
-            migrationBuilder.DropTable(
                 name: "notification_messages");
 
             migrationBuilder.DropTable(
-                name: "organization_roles");
+                name: "organization_user_assignments");
 
             migrationBuilder.DropTable(
                 name: "deposit_accounts");
@@ -4894,13 +5230,16 @@ namespace Credora.Infrastructure.Migrations
                 name: "payroll_runs");
 
             migrationBuilder.DropTable(
-                name: "AspNetUsers");
-
-            migrationBuilder.DropTable(
-                name: "employees");
+                name: "share_accounts");
 
             migrationBuilder.DropTable(
                 name: "share_subscriptions");
+
+            migrationBuilder.DropTable(
+                name: "LeaveTypes");
+
+            migrationBuilder.DropTable(
+                name: "employees");
 
             migrationBuilder.DropTable(
                 name: "inventory_purchase_order_lines");
@@ -4915,10 +5254,16 @@ namespace Credora.Infrastructure.Migrations
                 name: "loan_application_repayment_installments");
 
             migrationBuilder.DropTable(
-                name: "notification_templates");
+                name: "AspNetUsers");
+
+            migrationBuilder.DropTable(
+                name: "organization_roles");
 
             migrationBuilder.DropTable(
                 name: "deposit_product_policy_versions");
+
+            migrationBuilder.DropTable(
+                name: "members");
 
             migrationBuilder.DropTable(
                 name: "membership_applications");

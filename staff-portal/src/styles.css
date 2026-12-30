@@ -171,3 +171,38 @@ nav[aria-label="Primary navigation"]::-webkit-scrollbar-thumb:hover {
     @apply scroll-auto animate-none transition-none;
   }
 }
+
+@media print {
+  body.member-print-page {
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+
+  body.member-print-page app-admin-layout > div {
+    display: block !important;
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+
+  body.member-print-page #admin-sidebar,
+  body.member-print-page app-admin-layout main > header,
+  body.member-print-page .member-print-toolbar,
+  body.member-print-page [role="presentation"] {
+    display: none !important;
+  }
+
+  body.member-print-page app-admin-layout main {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.member-print-page app-member-certificate-page {
+    display: block !important;
+  }
+
+  body.member-print-page app-member-certificate-page article {
+    break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

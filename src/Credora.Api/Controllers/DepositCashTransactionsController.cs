@@ -8,6 +8,7 @@ using Credora.Domain.Accounting;
 using Credora.Domain.Customers;
 using Credora.Domain.Deposits;
 using Credora.Domain.Loans;
+using Credora.Domain.Shares;
 using Credora.Domain.Organizations;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -148,6 +149,7 @@ public sealed class DepositCashTransactionsController(
                 account.Id,
                 DepositCashTransactionType.Withdrawal,
                 cancellationToken);
+            var collateralHold = await GetActiveCollateralHoldAsync(account.Id, cancellationToken);
             if (request.Type == DepositCashTransactionType.Deposit)
             {
                 if (account.PolicyVersion.MaximumBalance is decimal maximum &&
@@ -159,9 +161,9 @@ public sealed class DepositCashTransactionsController(
             else
             {
                 var minimum = account.PolicyVersion.MinimumBalance ?? 0m;
-                if (currentBalance - pendingWithdrawals - amount < minimum)
+                if (currentBalance - pendingWithdrawals - amount < minimum + collateralHold)
                 {
-                    return Conflict("The withdrawal exceeds the available account balance or would breach its minimum balance.");
+                    return Conflict("The withdrawal would breach the account's minimum balance or active collateral hold.");
                 }
 
                 var availableCash = await GetExpectedCashAsync(session.Id, session.OpeningCash, cancellationToken);
@@ -289,6 +291,9 @@ public sealed class DepositCashTransactionsController(
                 cashTransaction.Type,
                 cancellationToken,
                 cashTransaction.Id);
+            var collateralHold = cashTransaction.Type == DepositCashTransactionType.Withdrawal
+                ? await GetActiveCollateralHoldAsync(account.Id, cancellationToken)
+                : 0m;
             if (cashTransaction.Type == DepositCashTransactionType.Deposit &&
                 account.PolicyVersion.MaximumBalance is decimal maximum &&
                 currentBalance + pendingAmount + cashTransaction.Amount > maximum)
@@ -298,9 +303,9 @@ public sealed class DepositCashTransactionsController(
             if (cashTransaction.Type == DepositCashTransactionType.Withdrawal)
             {
                 var minimum = account.PolicyVersion.MinimumBalance ?? 0m;
-                if (currentBalance - pendingAmount - cashTransaction.Amount < minimum)
+                if (currentBalance - pendingAmount - cashTransaction.Amount < minimum + collateralHold)
                 {
-                    return Conflict("The approved withdrawal exceeds the available account balance.");
+                    return Conflict("The approved withdrawal would breach the account's minimum balance or active collateral hold.");
                 }
                 var expectedCash = await GetExpectedCashAsync(session.Id, session.OpeningCash, cancellationToken);
                 var reservedWithdrawals = await GetPendingWithdrawalCashAsync(
@@ -512,6 +517,14 @@ public sealed class DepositCashTransactionsController(
             ?? 0m;
     }
 
+    private async Task<decimal> GetActiveCollateralHoldAsync(
+        Guid depositAccountId,
+        CancellationToken cancellationToken) =>
+        await db.LoanApplicationCollateral
+            .Where(x => x.DepositAccountId == depositAccountId && x.ReleasedAt == null)
+            .SumAsync(x => (decimal?)x.PledgedAmount, cancellationToken)
+            ?? 0m;
+
     private async Task<decimal> GetExpectedCashAsync(
         Guid sessionId,
         decimal openingCash,
@@ -538,7 +551,11 @@ public sealed class DepositCashTransactionsController(
                         x.Channel == LoanDisbursementChannel.TellerCash &&
                         x.Status == LoanDisbursementRequestStatus.Posted)
             .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
-        return openingCash + incoming - outgoing + deposits - withdrawals - loanDisbursements;
+        var sharePurchases = await db.SharePurchaseTransactions
+            .Where(x => x.TellerSessionId == sessionId && x.Status == SharePurchaseStatus.Posted)
+            .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+        return openingCash + incoming - outgoing + deposits - withdrawals -
+            loanDisbursements + sharePurchases;
     }
 
     private async Task<decimal> GetPendingWithdrawalCashAsync(

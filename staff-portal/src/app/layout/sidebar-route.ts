@@ -9,9 +9,11 @@ export type SidebarRouteItem =
   | 'teller-transfers'
   | 'teller-cash-transactions'
   | 'customers'
+  | 'customer-overview'
   | 'membership-applications'
   | 'members'
   | 'share-products'
+  | 'share-accounts'
   | 'deposit-products'
   | 'deposit-accounts'
   | 'loan-products'
@@ -70,8 +72,10 @@ const resourceRoutes: Partial<Record<SidebarRouteItem, string>> = {
   'teller-transfers': '/branches/teller-transfers',
   'teller-cash-transactions': '/branches/teller-cash-transactions',
   customers: '/customers',
+  'customer-overview': '/customers/overview',
   'membership-applications': '/membership-applications',
   'share-products': '/share-products',
+  'share-accounts': '/share-accounts',
   'deposit-products': '/deposit-products',
   'deposit-accounts': '/deposit-accounts',
   'loan-products': '/loan-products',
@@ -89,9 +93,13 @@ const resourceRoutes: Partial<Record<SidebarRouteItem, string>> = {
 };
 
 export function isSidebarRouteActive(item: SidebarRouteItem, path: string): boolean {
+  if (item === 'customer-overview') return path === '/customers/overview';
+  if (item === 'customers') {
+    return path !== '/customers/overview' && matchesResourceRoute(path, '/customers');
+  }
   if (item === 'members') {
     return matchesResourceRoute(path, '/members') ||
-      /^\/members\/[^/]+\/certificate$/.test(path);
+      /^\/members\/[^/]+\/(?:certificate|card)$/.test(path);
   }
 
   const exact = exactRoutes[item];

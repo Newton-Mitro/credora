@@ -2,17 +2,246 @@ using Credora.Api.Contracts;
 using Credora.Api.Controllers;
 using Credora.Application.Abstractions;
 using Credora.Domain.Accounting;
+using Credora.Domain.Customers;
+using Credora.Domain.Deposits;
 using Credora.Domain.Loans;
 using Credora.Domain.Organizations;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Credora.Tests;
 
 public sealed class LoanAccountActivationTests
 {
+    [Fact]
+    public async Task AssessEligibility_AddsAssessmentAsNewAndPersistsIt()
+    {
+        var organizationId = Guid.NewGuid();
+        var submitterId = Guid.NewGuid();
+        var reviewerId = Guid.NewGuid();
+        var context = new TestOrganizationContext(organizationId, reviewerId);
+        var options = new DbContextOptionsBuilder<CredoraDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        var application = new LoanApplication
+        {
+            OrganizationId = organizationId,
+            CustomerId = Guid.NewGuid(),
+            LoanProductId = Guid.NewGuid(),
+            ApplicationNumber = "APP-ELIGIBILITY-001",
+            RequestedAmount = 100m,
+            CurrencyCode = "BDT",
+            CreatedById = Guid.NewGuid()
+        };
+        application.Submit(submitterId, DateTimeOffset.UtcNow);
+
+        await using var db = CreateDbContext(options, context);
+        db.LoanApplications.Add(application);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var controller = new LoanApplicationsController(
+            db,
+            context,
+            context,
+            NullLogger<LoanApplicationsController>.Instance);
+        var result = await controller.AssessEligibility(
+            application.Id,
+            new LoanEligibilityAssessmentRequest(
+                LoanEligibilityDecision.Eligible,
+                "Eligibility reviewed."),
+            CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(result.Result);
+        Assert.Equal(2, (await db.LoanApplications.SingleAsync()).Revision);
+        Assert.Single(await db.LoanEligibilityAssessments.ToListAsync());
+    }
+
+    [Fact]
+    public async Task LoanApplicationChildren_AreAddedAndPersisted()
+    {
+        var organizationId = Guid.NewGuid();
+        var submitterId = Guid.NewGuid();
+        var reviewerId = Guid.NewGuid();
+        var context = new TestOrganizationContext(organizationId, reviewerId);
+        var options = new DbContextOptionsBuilder<CredoraDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        var applicant = new Customer { OrganizationId = organizationId };
+        var guarantor = new Customer { OrganizationId = organizationId };
+        var application = new LoanApplication
+        {
+            OrganizationId = organizationId,
+            CustomerId = applicant.Id,
+            LoanProductId = Guid.NewGuid(),
+            ApplicationNumber = "APP-SECURITY-001",
+            RequestedAmount = 100m,
+            CurrencyCode = "BDT",
+            CreatedById = Guid.NewGuid()
+        };
+        application.Submit(submitterId, DateTimeOffset.UtcNow);
+        var assessment = application.AssessEligibility(
+            LoanEligibilityDecision.Eligible,
+            reviewerId,
+            DateTimeOffset.UtcNow,
+            "Eligibility reviewed.");
+
+        await using var db = CreateDbContext(options, context);
+        db.Customers.AddRange(applicant, guarantor);
+        db.LoanApplications.Add(application);
+        db.LoanEligibilityAssessments.Add(assessment);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var controller = new LoanApplicationsController(
+            db,
+            context,
+            context,
+            NullLogger<LoanApplicationsController>.Instance);
+        var guarantorResult = await controller.AddGuarantor(
+            application.Id,
+            new LoanApplicationGuarantorRequest(guarantor.Id, "Business partner", null),
+            CancellationToken.None);
+        var collateralResult = await controller.AddCollateral(
+            application.Id,
+            new LoanApplicationCollateralRequest("Equipment", "Workshop equipment", null, null),
+            CancellationToken.None);
+        var approvalResult = await controller.RecordApprovalDecision(
+            application.Id,
+            new LoanApplicationApprovalRequest(LoanApprovalDecision.Approved, "Approved."),
+            CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(guarantorResult.Result);
+        Assert.IsType<OkObjectResult>(collateralResult.Result);
+        Assert.IsType<OkObjectResult>(approvalResult.Result);
+        Assert.Single(await db.LoanApplicationGuarantors.ToListAsync());
+        Assert.Single(await db.LoanApplicationCollateral.ToListAsync());
+        Assert.Single(await db.LoanApplicationApprovals.ToListAsync());
+        Assert.Equal(5, (await db.LoanApplications.SingleAsync()).Revision);
+    }
+
+    [Fact]
+    public void AccountCollateralHold_CanBeManuallyReleasedOnce()
+    {
+        var application = new LoanApplication
+        {
+            OrganizationId = Guid.NewGuid(),
+            CustomerId = Guid.NewGuid(),
+            LoanProductId = Guid.NewGuid(),
+            ApplicationNumber = "APP-COLLATERAL-HOLD-001",
+            RequestedAmount = 100m,
+            CurrencyCode = "BDT",
+            Status = LoanApplicationStatus.Eligible,
+            CreatedById = Guid.NewGuid()
+        };
+        var accountId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+
+        var collateral = application.AddAccountCollateral(
+            LoanApplicationCollateralSource.ShareAccount,
+            accountId,
+            25.5m,
+            "BDT",
+            "SHR-001",
+            "  Pledged for this application.  ");
+
+        Assert.Equal(accountId, collateral.ShareAccountId);
+        Assert.Null(collateral.DepositAccountId);
+        Assert.Equal(25.5m, collateral.PledgedAmount);
+        Assert.Equal("Pledged for this application.", collateral.Notes);
+
+        var releasedAt = DateTimeOffset.UtcNow;
+        application.ReleaseCollateral(collateral.Id, staffId, releasedAt, "  Hold no longer required.  ");
+
+        Assert.Equal(releasedAt, collateral.ReleasedAt);
+        Assert.Equal(staffId, collateral.ReleasedByUserId);
+        Assert.Equal("Hold no longer required.", collateral.ReleaseNotes);
+        Assert.Throws<InvalidOperationException>(() =>
+            application.ReleaseCollateral(collateral.Id, staffId, releasedAt, "Duplicate release."));
+    }
+
+    [Fact]
+    public async Task CollateralOptions_IncludeActiveDepositAccountWithZeroAvailableBalance()
+    {
+        var organizationId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        var context = new TestOrganizationContext(organizationId, staffId);
+        var options = new DbContextOptionsBuilder<CredoraDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        var customer = new Customer
+        {
+            OrganizationId = organizationId,
+            CustomerType = CustomerType.Individual,
+            FirstName = "Applicant",
+            LastName = "Customer",
+            Status = CustomerStatus.Verified
+        };
+        var product = new DepositProduct
+        {
+            OrganizationId = organizationId,
+            Code = "SAV",
+            Name = "Savings",
+            Type = DepositProductType.Savings,
+            CurrencyCode = "BDT"
+        };
+        var policy = DepositProductPolicyVersion.FromProduct(product, DateTimeOffset.UtcNow);
+        var account = new DepositAccount
+        {
+            OrganizationId = organizationId,
+            CustomerId = customer.Id,
+            DepositProductId = product.Id,
+            DepositProductPolicyVersionId = policy.Id,
+            AccountReference = "DA-ZERO-BALANCE",
+            CurrencyCode = "BDT",
+            OpeningBalance = 0m,
+            Customer = customer,
+            Product = product,
+            PolicyVersion = policy,
+            CreatedById = Guid.NewGuid()
+        };
+        account.RecordOpeningDecision(
+            DepositAccountDecision.Approved,
+            staffId,
+            DateTimeOffset.UtcNow,
+            "Approved.");
+        var application = new LoanApplication
+        {
+            OrganizationId = organizationId,
+            CustomerId = customer.Id,
+            LoanProductId = Guid.NewGuid(),
+            ApplicationNumber = "APP-ZERO-BALANCE-COLLATERAL",
+            RequestedAmount = 100m,
+            CurrencyCode = "BDT",
+            CreatedById = Guid.NewGuid()
+        };
+
+        await using var db = CreateDbContext(options, context);
+        db.Customers.Add(customer);
+        db.DepositProducts.Add(product);
+        db.DepositProductPolicyVersions.Add(policy);
+        db.DepositAccounts.Add(account);
+        db.LoanApplications.Add(application);
+        await db.SaveChangesAsync();
+
+        var controller = new LoanApplicationsController(
+            db,
+            context,
+            context,
+            NullLogger<LoanApplicationsController>.Instance);
+        var result = await controller.GetCollateralOptions(application.Id, CancellationToken.None);
+        var collateralOptions = Assert.IsType<LoanApplicationCollateralOptionsResponse>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+
+        var accountOption = Assert.Single(collateralOptions.DepositAccounts);
+        Assert.Equal(account.Id, accountOption.Id);
+        Assert.Equal(0m, accountOption.CurrentValue);
+        Assert.Equal(0m, accountOption.AvailableAmount);
+    }
+
     [Fact]
     public async Task RecordingSanctionPersistsApprovedTermAndEffectivePolicy()
     {
@@ -68,7 +297,7 @@ public sealed class LoanAccountActivationTests
         db.LoanApplications.Add(application);
         await db.SaveChangesAsync();
 
-        var controller = new LoanApplicationsController(db, context, context);
+        var controller = new LoanApplicationsController(db, context, context, NullLogger<LoanApplicationsController>.Instance);
         var result = await controller.RecordSanction(
             application.Id,
             new LoanApplicationSanctionRequest(150m, 24, "Approved term."),
@@ -142,7 +371,7 @@ public sealed class LoanAccountActivationTests
         }
 
         await using var db = CreateDbContext(options, context);
-        var controller = new LoanApplicationsController(db, context, context);
+        var controller = new LoanApplicationsController(db, context, context, NullLogger<LoanApplicationsController>.Instance);
         var approved = await controller.ApproveDisbursementRequest(
             application.Id,
             requestId,

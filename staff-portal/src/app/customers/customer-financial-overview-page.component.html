@@ -1,0 +1,219 @@
+<section class="mb-6">
+  <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">People &amp; identity</p>
+  <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Customer financial overview</h1>
+  <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">
+    Find a customer to review their deposit accounts, share holdings, loan balances, and repayment dues.
+  </p>
+</section>
+
+@if (!hasActiveOrganization()) {
+  <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted" role="status">
+    Select an organization from the workspace header to search its customers.
+  </section>
+} @else if (!canReadCustomers()) {
+  <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted" role="status">
+    Customer-read permission is required to search for a customer.
+  </section>
+} @else {
+  <section class="mb-5 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <form class="flex flex-wrap items-end gap-3" (ngSubmit)="searchCustomers()">
+      <app-text-field
+        class="min-w-0 flex-1"
+        id="customer-overview-search"
+        name="customerSearch"
+        label="Search customer"
+        type="search"
+        placeholder="Name, phone, or email"
+        [ngModel]="searchTerm()"
+        (ngModelChange)="searchTerm.set($event)"
+      />
+      <button
+        type="submit"
+        [disabled]="isSearching()"
+        class="inline-flex min-h-[2.625rem] items-center justify-center rounded-xl border border-primary bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+      >{{ isSearching() ? 'Searching…' : 'Search' }}</button>
+    </form>
+    @if (searchError()) {
+      <p class="mb-0 mt-3 text-sm text-secondary" [attr.role]="searchResults().length ? 'status' : 'alert'">{{ searchError() }}</p>
+    }
+    @if (searchResults().length > 0) {
+      <div class="mt-4 divide-y divide-border overflow-hidden rounded-xl border border-border">
+        @for (customer of searchResults(); track customer.id) {
+          <button
+            type="button"
+            class="flex w-full flex-wrap items-center justify-between gap-2 bg-surface px-4 py-3 text-left transition hover:bg-accent/30"
+            (click)="selectCustomer(customer)"
+          >
+            <span>
+              <span class="block font-medium">{{ customerName(customer) }}</span>
+              <span class="mt-1 block text-xs text-muted">{{ customer.phone || customer.email || 'No contact details' }}</span>
+            </span>
+            <span class="rounded-full border border-border px-2.5 py-1 text-xs text-muted">{{ customer.status === CustomerStatus.Verified ? 'Verified' : 'Customer' }}</span>
+          </button>
+        }
+      </div>
+    }
+  </section>
+
+  @if (selectedCustomer(); as customer) {
+    <section class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-accent/40 p-4">
+      <div>
+        <p class="m-0 text-xs font-medium uppercase tracking-wide text-muted">Selected customer</p>
+        <h2 class="mb-0 mt-1 text-lg font-semibold">{{ customerName(customer) }}</h2>
+        <p class="mb-0 mt-1 text-xs text-muted">{{ customer.phone || 'No phone' }} · {{ customer.email || 'No email' }}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a [routerLink]="['/customers', customer.id]" class="rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold">Customer profile</a>
+        <button type="button" class="rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold" (click)="clearSelection()">Clear selection</button>
+      </div>
+    </section>
+
+    <div class="grid items-start gap-4 xl:grid-cols-2">
+      <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+        <header class="border-b border-border px-5 py-4">
+          <h2 class="m-0 text-base font-semibold">Deposits</h2>
+          @if (canReadDeposits()) {
+            <p class="mb-0 mt-1 text-xs text-muted">
+              @for (total of activeDepositTotals(); track total.currencyCode; let first = $first) {
+                @if (!first) { <span> · </span> }
+                Active balance: {{ total.balance | number:'1.2-2' }} {{ total.currencyCode }}
+              } @empty {
+                Active balance: —
+              }
+            </p>
+          }
+        </header>
+        @if (!canReadDeposits()) {
+          <p class="m-0 px-5 py-6 text-sm text-muted">Deposit-account read permission is required to view these accounts.</p>
+        } @else if (depositError()) {
+          <p class="m-0 px-5 py-6 text-sm text-secondary" role="alert">{{ depositError() }}</p>
+        } @else if (isLoadingDeposits()) {
+          <p class="m-0 px-5 py-6 text-sm text-muted" role="status">Loading deposit accounts…</p>
+        } @else if (deposits().length === 0) {
+          <p class="m-0 px-5 py-6 text-sm text-muted">No deposit accounts found.</p>
+        } @else {
+          <div class="divide-y divide-border">
+            @for (account of deposits(); track account.id) {
+              <article class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                <div class="min-w-0">
+                  <p class="m-0 font-medium">{{ account.depositProductName }}</p>
+                  <p class="mb-0 mt-1 text-xs text-muted">{{ account.accountReference }} · {{ depositStatusLabel(account.status) }}</p>
+                </div>
+                <p class="m-0 text-right text-sm font-semibold tabular-nums">
+                  {{ account.currentBalance | number:'1.2-2' }} {{ account.currencyCode }}
+                </p>
+              </article>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+        <header class="border-b border-border px-5 py-4">
+          <h2 class="m-0 text-base font-semibold">Shares</h2>
+          <p class="mb-0 mt-1 text-xs text-muted">Paid share purchases approved into member share accounts</p>
+          <a routerLink="/share-accounts/index" class="mt-2 inline-flex text-xs font-semibold text-primary">Open share accounts</a>
+        </header>
+        @if (!canReadShares()) {
+          <p class="m-0 px-5 py-6 text-sm text-muted">Share-account, member, and customer read permissions are required to view these holdings.</p>
+        } @else if (shareError()) {
+          <p class="m-0 px-5 py-6 text-sm text-secondary" role="alert">{{ shareError() }}</p>
+        } @else if (isLoadingShares()) {
+          <p class="m-0 px-5 py-6 text-sm text-muted" role="status">Loading share accounts…</p>
+        } @else if (shareAccounts().length === 0) {
+          <p class="m-0 px-5 py-6 text-sm text-muted">No share accounts found.</p>
+        } @else {
+          <div class="divide-y divide-border">
+            @for (holding of shareAccounts(); track holding.id) {
+              <article class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                <div class="min-w-0">
+                  <p class="m-0 font-medium">{{ holding.shareProductName }}</p>
+                  <p class="mb-0 mt-1 text-xs text-muted">{{ holding.accountReference }} · {{ holding.shareClass }} · {{ holding.currentUnits | number:'1.0-4' }} units</p>
+                </div>
+                <p class="m-0 text-right text-sm font-semibold tabular-nums">{{ holding.currentValue | number:'1.2-2' }} {{ holding.currencyCode }}</p>
+              </article>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm xl:col-span-2">
+        <header class="border-b border-border px-5 py-4">
+          <h2 class="m-0 text-base font-semibold">Loans</h2>
+          <p class="mb-0 mt-1 text-xs text-muted">Recorded loan balances and currently payable scheduled installments</p>
+        </header>
+        @if (!canReadLoans()) {
+          <p class="m-0 px-5 py-6 text-sm text-muted">Loan-application read permission is required to view loan balances and dues.</p>
+        } @else if (loanError()) {
+          <p class="m-0 px-5 py-6 text-sm text-secondary" role="alert">{{ loanError() }}</p>
+        } @else if (isLoadingLoans()) {
+          <p class="m-0 px-5 py-6 text-sm text-muted" role="status">Loading loans…</p>
+        } @else if (loanApplications().length === 0) {
+          <p class="m-0 px-5 py-6 text-sm text-muted">No loan applications found.</p>
+        } @else {
+          <div class="divide-y divide-border">
+            @for (application of loanApplications(); track application.id) {
+              <article class="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+                <div class="min-w-0">
+                  <p class="m-0 font-medium">{{ application.applicationNumber }}</p>
+                  <p class="mb-0 mt-1 text-xs text-muted">
+                    {{ application.loanAccount?.accountReference || 'No loan account' }} · {{ loanStatusLabel(application.status) }}
+                  </p>
+                </div>
+                <p class="m-0 text-sm font-semibold tabular-nums">
+                  @if (application.loanAccount) {
+                    Outstanding: {{ loanOutstanding(application) | number:'1.2-2' }} {{ application.loanAccount.currencyCode }}
+                  } @else {
+                    —
+                  }
+                </p>
+                <a [routerLink]="['/loan-applications', application.id]" class="justify-self-start rounded-lg border border-border px-3 py-2 text-xs font-semibold sm:justify-self-end">Open loan</a>
+              </article>
+            }
+          </div>
+        }
+
+        @if (canReadLoans() && !isLoadingLoans() && !loanError()) {
+          <div class="border-t border-border">
+            <div class="px-5 py-4">
+              <h3 class="m-0 text-sm font-semibold">Current and previous dues</h3>
+              <p class="mb-0 mt-1 text-xs text-muted">Current due includes installments due today or still within their grace period. Previous due is past the grace period.</p>
+            </div>
+            @if (loanDueSummaries().length === 0) {
+              <p class="m-0 px-5 pb-5 text-sm text-muted">No unpaid installments are currently due.</p>
+            } @else {
+              <div class="table-responsive relative w-full min-w-0 max-w-full">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-background text-xs uppercase tracking-wide text-muted">
+                    <tr>
+                      <th class="px-5 py-3 font-medium">Loan</th>
+                      <th class="px-5 py-3 text-right font-medium">Current due</th>
+                      <th class="px-5 py-3 text-right font-medium">Previous due</th>
+                      <th class="px-5 py-3 text-right font-medium">Payment</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border">
+                    @for (due of loanDueSummaries(); track due.application.id) {
+                      <tr>
+                        <td class="px-5 py-4 font-medium">{{ due.application.applicationNumber }}</td>
+                        <td class="px-5 py-4 text-right tabular-nums">{{ due.currentDue | number:'1.2-2' }} {{ due.application.currencyCode }}</td>
+                        <td class="px-5 py-4 text-right tabular-nums">{{ due.previousDue | number:'1.2-2' }} {{ due.application.currencyCode }}</td>
+                        <td class="px-5 py-4 text-right">
+                          @if (canRecordRepayment()) {
+                            <a [routerLink]="['/loan-applications', due.application.id]" [queryParams]="{ repaymentInstallment: due.firstDueInstallmentId }" class="inline-flex rounded-lg border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">Record due payment</a>
+                          } @else {
+                            <span class="text-xs text-muted">Repayment permission required</span>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    </div>
+  }
+}

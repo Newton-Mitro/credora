@@ -1,0 +1,175 @@
+<section class="mb-6">
+  <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Savings &amp; share products</p>
+  <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Share accounts</h1>
+  <p class="mb-0 mt-2 max-w-2xl text-sm leading-6 text-muted">
+    Open share accounts for active members, then record cash purchases as separate transactions.
+  </p>
+</section>
+
+@if (!canRead()) {
+  <section class="rounded-2xl border border-border bg-surface p-6 text-sm text-muted" role="status">
+    Share-account, member, and customer read permissions are required to view these accounts.
+  </section>
+} @else {
+  @if (errorMessage()) {
+    <p class="mb-4 rounded-xl border border-secondary/30 bg-secondary/5 px-4 py-3 text-sm text-secondary" role="alert">{{ errorMessage() }}</p>
+  }
+
+  @if (canOpen()) {
+    <section class="mb-5 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <h2 class="m-0 text-base font-semibold">Open a share account</h2>
+      <p class="mb-4 mt-1 text-xs text-muted">Active members only. Opening creates an account with no shares; purchases are recorded separately.</p>
+      <form #openForm="ngForm" class="grid gap-4 md:grid-cols-2" (ngSubmit)="openAccount(openForm)">
+        <app-select-field
+          id="share-account-member"
+          name="memberId"
+          label="Member"
+          placeholder="Select member"
+          [options]="openMemberOptions()"
+          [(ngModel)]="selectedMemberId"
+          required
+        />
+        <app-select-field
+          id="share-account-product"
+          name="shareProductId"
+          label="Share product"
+          placeholder="Select share product"
+          [options]="openProductOptions()"
+          [(ngModel)]="selectedShareProductId"
+          required
+        />
+        <div class="md:col-span-2">
+          <button type="submit" [disabled]="saving()" class="inline-flex min-h-[2.625rem] items-center justify-center rounded-xl border border-primary bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+            {{ saving() ? 'Opening…' : 'Open share account' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (canPurchase()) {
+    <section class="mb-5 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <h2 class="m-0 text-base font-semibold">Record a share purchase</h2>
+      <p class="mb-4 mt-1 text-xs text-muted">Select an existing member share account. Purchases are cash-only and remain pending until another staff member approves them.</p>
+      @if (options()?.accounts?.length === 0) {
+        <p class="mb-0 text-sm text-muted">Open a member share account before recording a cash purchase.</p>
+      } @else if (tellerSessions().length === 0) {
+        <p class="mb-0 text-sm text-muted">Open your teller session and business day before recording a cash share purchase.</p>
+      } @else {
+        <form #purchaseForm="ngForm" class="grid gap-4 md:grid-cols-2" (ngSubmit)="createPurchase(purchaseForm)">
+          <app-select-field
+            id="share-purchase-account"
+            name="shareAccountId"
+            label="Share account"
+            placeholder="Select account"
+            [options]="purchaseAccountOptions()"
+            [(ngModel)]="selectedShareAccountId"
+            required
+          />
+          <app-select-field
+            id="share-purchase-teller-session"
+            name="tellerSessionId"
+            label="Open teller session"
+            placeholder="Select teller session"
+            [options]="tellerSessionOptions()"
+            [(ngModel)]="selectedTellerSessionId"
+            required
+          />
+          <app-text-field
+            id="share-purchase-units"
+            name="units"
+            label="Units"
+            type="number"
+            step="0.0001"
+            min="0.0001"
+            [hint]="selectedPurchaseAccount() ? `Unit price ${selectedPurchaseAccount()?.unitValue} ${selectedPurchaseAccount()?.currencyCode}` : ''"
+            [(ngModel)]="purchaseUnits"
+            required
+          />
+          <app-text-field
+            class="md:col-span-2"
+            id="share-purchase-notes"
+            name="notes"
+            label="Notes (optional)"
+            [(ngModel)]="purchaseNotes"
+          />
+          <div class="md:col-span-2">
+            <button type="submit" [disabled]="saving() || tellerSessions().length === 0" class="inline-flex min-h-[2.625rem] items-center justify-center rounded-xl border border-primary bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+              {{ saving() ? 'Submitting…' : 'Submit cash purchase for approval' }}
+            </button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+
+  <section class="mb-5 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+    <header class="border-b border-border px-5 py-4">
+      <h2 class="m-0 text-base font-semibold">Member share balances</h2>
+      <p class="mb-0 mt-1 text-xs text-muted">Balances include purchases that have been approved and posted.</p>
+    </header>
+    @if (loading()) {
+      <p class="m-0 px-5 py-6 text-sm text-muted" role="status">Loading share accounts…</p>
+    } @else if (accounts().length === 0) {
+      <p class="m-0 px-5 py-6 text-sm text-muted">No share accounts found.</p>
+    } @else {
+      <div class="divide-y divide-border">
+        @for (account of accounts(); track account.id) {
+          <article class="grid gap-2 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+            <div class="min-w-0">
+              <p class="m-0 font-medium">{{ account.customerName }} · {{ account.memberNumber }}</p>
+              <p class="mb-0 mt-1 text-xs text-muted">{{ account.shareProductName }} · {{ account.accountReference }}</p>
+            </div>
+            <p class="m-0 text-sm tabular-nums">{{ account.currentUnits | number:'1.0-4' }} units</p>
+            <p class="m-0 text-right text-sm font-semibold tabular-nums">{{ account.currentValue | number:'1.2-2' }} {{ account.currencyCode }}</p>
+          </article>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+    <header class="border-b border-border px-5 py-4">
+      <h2 class="m-0 text-base font-semibold">Share purchase transactions</h2>
+    </header>
+    @if (!loading() && transactions().length === 0) {
+      <p class="m-0 px-5 py-6 text-sm text-muted">No share purchase transactions found.</p>
+    } @else {
+      <div class="divide-y divide-border">
+        @for (purchase of transactions(); track purchase.id) {
+          <article class="grid gap-3 px-5 py-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="m-0 font-medium">{{ purchase.customerName }} · {{ purchase.memberNumber }}</p>
+                <p class="mb-0 mt-1 text-xs text-muted">{{ purchase.shareProductName }} · {{ purchase.accountReference }} · {{ purchase.reference }}</p>
+                <p class="mb-0 mt-1 text-xs text-muted">{{ purchase.branchName }} · {{ purchase.businessDate }} · {{ purchase.recordedAt | date:'medium' }}</p>
+              </div>
+              <div class="text-right">
+                <p class="m-0 text-sm font-semibold tabular-nums">{{ purchase.units | number:'1.0-4' }} units · {{ purchase.amount | number:'1.2-2' }} {{ purchase.currencyCode }}</p>
+                <p class="mb-0 mt-1 text-xs text-muted">{{ statusLabel(purchase.status) }}</p>
+              </div>
+            </div>
+            @if (purchase.status === purchaseStatuses.PendingApproval && canApprove() && purchase.recordedById !== currentUserId) {
+              <div class="flex flex-wrap items-end gap-3 border-t border-border pt-3">
+                <app-text-field
+                  class="min-w-[14rem] flex-1"
+                  [id]="'share-reject-' + purchase.id"
+                  [name]="'rejectReason-' + purchase.id"
+                  label="Rejection reason (only if rejecting)"
+                  [ngModel]="rejectionReasons[purchase.id] ?? ''"
+                  (ngModelChange)="setRejectionReason(purchase.id, $event)"
+                />
+                <button type="button" [disabled]="actionId() === purchase.id" (click)="resolvePurchase(purchase, 'approve')" class="rounded-lg border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">Approve and post</button>
+                <button type="button" [disabled]="actionId() === purchase.id" (click)="resolvePurchase(purchase, 'reject')" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-50">Reject</button>
+              </div>
+            }
+            @if (purchase.rejectionReason) {
+              <p class="m-0 text-xs text-muted">Rejected: {{ purchase.rejectionReason }}</p>
+            }
+          </article>
+        }
+      </div>
+      <app-pagination [page]="page()" [pageSize]="pageSize" [totalCount]="totalCount()" (pageChange)="changePage($event)" />
+    }
+  </section>
+}

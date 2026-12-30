@@ -4,7 +4,6 @@ using Credora.Application.Abstractions;
 using Credora.Domain.Customers;
 using Credora.Domain.Deposits;
 using Credora.Domain.Memberships;
-using Credora.Domain.Shares;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
@@ -37,14 +36,20 @@ public sealed class MembershipApplicationsController(
     [Authorize(Policy = PermissionCodes.MembershipRead)]
     public async Task<ActionResult<PagedResponse<MembershipApplicationResponse>>> GetPaged(
         [FromQuery] PaginationQuery pagination,
+        [FromQuery] Guid? customerId,
         CancellationToken cancellationToken)
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
         if (!pagination.IsValid) return BadRequest(PaginationQuery.InvalidMessage);
 
         var query = db.MembershipApplications.AsNoTracking();
+        if (customerId.HasValue)
+        {
+            query = query.Where(application => application.CustomerId == customerId.Value);
+        }
         var totalCount = await query.CountAsync(cancellationToken);
         var applications = await ResponseQuery()
+            .Where(application => !customerId.HasValue || application.CustomerId == customerId.Value)
             .OrderByDescending(x => x.CreatedAt)
             .ThenByDescending(x => x.Id)
             .Skip((int)pagination.Offset)
@@ -183,133 +188,6 @@ public sealed class MembershipApplicationsController(
         return Ok(await GetResponseAsync(id, cancellationToken));
     }
 
-    [HttpPost("{id:guid}/share-subscriptions")]
-    [Authorize(Policy = PermissionCodes.MembershipSubscriptionRecordAccess)]
-    public async Task<ActionResult<ShareSubscriptionResponse>> RequestShareSubscription(
-        Guid id,
-        CreateShareSubscriptionRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
-        if (!actor.UserId.HasValue) return Unauthorized();
-        if (request.ShareProductId == Guid.Empty)
-        {
-            return BadRequest("A share product is required.");
-        }
-
-        var application = await db.MembershipApplications.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (application is null) return NotFound();
-        if (application.Status != MembershipApplicationStatus.Eligible)
-        {
-            return Conflict("The application must pass eligibility review before recording a share subscription.");
-        }
-
-        var product = await db.ShareProducts.FirstOrDefaultAsync(
-            x => x.Id == request.ShareProductId && x.IsActive,
-            cancellationToken);
-        if (product is null) return NotFound("An active share product was not found in the organization.");
-
-        var now = DateTimeOffset.UtcNow;
-        var policyVersion = await db.ShareProductPolicyVersions
-            .Where(x => x.ShareProductId == product.Id &&
-                        x.EffectiveFrom <= now &&
-                        (!x.EffectiveTo.HasValue || now < x.EffectiveTo.Value))
-            .OrderByDescending(x => x.EffectiveFrom)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (policyVersion is null)
-        {
-            return Conflict("No effective share-product policy is available for this subscription.");
-        }
-
-        var existingUnits = await db.ShareSubscriptions
-            .Where(x => x.MembershipApplicationId == id &&
-                        x.ShareProductId == product.Id &&
-                        x.Status != ShareSubscriptionStatus.Rejected)
-            .SumAsync(x => (decimal?)x.Units, cancellationToken) ?? 0m;
-        ShareSubscription subscription;
-        try
-        {
-            subscription = ShareSubscription.Request(
-                organization.OrganizationId.Value,
-                application.Id,
-                product,
-                policyVersion,
-                request.Units,
-                actor.UserId.Value,
-                now,
-                existingUnits);
-            application.RecordShareSubscriptionChange();
-        }
-        catch (InvalidOperationException exception)
-        {
-            return BadRequest(exception.Message);
-        }
-
-        db.ShareSubscriptions.Add(subscription);
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return Conflict("The membership application changed while the subscription was being recorded. Reload and try again.");
-        }
-
-        var response = await GetResponseAsync(id, cancellationToken);
-        return Ok(response!.ShareSubscriptions.Single(x => x.Id == subscription.Id));
-    }
-
-    [HttpPost("{id:guid}/share-subscriptions/{subscriptionId:guid}/decision")]
-    [Authorize(Policy = PermissionCodes.MembershipSubscriptionApprovalAccess)]
-    public async Task<ActionResult<ShareSubscriptionResponse>> DecideShareSubscription(
-        Guid id,
-        Guid subscriptionId,
-        DecideShareSubscriptionRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
-        if (!actor.UserId.HasValue) return Unauthorized();
-        if (!request.Decision.HasValue || !Enum.IsDefined(request.Decision.Value))
-        {
-            return BadRequest("A valid share subscription decision is required.");
-        }
-
-        var application = await db.MembershipApplications.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (application is null) return NotFound();
-        var subscription = await db.ShareSubscriptions.FirstOrDefaultAsync(
-            x => x.Id == subscriptionId && x.MembershipApplicationId == id,
-            cancellationToken);
-        if (subscription is null) return NotFound();
-
-        ShareSubscriptionDecisionRecord decisionRecord;
-        try
-        {
-            decisionRecord = subscription.Decide(
-                request.Decision.Value,
-                actor.UserId.Value,
-                DateTimeOffset.UtcNow,
-                request.Notes);
-            application.RecordShareSubscriptionChange();
-        }
-        catch (InvalidOperationException exception)
-        {
-            return Conflict(exception.Message);
-        }
-
-        db.ShareSubscriptionDecisionRecords.Add(decisionRecord);
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return Conflict("The subscription or membership application changed while it was being decided. Reload and try again.");
-        }
-
-        var response = await GetResponseAsync(id, cancellationToken);
-        return Ok(response!.ShareSubscriptions.Single(x => x.Id == subscriptionId));
-    }
-
     [HttpPost("{id:guid}/final-decision")]
     [Authorize(Policy = PermissionCodes.MembershipFinalApprovalAccess)]
     public async Task<ActionResult<MembershipApplicationResponse>> RecordFinalDecision(
@@ -353,19 +231,11 @@ public sealed class MembershipApplicationsController(
             }
         }
 
-        var hasApprovedSubscription = await db.ShareSubscriptions.AnyAsync(
-            x => x.MembershipApplicationId == id && x.Status == ShareSubscriptionStatus.Approved,
-            cancellationToken);
-        var hasPendingSubscription = await db.ShareSubscriptions.AnyAsync(
-            x => x.MembershipApplicationId == id && x.Status == ShareSubscriptionStatus.PendingApproval,
-            cancellationToken);
         var now = DateTimeOffset.UtcNow;
         try
         {
             application.RecordFinalDecision(
                 request.Decision.Value,
-                hasApprovedSubscription,
-                hasPendingSubscription,
                 actor.UserId.Value,
                 now,
                 request.Notes);
@@ -414,13 +284,7 @@ public sealed class MembershipApplicationsController(
     }
 
     private IQueryable<MembershipApplication> ResponseQuery() =>
-        db.MembershipApplications.AsNoTracking().AsSplitQuery()
-            .Include(x => x.ShareSubscriptions)
-                .ThenInclude(x => x.ShareProduct)
-            .Include(x => x.ShareSubscriptions)
-                .ThenInclude(x => x.ShareProductPolicyVersion)
-            .Include(x => x.ShareSubscriptions)
-                .ThenInclude(x => x.DecisionRecord);
+        db.MembershipApplications.AsNoTracking();
 
     private async Task<MembershipApplicationResponse?> GetResponseAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -442,27 +306,7 @@ public sealed class MembershipApplicationsController(
             application.FinalReviewedByUserId,
             application.FinalReviewedAt,
             application.FinalReviewNotes,
-            application.CreatedAt,
-            application.ShareSubscriptions.OrderBy(x => x.CreatedAt).Select(ToResponse).ToList());
-
-    private static ShareSubscriptionResponse ToResponse(ShareSubscription subscription) =>
-        new(
-            subscription.Id,
-            subscription.MembershipApplicationId,
-            subscription.ShareProductId,
-            subscription.ShareProduct?.Code ?? string.Empty,
-            subscription.ShareProduct?.Name ?? string.Empty,
-            subscription.ShareProductPolicyVersion?.ShareClass ?? string.Empty,
-            subscription.Units,
-            subscription.UnitValue,
-            subscription.TotalValue,
-            subscription.CurrencyCode,
-            subscription.Status,
-            subscription.RequestedByUserId,
-            subscription.CreatedAt,
-            subscription.DecisionRecord?.DecidedByUserId,
-            subscription.DecisionRecord?.DecidedAt,
-            subscription.DecisionRecord?.Notes);
+            application.CreatedAt);
 
     private void AddCustomerActivity(Guid customerId, CustomerActivityType activityType)
     {

@@ -24,36 +24,6 @@ export enum MembershipEligibilityDecision {
   MoreInformationRequired = 2,
 }
 
-export enum ShareSubscriptionStatus {
-  PendingApproval = 0,
-  Approved = 1,
-  Rejected = 2,
-}
-
-export enum ShareSubscriptionDecision {
-  Approved = 0,
-  Rejected = 1,
-}
-
-export interface ShareSubscription {
-  id: string;
-  membershipApplicationId: string;
-  shareProductId: string;
-  shareProductCode: string;
-  shareProductName: string;
-  shareClass: string;
-  units: number;
-  unitValue: number;
-  totalValue: number;
-  currencyCode: string;
-  status: ShareSubscriptionStatus;
-  requestedByUserId: string;
-  createdAt: string;
-  decidedByUserId: string | null;
-  decidedAt: string | null;
-  decisionNotes: string | null;
-}
-
 export interface MembershipApplication {
   id: string;
   customerId: string;
@@ -68,7 +38,6 @@ export interface MembershipApplication {
   finalReviewedAt: string | null;
   finalReviewNotes: string | null;
   createdAt: string;
-  shareSubscriptions: ShareSubscription[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -80,9 +49,13 @@ export class MembershipApplicationsApiService {
     return this.http.get<MembershipApplication[]>(this.baseUrl);
   }
 
-  listPage(page: number, pageSize: number): Observable<PagedResult<MembershipApplication>> {
+  listPage(
+    page: number,
+    pageSize: number,
+    customerId?: string,
+  ): Observable<PagedResult<MembershipApplication>> {
     return this.http.get<PagedResult<MembershipApplication>>(`${this.baseUrl}/paged`, {
-      params: { page, pageSize },
+      params: { page, pageSize, ...(customerId ? { customerId } : {}) },
     });
   }
 
@@ -103,29 +76,6 @@ export class MembershipApplicationsApiService {
       decision,
       notes,
     });
-  }
-
-  requestShareSubscription(
-    id: string,
-    shareProductId: string,
-    units: number,
-  ): Observable<ShareSubscription> {
-    return this.http.post<ShareSubscription>(`${this.baseUrl}/${id}/share-subscriptions`, {
-      shareProductId,
-      units,
-    });
-  }
-
-  decideShareSubscription(
-    applicationId: string,
-    subscriptionId: string,
-    decision: ShareSubscriptionDecision,
-    notes: string,
-  ): Observable<ShareSubscription> {
-    return this.http.post<ShareSubscription>(
-      `${this.baseUrl}/${applicationId}/share-subscriptions/${subscriptionId}/decision`,
-      { decision, notes },
-    );
   }
 
   recordFinalDecision(

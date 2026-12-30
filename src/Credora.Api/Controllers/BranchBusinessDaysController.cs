@@ -7,6 +7,7 @@ using Credora.Application.Abstractions;
 using Credora.Domain.Organizations;
 using Credora.Domain.Deposits;
 using Credora.Domain.Loans;
+using Credora.Domain.Shares;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -101,6 +102,12 @@ public sealed class BranchBusinessDaysController(
             .GroupBy(x => x.TellerSessionId!.Value)
             .Select(x => new { SessionId = x.Key, Amount = x.Sum(disbursement => disbursement.Amount) })
             .ToDictionaryAsync(x => x.SessionId, x => x.Amount, cancellationToken);
+        var sharePurchaseAmounts = await db.SharePurchaseTransactions.AsNoTracking()
+            .Where(x => sessionIds.Contains(x.TellerSessionId) &&
+                        x.Status == SharePurchaseStatus.Posted)
+            .GroupBy(x => x.TellerSessionId)
+            .Select(x => new { SessionId = x.Key, Amount = x.Sum(purchase => purchase.Amount) })
+            .ToDictionaryAsync(x => x.SessionId, x => x.Amount, cancellationToken);
 
         var rows = pageDays.Select(x =>
         {
@@ -111,7 +118,8 @@ public sealed class BranchBusinessDaysController(
                 incoming.GetValueOrDefault(session.Id) -
                 outgoing.GetValueOrDefault(session.Id) +
                 transactionAmounts.GetValueOrDefault(session.Id) -
-                loanDisbursementAmounts.GetValueOrDefault(session.Id));
+                loanDisbursementAmounts.GetValueOrDefault(session.Id) +
+                sharePurchaseAmounts.GetValueOrDefault(session.Id));
             var countedTotal = daySessions.Sum(session => session.ClosingCash ?? 0m);
             var varianceTotal = daySessions.Sum(session => session.CashVariance ?? 0m);
             return ToResponse(
@@ -278,6 +286,13 @@ public sealed class BranchBusinessDaysController(
             {
                 return Conflict("Resolve pending deposit cash transactions before closing the branch business day.");
             }
+            if (await db.SharePurchaseTransactions.AnyAsync(
+                    x => sessionIds.Contains(x.TellerSessionId) &&
+                         x.Status == SharePurchaseStatus.PendingApproval,
+                    cancellationToken))
+            {
+                return Conflict("Resolve pending share purchases before closing the branch business day.");
+            }
             if (await db.LoanApplicationDisbursementRequests.AnyAsync(
                     x => sessionIds.Contains(x.TellerSessionId ?? Guid.Empty) &&
                          x.Status == LoanDisbursementRequestStatus.Pending,
@@ -305,11 +320,16 @@ public sealed class BranchBusinessDaysController(
                             x.Channel == LoanDisbursementChannel.TellerCash &&
                             x.Status == LoanDisbursementRequestStatus.Posted)
                 .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+            var postedSharePurchases = await db.SharePurchaseTransactions
+                .Where(x => sessionIds.Contains(x.TellerSessionId) &&
+                            x.Status == SharePurchaseStatus.Posted)
+                .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
             var expectedTotal = sessions.Sum(x => x.OpeningCash) +
                 acceptedIncoming -
                 acceptedOutgoing +
                 postedTransactionCash -
-                postedLoanDisbursements;
+                postedLoanDisbursements +
+                postedSharePurchases;
             var countedTotal = sessions.Sum(x => x.ClosingCash ?? 0m);
             var varianceTotal = sessions.Sum(x => x.CashVariance ?? 0m);
             var varianceCount = sessions.Count(x => x.CashVariance.GetValueOrDefault() != 0);

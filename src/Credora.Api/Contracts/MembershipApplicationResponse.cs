@@ -15,23 +15,4 @@ public sealed record MembershipApplicationResponse(
     Guid? FinalReviewedByUserId,
     DateTimeOffset? FinalReviewedAt,
     string? FinalReviewNotes,
-    DateTimeOffset CreatedAt,
-    IReadOnlyList<ShareSubscriptionResponse> ShareSubscriptions);
-
-public sealed record ShareSubscriptionResponse(
-    Guid Id,
-    Guid MembershipApplicationId,
-    Guid ShareProductId,
-    string ShareProductCode,
-    string ShareProductName,
-    string ShareClass,
-    decimal Units,
-    decimal UnitValue,
-    decimal TotalValue,
-    string CurrencyCode,
-    ShareSubscriptionStatus Status,
-    Guid RequestedByUserId,
-    DateTimeOffset CreatedAt,
-    Guid? DecidedByUserId,
-    DateTimeOffset? DecidedAt,
-    string? DecisionNotes);
+    DateTimeOffset CreatedAt);

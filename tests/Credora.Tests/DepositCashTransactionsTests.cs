@@ -4,6 +4,7 @@ using Credora.Application.Abstractions;
 using Credora.Domain.Accounting;
 using Credora.Domain.Customers;
 using Credora.Domain.Deposits;
+using Credora.Domain.Loans;
 using Credora.Domain.Organizations;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.DataProtection;
@@ -93,6 +94,7 @@ public sealed class DepositCashTransactionsTests
                 fixture.CheckerContext,
                 fixture.CheckerContext).GetPaged(
                 new PaginationQuery(),
+                null,
                 CancellationToken.None);
             var account = Assert.Single(Assert.IsType<PagedResponse<DepositAccountResponse>>(
                 Assert.IsType<OkObjectResult>(accountPage.Result).Value).Items);
@@ -188,7 +190,7 @@ public sealed class DepositCashTransactionsTests
             var accountPage = await new DepositAccountsController(
                 checkerDb,
                 fixture.CheckerContext,
-                fixture.CheckerContext).GetPaged(new PaginationQuery(), CancellationToken.None);
+                fixture.CheckerContext).GetPaged(new PaginationQuery(), null, CancellationToken.None);
             var account = Assert.Single(Assert.IsType<PagedResponse<DepositAccountResponse>>(
                 Assert.IsType<OkObjectResult>(accountPage.Result).Value).Items);
             Assert.Equal(30m, account.CurrentBalance);
@@ -202,6 +204,93 @@ public sealed class DepositCashTransactionsTests
         var session = Assert.Single(Assert.IsType<PagedResponse<TellerSessionResponse>>(
             Assert.IsType<OkObjectResult>(sessionPage.Result).Value).Items);
         Assert.Equal("80", session.ExpectedClosingCash);
+    }
+
+    [Fact]
+    public async Task CashWithdrawalCannotBeRecordedAgainstActiveCollateralHold()
+    {
+        var fixture = await CreateFixtureAsync(50m);
+        await using var db = CreateDbContext(fixture.Options, fixture.MakerContext);
+        db.LoanApplicationCollateral.Add(new LoanApplicationCollateral
+        {
+            OrganizationId = fixture.MakerContext.OrganizationId!.Value,
+            LoanApplicationId = Guid.NewGuid(),
+            Source = LoanApplicationCollateralSource.DepositAccount,
+            DepositAccountId = fixture.DepositAccountId,
+            PledgedAmount = 35m,
+            PledgedCurrencyCode = "BDT",
+            Type = "Deposit account",
+            Description = "DA-TEST"
+        });
+        await db.SaveChangesAsync();
+
+        var result = await new DepositCashTransactionsController(
+            db,
+            fixture.MakerContext,
+            fixture.MakerContext).Create(
+            new CreateDepositCashTransactionRequest(
+                fixture.TellerSessionId,
+                fixture.DepositAccountId,
+                DepositCashTransactionType.Withdrawal,
+                "20",
+                Guid.NewGuid(),
+                null),
+            CancellationToken.None);
+
+        Assert.Equal(
+            "The withdrawal would breach the account's minimum balance or active collateral hold.",
+            Assert.IsType<ConflictObjectResult>(result.Result).Value);
+        Assert.Empty(await db.DepositCashTransactions.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CashWithdrawalCannotBeApprovedIfCollateralHoldWasAddedAfterRecording()
+    {
+        var fixture = await CreateFixtureAsync(50m);
+        Guid transactionId;
+        await using (var makerDb = CreateDbContext(fixture.Options, fixture.MakerContext))
+        {
+            var created = await new DepositCashTransactionsController(
+                makerDb,
+                fixture.MakerContext,
+                fixture.MakerContext).Create(
+                new CreateDepositCashTransactionRequest(
+                    fixture.TellerSessionId,
+                    fixture.DepositAccountId,
+                    DepositCashTransactionType.Withdrawal,
+                    "20",
+                    Guid.NewGuid(),
+                    null),
+                CancellationToken.None);
+            transactionId = Assert.IsType<DepositCashTransactionResponse>(
+                Assert.IsType<OkObjectResult>(created.Result).Value).Id;
+
+            makerDb.LoanApplicationCollateral.Add(new LoanApplicationCollateral
+            {
+                OrganizationId = fixture.MakerContext.OrganizationId!.Value,
+                LoanApplicationId = Guid.NewGuid(),
+                Source = LoanApplicationCollateralSource.DepositAccount,
+                DepositAccountId = fixture.DepositAccountId,
+                PledgedAmount = 35m,
+                PledgedCurrencyCode = "BDT",
+                Type = "Deposit account",
+                Description = "DA-TEST"
+            });
+            await makerDb.SaveChangesAsync();
+        }
+
+        await using var checkerDb = CreateDbContext(fixture.Options, fixture.CheckerContext);
+        var result = await new DepositCashTransactionsController(
+            checkerDb,
+            fixture.CheckerContext,
+            fixture.CheckerContext).Approve(transactionId, CancellationToken.None);
+
+        Assert.Equal(
+            "The approved withdrawal would breach the account's minimum balance or active collateral hold.",
+            Assert.IsType<ConflictObjectResult>(result.Result).Value);
+        Assert.Equal(
+            DepositCashTransactionStatus.PendingApproval,
+            (await checkerDb.DepositCashTransactions.SingleAsync()).Status);
     }
 
     [Fact]

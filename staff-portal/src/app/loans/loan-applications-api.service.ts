@@ -79,6 +79,12 @@ export enum LoanAccountSubledgerEntryType {
   Reversal = 4,
 }
 
+export enum LoanApplicationCollateralSource {
+  Other = 0,
+  ShareAccount = 1,
+  DepositAccount = 2,
+}
+
 export interface LoanApplicationApproval {
   id: string;
   decision: LoanApprovalDecision;
@@ -104,6 +110,29 @@ export interface LoanApplicationCollateral {
   notes: string | null;
   recordedByUserId: string | null;
   createdAt: string;
+  source: LoanApplicationCollateralSource;
+  shareAccountId: string | null;
+  depositAccountId: string | null;
+  pledgedAmount: number | null;
+  pledgedCurrencyCode: string | null;
+  releasedAt: string | null;
+  releasedByUserId: string | null;
+  releaseNotes: string | null;
+}
+
+export interface LoanCollateralAccountOption {
+  id: string;
+  accountReference: string;
+  productName: string;
+  currencyCode: string;
+  currentValue: number;
+  alreadyPledgedAmount: number;
+  availableAmount: number;
+}
+
+export interface LoanApplicationCollateralOptions {
+  shareAccounts: LoanCollateralAccountOption[];
+  depositAccounts: LoanCollateralAccountOption[];
 }
 
 export interface LoanApplicationSanction {
@@ -402,6 +431,14 @@ export interface LoanApplicationCollateralPayload {
   type: string;
   description: string;
   notes: string | null;
+  source: LoanApplicationCollateralSource;
+  shareAccountId: string | null;
+  depositAccountId: string | null;
+  pledgedAmount: number | null;
+}
+
+export interface ReleaseLoanApplicationCollateralPayload {
+  notes: string;
 }
 
 export interface LoanApplicationSanctionPayload {
@@ -502,9 +539,13 @@ export class LoanApplicationsApiService {
     return this.http.get<LoanApplication[]>(this.baseUrl);
   }
 
-  listPage(page: number, pageSize: number): Observable<PagedResult<LoanApplication>> {
+  listPage(
+    page: number,
+    pageSize: number,
+    customerId?: string,
+  ): Observable<PagedResult<LoanApplication>> {
     return this.http.get<PagedResult<LoanApplication>>(`${this.baseUrl}/paged`, {
-      params: { page, pageSize },
+      params: { page, pageSize, ...(customerId ? { customerId } : {}) },
     });
   }
 
@@ -548,6 +589,21 @@ export class LoanApplicationsApiService {
 
   addCollateral(id: string, payload: LoanApplicationCollateralPayload): Observable<LoanApplication> {
     return this.http.post<LoanApplication>(`${this.baseUrl}/${id}/collateral`, payload);
+  }
+
+  getCollateralOptions(id: string): Observable<LoanApplicationCollateralOptions> {
+    return this.http.get<LoanApplicationCollateralOptions>(`${this.baseUrl}/${id}/collateral-options`);
+  }
+
+  releaseCollateral(
+    id: string,
+    collateralId: string,
+    payload: ReleaseLoanApplicationCollateralPayload,
+  ): Observable<LoanApplication> {
+    return this.http.post<LoanApplication>(
+      `${this.baseUrl}/${id}/collateral/${collateralId}/release`,
+      payload,
+    );
   }
 
   recordSanction(id: string, payload: LoanApplicationSanctionPayload): Observable<LoanApplication> {

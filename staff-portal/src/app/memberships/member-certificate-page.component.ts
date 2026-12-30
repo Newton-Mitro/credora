@@ -1,6 +1,6 @@
-import { DatePipe, DOCUMENT } from '@angular/common';
+import { DatePipe, DecimalPipe, DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
@@ -9,7 +9,7 @@ import { MemberCertificate, MembersApiService } from './members-api.service';
 
 @Component({
   selector: 'app-member-certificate-page',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, DecimalPipe, RouterLink],
   templateUrl: './member-certificate-page.component.html',
 })
 export class MemberCertificatePageComponent {
@@ -17,7 +17,9 @@ export class MemberCertificatePageComponent {
   private readonly api = inject(MembersApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
   private generation = 0;
+  protected readonly isMembershipCard = this.route.snapshot.routeConfig?.path === ':id/card';
   protected readonly hasActiveOrganization = computed(() => !!this.auth.activeOrganizationId());
   protected readonly memberId = signal<string | null>(null);
   protected readonly certificate = signal<MemberCertificate | null>(null);
@@ -25,6 +27,9 @@ export class MemberCertificatePageComponent {
   protected readonly errorMessage = signal<string | null>(null);
 
   constructor() {
+    this.document.body.classList.add('member-print-page');
+    this.destroyRef.onDestroy(() => this.document.body.classList.remove('member-print-page'));
+
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.memberId.set(params.get('id'));
     });
@@ -55,7 +60,7 @@ export class MemberCertificatePageComponent {
     });
   }
 
-  protected printCertificate(): void {
+  protected printDocument(): void {
     this.document.defaultView?.print();
   }
 

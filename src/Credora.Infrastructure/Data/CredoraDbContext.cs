@@ -46,6 +46,8 @@ public sealed class CredoraDbContext(
     public DbSet<CustomerActivity> CustomerActivities => Set<CustomerActivity>();
     public DbSet<ShareProduct> ShareProducts => Set<ShareProduct>();
     public DbSet<ShareProductPolicyVersion> ShareProductPolicyVersions => Set<ShareProductPolicyVersion>();
+    public DbSet<ShareAccount> ShareAccounts => Set<ShareAccount>();
+    public DbSet<SharePurchaseTransaction> SharePurchaseTransactions => Set<SharePurchaseTransaction>();
     public DbSet<DepositProduct> DepositProducts => Set<DepositProduct>();
     public DbSet<DepositProductPolicyVersion> DepositProductPolicyVersions => Set<DepositProductPolicyVersion>();
     public DbSet<DepositAccount> DepositAccounts => Set<DepositAccount>();
@@ -155,6 +157,10 @@ public sealed class CredoraDbContext(
         modelBuilder.Entity<ShareProduct>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<ShareProductPolicyVersion>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<ShareAccount>().HasQueryFilter(x =>
+            x.OrganizationId == organizationContext.OrganizationId);
+        modelBuilder.Entity<SharePurchaseTransaction>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);
         modelBuilder.Entity<DepositProduct>().HasQueryFilter(x =>
             x.OrganizationId == organizationContext.OrganizationId);

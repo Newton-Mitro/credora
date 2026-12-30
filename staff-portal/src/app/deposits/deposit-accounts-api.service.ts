@@ -46,9 +46,14 @@ export class DepositAccountsApiService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = '/api/v1/deposit-accounts';
 
-  listPage(page: number, pageSize: number, search = ''): Observable<PagedResult<DepositAccount>> {
+  listPage(
+    page: number,
+    pageSize: number,
+    search = '',
+    customerId?: string,
+  ): Observable<PagedResult<DepositAccount>> {
     return this.http.get<PagedResult<DepositAccount>>(`${this.baseUrl}/paged`, {
-      params: { page, pageSize, search },
+      params: { page, pageSize, search, ...(customerId ? { customerId } : {}) },
     });
   }
 
