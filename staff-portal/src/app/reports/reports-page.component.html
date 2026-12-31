@@ -45,15 +45,23 @@
         <h2 class="m-0 text-lg font-semibold tracking-tight">At a glance</h2>
         <p class="mb-0 mt-1 text-sm text-muted">Current totals for {{ activeOrganization()?.name ?? 'your organization' }}.</p>
       </div>
-      <button
-        type="button"
-        class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2 text-sm font-semibold transition hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-60"
-        [disabled]="loading()"
-        (click)="refresh()"
-      >
-        <app-icon name="chartLine" />
-        {{ loading() ? 'Refreshing…' : 'Refresh data' }}
-      </button>
+      <div class="flex flex-wrap gap-2">
+        <app-report-pdf-export-button
+          title="Organization insights"
+          [context]="reportContext()"
+          [sections]="pdfSections()"
+          [disabled]="loading() || branchListLoading() || branchLoading() || loanPortfolioLoading() || arrearsTrendLoading() || !!errorMessage()"
+        />
+        <button
+          type="button"
+          class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2 text-sm font-semibold transition hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-60"
+          [disabled]="loading()"
+          (click)="refresh()"
+        >
+          <app-icon name="chartLine" />
+          {{ loading() ? 'Refreshing…' : 'Refresh data' }}
+        </button>
+      </div>
     </div>
 
     @if (hasBranchReportAccess()) {

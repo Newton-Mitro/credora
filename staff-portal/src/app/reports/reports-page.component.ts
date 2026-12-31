@@ -6,6 +6,8 @@ import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppIconComponent } from '../shared/app-icon.component';
+import { ReportPdfExportButtonComponent } from '../shared/report-pdf-export-button.component';
+import { ReportPdfSection } from '../shared/report-pdf.service';
 import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import {
@@ -37,6 +39,7 @@ interface SummaryMetric {
     AppIconComponent,
     DecimalPipe,
     FormsModule,
+    ReportPdfExportButtonComponent,
     RouterLink,
     SelectFieldComponent,
     TextFieldComponent,
@@ -363,6 +366,145 @@ export class ReportsPageComponent {
 
   protected refresh(): void {
     this.refreshVersion.update((version) => version + 1);
+  }
+
+  protected reportContext(): string {
+    const branch = this.branches().find((item) => item.id === this.selectedBranchId());
+    const loanDate = this.loanAsOfDate() || 'latest available';
+    const fromDate = this.arrearsFromDate() || 'beginning';
+    const toDate = this.arrearsToDate() || 'today';
+    return `Branch scope: ${branch ? branch.name : 'All branches'} | Loan portfolio as of ${loanDate} | Arrears trend: ${fromDate} to ${toDate}`;
+  }
+
+  protected pdfSections(): ReportPdfSection[] {
+    const sections: ReportPdfSection[] = [];
+    const summary = this.summary();
+    if (summary) {
+      sections.push({
+        title: 'Organization overview',
+        columns: ['Measure', 'Value'],
+        rows: [
+          ['Branches', summary.branchCount],
+          ['Customers', summary.customerCount],
+          ['Active members', summary.activeMemberCount],
+          ['Deposit accounts', summary.depositAccountCount],
+          ['Loan applications', summary.loanApplicationCount],
+          ['Employees', summary.employeeCount],
+          ['Pending payroll runs', summary.pendingPayrollRunCount],
+        ],
+      });
+      sections.push({
+        title: 'Posted ledger health',
+        columns: ['Measure', 'Value'],
+        rows: [
+          ['Total debits', this.formatAmount(summary.postedLedgerDebits)],
+          ['Total credits', this.formatAmount(summary.postedLedgerCredits)],
+          ['Status', summary.ledgerBalanced ? 'Balanced' : 'Review needed'],
+        ],
+      });
+    }
+
+    const coverage = this.membershipCoverage();
+    if (coverage !== null) {
+      sections.push({
+        title: 'Membership coverage',
+        columns: ['Measure', 'Value'],
+        rows: [
+          ['Active members', this.metricValue('activeMemberCount')],
+          ['Other customer profiles', this.otherCustomerCount()],
+          ['Coverage', `${coverage.toFixed(1)}%`],
+        ],
+      });
+    }
+
+    const volumes = this.volumeChart();
+    if (volumes.length > 0) {
+      sections.push({
+        title: 'Operational volumes',
+        columns: ['Area', 'Total'],
+        rows: volumes.map((item) => [item.label, item.value]),
+        rightAlignedColumns: [1],
+      });
+    }
+
+    const branch = this.branchSummary();
+    if (branch) {
+      sections.push({
+        title: `Branch activity - ${branch.branchName}`,
+        columns: ['Measure', 'Value'],
+        rows: [
+          ['Business days', branch.businessDayCount],
+          ['Open business days', branch.openBusinessDayCount],
+          ['Teller sessions', branch.tellerSessionCount],
+          ['Open teller sessions', branch.openTellerSessionCount],
+          ['Cash transactions', branch.cashTransactionCount],
+          ['Pending cash transactions', branch.pendingCashTransactionCount],
+          ['Posted cash transactions', branch.postedCashTransactionCount],
+          ['Rejected cash transactions', branch.rejectedCashTransactionCount],
+          ['Cash transfers', branch.cashTransferCount],
+          ['Pending cash transfers', branch.pendingCashTransferCount],
+          ['Accepted cash transfers', branch.acceptedCashTransferCount],
+          ['Cancelled cash transfers', branch.cancelledCashTransferCount],
+          ['Posted deposits', this.formatAmount(branch.postedDepositAmount)],
+          ['Posted withdrawals', this.formatAmount(branch.postedWithdrawalAmount)],
+          ['Accepted transfer amount', this.formatAmount(branch.acceptedCashTransferAmount)],
+        ],
+      });
+    }
+
+    const loan = this.loanPortfolio();
+    if (loan) {
+      sections.push({
+        title: `Loan portfolio - ${loan.branchName}`,
+        columns: ['Measure', 'Value'],
+        rows: [
+          ['As of date', loan.asOfDate],
+          ['Active accounts', loan.activeAccountCount],
+          ['Closed accounts', loan.closedAccountCount],
+          ['Overdue accounts', loan.overdueAccountCount],
+          ['Disbursed principal', this.formatAmount(loan.disbursedPrincipal)],
+          ['Principal outstanding', this.formatAmount(loan.principalOutstanding)],
+          ['Accrued interest', this.formatAmount(loan.accruedInterest)],
+          ['Outstanding charges', this.formatAmount(loan.outstandingCharges)],
+          ['Total outstanding', this.formatAmount(loan.totalOutstanding)],
+          ['Confirmed collections', this.formatAmount(loan.confirmedCollections)],
+          ['Overdue principal', this.formatAmount(loan.overduePrincipal)],
+          ['Overdue interest', this.formatAmount(loan.overdueInterest)],
+          ['Overdue charges', this.formatAmount(loan.overdueCharges)],
+          ['Ledger receivable', this.formatAmount(loan.ledgerReceivableBalance)],
+          ['Ledger reconciliation', loan.ledgerReconciled ? 'Reconciled' : 'Variance'],
+        ],
+      });
+      sections.push({
+        title: 'Loan arrears aging',
+        columns: ['Aging bucket', 'Accounts', 'Amount'],
+        rows: loan.arrearsBuckets.map((bucket) => [
+          bucket.label,
+          bucket.accountCount,
+          this.formatAmount(bucket.amount),
+        ]),
+        rightAlignedColumns: [1, 2],
+      });
+    }
+
+    const trend = this.arrearsTrend();
+    if (trend) {
+      sections.push({
+        title: `Loan arrears trend - ${trend.branchName}`,
+        columns: ['Snapshot date', 'Accounts', 'Principal overdue', 'Interest overdue', 'Charges overdue', 'Total overdue'],
+        rows: trend.points.map((point) => [
+          point.snapshotDate,
+          point.accountCount,
+          this.formatAmount(point.principalOverdue),
+          this.formatAmount(point.interestOverdue),
+          this.formatAmount(point.chargesOverdue),
+          this.formatAmount(point.totalOverdue),
+        ]),
+        rightAlignedColumns: [1, 2, 3, 4, 5],
+      });
+    }
+
+    return sections;
   }
 
   protected updateFromDate(value: string): void {

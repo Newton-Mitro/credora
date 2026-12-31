@@ -4,6 +4,15 @@
   <p class="mb-0 mt-2 text-sm text-muted">Review income and expenses for a period and the balance sheet position through the selected end date.</p>
 </section>
 
+<div class="mb-5 flex justify-end">
+  <app-report-pdf-export-button
+    title="Financial statements"
+    [context]="reportContext()"
+    [sections]="pdfSections()"
+    [disabled]="loading() || !!errorMessage()"
+  />
+</div>
+
 @if (errorMessage()) {
   <div class="mb-5 flex items-center gap-2 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert"><app-icon name="bell" />{{ errorMessage() }}</div>
 }

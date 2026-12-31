@@ -6,6 +6,14 @@
   </div>
 </section>
 
+<div class="mb-5 flex justify-end">
+  <app-report-pdf-export-button
+    title="General ledger"
+    [prepare]="preparePdf"
+    [disabled]="loading() || !!errorMessage()"
+  />
+</div>
+
 @if (errorMessage()) {
   <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ errorMessage() }}</div>
 }

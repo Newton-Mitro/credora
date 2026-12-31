@@ -4,12 +4,19 @@ import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { AppIconComponent } from '../shared/app-icon.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
+import { ReportPdfExportButtonComponent } from '../shared/report-pdf-export-button.component';
+import { ReportPdfSection } from '../shared/report-pdf.service';
 import { ChartAccountType, NormalBalance } from './chart-of-accounts-api.service';
 import { AccountBalanceRow, AccountBalancesApiService } from './account-balances-api.service';
 
 @Component({
   selector: 'app-account-balances-page',
-  imports: [FormsModule, AppIconComponent, TextFieldComponent],
+  imports: [
+    FormsModule,
+    AppIconComponent,
+    TextFieldComponent,
+    ReportPdfExportButtonComponent,
+  ],
   templateUrl: './account-balances-page.component.html',
 })
 export class AccountBalancesPageComponent {
@@ -57,6 +64,31 @@ export class AccountBalancesPageComponent {
 
   protected normalBalanceLabel(normalBalance: NormalBalance): string {
     return NormalBalance[normalBalance] ?? 'Unknown';
+  }
+
+  protected reportContext(): string {
+    const fromDate = this.filters.fromDate || 'Beginning';
+    const toDate = this.filters.toDate || 'Today';
+    const search = this.filters.search.trim();
+    return `Period: ${fromDate} to ${toDate}${search ? ` · Account filter: ${search}` : ''}`;
+  }
+
+  protected pdfSections(): ReportPdfSection[] {
+    return [{
+      title: 'Account balances',
+      columns: ['Account code', 'Account name', 'Type', 'Normal balance', 'Opening', 'Period debits', 'Period credits', 'Closing'],
+      rows: this.rows().map((row) => [
+        row.accountCode,
+        row.accountName,
+        this.accountTypeLabel(row.accountType),
+        this.normalBalanceLabel(row.normalBalance),
+        row.openingBalance,
+        row.periodDebits,
+        row.periodCredits,
+        row.closingBalance,
+      ]),
+      rightAlignedColumns: [4, 5, 6, 7],
+    }];
   }
 
   private describeError(error: unknown): string {

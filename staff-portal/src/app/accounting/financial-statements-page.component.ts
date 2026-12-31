@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { AppIconComponent } from '../shared/app-icon.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
+import { ReportPdfExportButtonComponent } from '../shared/report-pdf-export-button.component';
+import { ReportPdfSection } from '../shared/report-pdf.service';
 import {
   BalanceSheet,
   FinancialStatements,
@@ -13,7 +15,12 @@ import {
 
 @Component({
   selector: 'app-financial-statements-page',
-  imports: [FormsModule, AppIconComponent, TextFieldComponent],
+  imports: [
+    FormsModule,
+    AppIconComponent,
+    TextFieldComponent,
+    ReportPdfExportButtonComponent,
+  ],
   templateUrl: './financial-statements-page.component.html',
 })
 export class FinancialStatementsPageComponent {
@@ -54,6 +61,48 @@ export class FinancialStatementsPageComponent {
         },
         error: (error: unknown) => this.errorMessage.set(this.describeError(error)),
       });
+  }
+
+  protected reportContext(): string {
+    const fromDate = this.filters.fromDate || 'Beginning';
+    const toDate = this.filters.toDate || 'Today';
+    return `Income statement period: ${fromDate} to ${toDate} · Balance sheet through: ${toDate}`;
+  }
+
+  protected pdfSections(): ReportPdfSection[] {
+    const income = this.incomeStatement();
+    const balance = this.balanceSheet();
+    if (!income || !balance) return [];
+
+    return [
+      {
+        title: 'Income statement',
+        columns: ['Category', 'Account code', 'Account', 'Amount'],
+        rows: [
+          ...income.income.map((line) => ['Income', line.accountCode, line.accountName, line.amount]),
+          ['Total income', '', '', income.totalIncome],
+          ...income.expenses.map((line) => ['Expense', line.accountCode, line.accountName, line.amount]),
+          ['Total expenses', '', '', income.totalExpenses],
+          ['Net income', '', '', income.netIncome],
+        ],
+        rightAlignedColumns: [3],
+      },
+      {
+        title: 'Balance sheet',
+        columns: ['Category', 'Account code', 'Account', 'Amount'],
+        rows: [
+          ...balance.assets.map((line) => ['Asset', line.accountCode, line.accountName, line.amount]),
+          ['Total assets', '', '', balance.totalAssets],
+          ...balance.liabilities.map((line) => ['Liability', line.accountCode, line.accountName, line.amount]),
+          ['Total liabilities', '', '', balance.totalLiabilities],
+          ...balance.equity.map((line) => ['Equity', line.accountCode, line.accountName, line.amount]),
+          ['Current period net income', '', '', balance.currentPeriodNetIncome],
+          ['Total equity', '', '', balance.totalEquity],
+          ['Balance status', '', balance.isBalanced ? 'Balanced' : 'Out of balance', ''],
+        ],
+        rightAlignedColumns: [3],
+      },
+    ];
   }
 
   protected barWidth(amount: string): number {

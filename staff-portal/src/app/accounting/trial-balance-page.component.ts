@@ -4,11 +4,17 @@ import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ChartAccountType } from './chart-of-accounts-api.service';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
+import { ReportPdfExportButtonComponent } from '../shared/report-pdf-export-button.component';
+import { ReportPdfSection } from '../shared/report-pdf.service';
 import { TrialBalanceApiService, TrialBalanceRow } from './trial-balance-api.service';
 
 @Component({
   selector: 'app-trial-balance-page',
-  imports: [FormsModule, TextFieldComponent],
+  imports: [
+    FormsModule,
+    TextFieldComponent,
+    ReportPdfExportButtonComponent,
+  ],
   templateUrl: './trial-balance-page.component.html',
 })
 export class TrialBalancePageComponent {
@@ -48,6 +54,36 @@ export class TrialBalancePageComponent {
 
   protected accountTypeLabel(accountType: ChartAccountType): string {
     return ChartAccountType[accountType] ?? 'Unknown';
+  }
+
+  protected reportContext(): string {
+    const fromDate = this.filters.fromDate || 'Beginning';
+    const toDate = this.filters.toDate || 'Today';
+    const search = this.filters.search.trim();
+    return `Posting date: ${fromDate} to ${toDate}${search ? ` · Account filter: ${search}` : ''}`;
+  }
+
+  protected pdfSections(): ReportPdfSection[] {
+    return [
+      {
+        title: 'Account balances',
+        columns: ['Account code', 'Account name', 'Account type', 'Debit balance', 'Credit balance'],
+        rows: this.rows().map((row) => [
+          row.accountCode,
+          row.accountName,
+          this.accountTypeLabel(row.accountType),
+          row.debitBalance,
+          row.creditBalance,
+        ]),
+        rightAlignedColumns: [3, 4],
+      },
+      {
+        title: 'Trial balance totals',
+        columns: ['Total debits', 'Total credits', 'Status'],
+        rows: [[this.totalDebits(), this.totalCredits(), this.isBalanced() ? 'Balanced' : 'Out of balance']],
+        rightAlignedColumns: [0, 1],
+      },
+    ];
   }
 
   private describeError(error: unknown): string {

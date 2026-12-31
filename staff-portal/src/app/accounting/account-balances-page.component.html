@@ -4,6 +4,15 @@
   <p class="mb-0 mt-1 text-sm text-muted">Opening, period movement, and closing balances by account.</p>
 </section>
 
+<div class="mb-4 flex justify-end">
+  <app-report-pdf-export-button
+    title="Account balances"
+    [context]="reportContext()"
+    [sections]="pdfSections()"
+    [disabled]="loading() || !!errorMessage()"
+  />
+</div>
+
 @if (errorMessage()) {
   <div class="mb-4 flex items-center gap-2 rounded-xl border border-secondary/40 bg-secondary/15 px-3 py-2.5 text-sm" role="alert"><app-icon name="bell" />{{ errorMessage() }}</div>
 }
