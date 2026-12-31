@@ -38,7 +38,15 @@ export interface PayrollRunSalaryLine {
   employeeName: string;
   salaryEffectiveFrom: string;
   basicPay: number;
+  housingAllowance: number;
+  transportAllowance: number;
+  medicalAllowance: number;
+  otherAllowances: number;
   allowances: number;
+  pensionDeduction: number;
+  taxDeduction: number;
+  loanDeduction: number;
+  otherDeductions: number;
   deductions: number;
   grossPay: number;
   netPay: number;
@@ -78,8 +86,14 @@ export interface SalaryStructure {
   id: string;
   employeeId: string;
   basicPay: number;
-  allowances: number;
-  deductions: number;
+  housingAllowance: number;
+  transportAllowance: number;
+  medicalAllowance: number;
+  otherAllowances: number;
+  pensionDeduction: number;
+  taxDeduction: number;
+  loanDeduction: number;
+  otherDeductions: number;
   currencyCode: string;
   effectiveFrom: string;
 }
@@ -123,12 +137,25 @@ export interface EmployeeLeaveRequest {
   endDate: string;
   daysRequested: number;
   reason: string;
-  status: 'Submitted' | 'Approved' | 'Rejected';
+  status: 'Submitted' | 'Approved' | 'Rejected' | 'Withdrawn';
   submittedById: string;
   submittedAt: string;
   resolvedById: string | null;
   resolvedAt: string | null;
   resolutionNotes: string | null;
+  isHalfDay: boolean;
+  notificationWarning: string | null;
+  canWithdraw: boolean;
+}
+
+export interface EmployeeTeamLeaveCalendarEntry {
+  id: string;
+  employeeName: string;
+  leaveTypeName: string;
+  startDate: string;
+  endDate: string;
+  daysRequested: number;
+  isHalfDay: boolean;
 }
 
 export interface EmployeeLeaveBalance {
@@ -189,8 +216,14 @@ export class HrApiService {
   createSalaryStructure(payload: {
     employeeId: string;
     basicPay: string;
-    allowances: string;
-    deductions: string;
+    housingAllowance: string;
+    transportAllowance: string;
+    medicalAllowance: string;
+    otherAllowances: string;
+    pensionDeduction: string;
+    taxDeduction: string;
+    loanDeduction: string;
+    otherDeductions: string;
     effectiveFrom: string;
   }): Observable<SalaryStructure> {
     return this.http.post<SalaryStructure>(`${this.baseUrl}/salary-structures`, payload);
@@ -248,6 +281,14 @@ export class HrApiService {
     return this.http.get<EmployeeLeaveCalendar>(`${this.baseUrl}/leaves/calendar`);
   }
 
+  teamLeaveCalendar(year: number, month: number): Observable<EmployeeTeamLeaveCalendarEntry[]> {
+    const params = new HttpParams().set('year', year).set('month', month);
+    return this.http.get<EmployeeTeamLeaveCalendarEntry[]>(
+      `${this.baseUrl}/leaves/team-calendar`,
+      { params },
+    );
+  }
+
   saveLeaveCalendar(workingDaysMask: number): Observable<EmployeeLeaveCalendar> {
     return this.http.put<EmployeeLeaveCalendar>(`${this.baseUrl}/leaves/calendar`, { workingDaysMask });
   }
@@ -275,6 +316,7 @@ export class HrApiService {
     startDate: string;
     endDate: string;
     reason: string;
+    isHalfDay: boolean;
   }): Observable<EmployeeLeaveRequest> {
     return this.http.post<EmployeeLeaveRequest>(`${this.baseUrl}/leaves/requests`, payload);
   }
@@ -285,5 +327,9 @@ export class HrApiService {
 
   rejectEmployeeLeave(id: string, notes: string): Observable<EmployeeLeaveRequest> {
     return this.http.post<EmployeeLeaveRequest>(`${this.baseUrl}/leaves/requests/${id}/reject`, { notes });
+  }
+
+  withdrawEmployeeLeave(id: string): Observable<EmployeeLeaveRequest> {
+    return this.http.post<EmployeeLeaveRequest>(`${this.baseUrl}/leaves/requests/${id}/withdraw`, {});
   }
 }

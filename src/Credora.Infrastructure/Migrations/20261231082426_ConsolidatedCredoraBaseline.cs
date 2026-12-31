@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Credora.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialSchema : Migration
+    public partial class ConsolidatedCredoraBaseline : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -1569,6 +1569,7 @@ namespace Credora.Infrastructure.Migrations
                     LeaveTypeId = table.Column<Guid>(type: "uuid", nullable: false),
                     StartDate = table.Column<DateOnly>(type: "date", nullable: false),
                     EndDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    IsHalfDay = table.Column<bool>(type: "boolean", nullable: false),
                     DaysRequested = table.Column<decimal>(type: "numeric(6,2)", precision: 6, scale: 2, nullable: false),
                     Reason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: false),
                     Status = table.Column<int>(type: "integer", nullable: false),
@@ -1607,8 +1608,14 @@ namespace Credora.Infrastructure.Migrations
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     EmployeeId = table.Column<Guid>(type: "uuid", nullable: false),
                     BasicPay = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    Allowances = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    Deductions = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    HousingAllowance = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    TransportAllowance = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    MedicalAllowance = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    OtherAllowances = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    PensionDeduction = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    TaxDeduction = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    LoanDeduction = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    OtherDeductions = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
                     CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
                     EffectiveFrom = table.Column<DateOnly>(type: "date", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
@@ -1620,9 +1627,15 @@ namespace Credora.Infrastructure.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_salary_structures", x => x.Id);
-                    table.CheckConstraint("CK_salary_allowances", "\"Allowances\" >= 0");
                     table.CheckConstraint("CK_salary_basic_pay", "\"BasicPay\" >= 0");
-                    table.CheckConstraint("CK_salary_deductions", "\"Deductions\" >= 0");
+                    table.CheckConstraint("CK_salary_housing_allowance", "\"HousingAllowance\" >= 0");
+                    table.CheckConstraint("CK_salary_loan_deduction", "\"LoanDeduction\" >= 0");
+                    table.CheckConstraint("CK_salary_medical_allowance", "\"MedicalAllowance\" >= 0");
+                    table.CheckConstraint("CK_salary_other_allowances", "\"OtherAllowances\" >= 0");
+                    table.CheckConstraint("CK_salary_other_deductions", "\"OtherDeductions\" >= 0");
+                    table.CheckConstraint("CK_salary_pension_deduction", "\"PensionDeduction\" >= 0");
+                    table.CheckConstraint("CK_salary_tax_deduction", "\"TaxDeduction\" >= 0");
+                    table.CheckConstraint("CK_salary_transport_allowance", "\"TransportAllowance\" >= 0");
                     table.ForeignKey(
                         name: "FK_salary_structures_employees_EmployeeId_OrganizationId",
                         columns: x => new { x.EmployeeId, x.OrganizationId },
@@ -1674,8 +1687,14 @@ namespace Credora.Infrastructure.Migrations
                     EmployeeName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     SalaryEffectiveFrom = table.Column<DateOnly>(type: "date", nullable: false),
                     BasicPay = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    Allowances = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    Deductions = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    HousingAllowance = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    TransportAllowance = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    MedicalAllowance = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    OtherAllowances = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    PensionDeduction = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    TaxDeduction = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    LoanDeduction = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    OtherDeductions = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
                     CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -1686,9 +1705,15 @@ namespace Credora.Infrastructure.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_payroll_run_salary_lines", x => x.Id);
-                    table.CheckConstraint("CK_payroll_line_allowances", "\"Allowances\" >= 0");
                     table.CheckConstraint("CK_payroll_line_basic_pay", "\"BasicPay\" >= 0");
-                    table.CheckConstraint("CK_payroll_line_deductions", "\"Deductions\" >= 0");
+                    table.CheckConstraint("CK_payroll_line_housing_allowance", "\"HousingAllowance\" >= 0");
+                    table.CheckConstraint("CK_payroll_line_loan_deduction", "\"LoanDeduction\" >= 0");
+                    table.CheckConstraint("CK_payroll_line_medical_allowance", "\"MedicalAllowance\" >= 0");
+                    table.CheckConstraint("CK_payroll_line_other_allowances", "\"OtherAllowances\" >= 0");
+                    table.CheckConstraint("CK_payroll_line_other_deductions", "\"OtherDeductions\" >= 0");
+                    table.CheckConstraint("CK_payroll_line_pension_deduction", "\"PensionDeduction\" >= 0");
+                    table.CheckConstraint("CK_payroll_line_tax_deduction", "\"TaxDeduction\" >= 0");
+                    table.CheckConstraint("CK_payroll_line_transport_allowance", "\"TransportAllowance\" >= 0");
                     table.ForeignKey(
                         name: "FK_payroll_run_salary_lines_organizations_OrganizationId",
                         column: x => x.OrganizationId,
@@ -2235,39 +2260,6 @@ namespace Credora.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "loan_application_collateral",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    LoanApplicationId = table.Column<Guid>(type: "uuid", nullable: false),
-                    OwnerCustomerId = table.Column<Guid>(type: "uuid", nullable: true),
-                    Type = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    Description = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: false),
-                    Notes = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
-                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_loan_application_collateral", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_loan_application_collateral_customers_OwnerCustomerId_Organ~",
-                        columns: x => new { x.OwnerCustomerId, x.OrganizationId },
-                        principalTable: "customers",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_loan_application_collateral_loan_applications_LoanApplicati~",
-                        columns: x => new { x.LoanApplicationId, x.OrganizationId },
-                        principalTable: "loan_applications",
-                        principalColumns: new[] { "Id", "OrganizationId" },
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "loan_application_guarantors",
                 columns: table => new
                 {
@@ -2472,6 +2464,59 @@ namespace Credora.Infrastructure.Migrations
                         name: "FK_inventory_valuation_lots_stock_locations_StockLocationId_Or~",
                         columns: x => new { x.StockLocationId, x.OrganizationId },
                         principalTable: "stock_locations",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "loan_application_collateral",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    LoanApplicationId = table.Column<Guid>(type: "uuid", nullable: false),
+                    OwnerCustomerId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Type = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    Description = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: false),
+                    Notes = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    Source = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false, defaultValue: "Other"),
+                    ShareAccountId = table.Column<Guid>(type: "uuid", nullable: true),
+                    DepositAccountId = table.Column<Guid>(type: "uuid", nullable: true),
+                    PledgedAmount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
+                    PledgedCurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: true),
+                    ReleasedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ReleasedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ReleaseNotes = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrganizationId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_loan_application_collateral", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_loan_application_collateral_customers_OwnerCustomerId_Organ~",
+                        columns: x => new { x.OwnerCustomerId, x.OrganizationId },
+                        principalTable: "customers",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_loan_application_collateral_deposit_accounts_DepositAccount~",
+                        columns: x => new { x.DepositAccountId, x.OrganizationId },
+                        principalTable: "deposit_accounts",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_loan_application_collateral_loan_applications_LoanApplicati~",
+                        columns: x => new { x.LoanApplicationId, x.OrganizationId },
+                        principalTable: "loan_applications",
+                        principalColumns: new[] { "Id", "OrganizationId" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_loan_application_collateral_share_accounts_ShareAccountId_O~",
+                        columns: x => new { x.ShareAccountId, x.OrganizationId },
+                        principalTable: "share_accounts",
                         principalColumns: new[] { "Id", "OrganizationId" },
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -4199,9 +4244,19 @@ namespace Credora.Infrastructure.Migrations
                 columns: new[] { "OrganizationId", "LoanApplicationId", "DecidedAt" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_loan_application_collateral_DepositAccountId_OrganizationId",
+                table: "loan_application_collateral",
+                columns: new[] { "DepositAccountId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_loan_application_collateral_LoanApplicationId_OrganizationId",
                 table: "loan_application_collateral",
                 columns: new[] { "LoanApplicationId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_loan_application_collateral_OrganizationId_DepositAccountId~",
+                table: "loan_application_collateral",
+                columns: new[] { "OrganizationId", "DepositAccountId", "ReleasedAt" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_loan_application_collateral_OrganizationId_LoanApplicationI~",
@@ -4209,9 +4264,19 @@ namespace Credora.Infrastructure.Migrations
                 columns: new[] { "OrganizationId", "LoanApplicationId", "CreatedAt" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_loan_application_collateral_OrganizationId_ShareAccountId_R~",
+                table: "loan_application_collateral",
+                columns: new[] { "OrganizationId", "ShareAccountId", "ReleasedAt" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_loan_application_collateral_OwnerCustomerId_OrganizationId",
                 table: "loan_application_collateral",
                 columns: new[] { "OwnerCustomerId", "OrganizationId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_loan_application_collateral_ShareAccountId_OrganizationId",
+                table: "loan_application_collateral",
+                columns: new[] { "ShareAccountId", "OrganizationId" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_loan_application_disbursement_records_DisbursementRequestId~",

@@ -14,7 +14,7 @@
   } @else if (editingProductId()) {
     <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-        <form #productForm="ngForm" class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4" (ngSubmit)="saveProduct(productForm)">
+        <form #productForm="ngForm" class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3" (ngSubmit)="saveProduct(productForm)">
           <p class="col-span-full m-0 text-xs text-muted">Product code: <span class="font-mono font-semibold text-foreground">{{ draft.code }}</span></p>
           <app-text-field id="share-product-name" name="name" label="Product name" [(ngModel)]="draft.name" required minlength="2" maxlength="120" class="min-w-0 sm:col-span-2" />
           <app-text-field id="share-class" name="shareClass" label="Share class" [(ngModel)]="draft.shareClass" required minlength="2" maxlength="50" class="min-w-0 sm:col-span-2" />
@@ -34,7 +34,58 @@
           </div>
         </form>
       </section>
-      <aside class="min-w-0 xl:sticky xl:top-4">
+      <aside class="min-w-0 xl:sticky xl:top-4" aria-label="Share product preview and policy history">
+        <section class="mb-5 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm" aria-label="Live product preview">
+          <header class="bg-accent p-5">
+            <div class="mb-5 flex items-center justify-between gap-3">
+              <p class="m-0 text-xs font-semibold uppercase tracking-[.14em] text-primary">Live preview</p>
+              @if (products()[0]; as product) {
+                <span class="rounded-full px-2.5 py-1 text-xs font-medium" [class]="product.isActive ? 'bg-primary/10 text-primary' : 'bg-muted/15 text-muted'">{{ product.isActive ? 'Active' : 'Inactive' }}</span>
+              }
+            </div>
+            <div class="mb-4 grid size-12 place-items-center rounded-2xl border border-primary/20 bg-surface text-xl text-primary">
+              <app-icon name="coins" />
+            </div>
+            <h2 class="m-0 break-words text-xl font-semibold text-foreground">{{ draft.name.trim() || 'Product name' }}</h2>
+            <p class="mb-1 mt-1 font-mono text-xs text-muted">{{ draft.code || 'Product code' }}</p>
+            <p class="mb-0 text-sm font-medium text-foreground">{{ draft.shareClass || 'Share class' }}</p>
+          </header>
+          <div class="p-5">
+            <p class="mb-4 text-xs font-semibold uppercase tracking-wide text-muted">Unit denomination</p>
+            <p class="mb-5 mt-0 text-2xl font-semibold text-foreground">{{ products()[0]?.currencyCode ?? '' }} {{ previewUnitValue() }}</p>
+            <dl class="m-0 grid gap-3 border-t border-border pt-4 text-sm">
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Minimum purchase</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ draft.minimumSubscriptionUnits ?? '—' }} units</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Maximum holding</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ draft.maximumSubscriptionUnits ?? '—' }} units</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Transfers</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ booleanOptions.find(item => item.value === draft.transferAllowed)?.label ?? 'Not configured' }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Redemption</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ booleanOptions.find(item => item.value === draft.redemptionAllowed)?.label ?? 'Not configured' }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Minimum holding period</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ draft.minimumHoldingPeriodDays ?? '—' }} days</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Dividend method</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ dividendMethods.find(item => item.value === draft.dividendMethod)?.label ?? 'Not configured' }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Dividend rate</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ draft.dividendRatePercent === null ? 'Not configured' : draft.dividendRatePercent + '%' }}</dd>
+              </div>
+            </dl>
+            <p class="mb-0 mt-5 border-t border-border pt-4 text-xs leading-5 text-muted">Preview reflects the current form values. Changes take effect only after you save.</p>
+          </div>
+        </section>
         <app-policy-history [entries]="policyHistoryEntries()" [scrollItems]="true" />
       </aside>
     </div>

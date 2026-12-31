@@ -2,10 +2,12 @@ using Credora.Api.Authorization;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
 using Credora.Domain.HR;
+using Credora.Domain.Notifications;
 using Credora.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Net.Mail;
 
 namespace Credora.Api.Controllers;
 
@@ -105,6 +107,37 @@ public sealed class EmployeeLeaveController(
         return Ok(new LeaveCalendarResponse(calendar?.WorkingDaysMask ?? 31, holidays));
     }
 
+    [HttpGet("team-calendar")]
+    public async Task<ActionResult<IReadOnlyList<EmployeeTeamLeaveCalendarEntryResponse>>> TeamCalendar(
+        [FromQuery] int? year,
+        [FromQuery] int? month,
+        CancellationToken cancellationToken)
+    {
+        var selectedYear = year ?? DateTime.UtcNow.Year;
+        var selectedMonth = month ?? DateTime.UtcNow.Month;
+        if (selectedYear is < 1900 or > 9998 || selectedMonth is < 1 or > 12)
+            return BadRequest("Choose a valid calendar month.");
+
+        var startDate = new DateOnly(selectedYear, selectedMonth, 1);
+        var endDate = startDate.AddMonths(1).AddDays(-1);
+        var entries = await db.EmployeeLeaveRequests.AsNoTracking()
+            .Where(x => x.Status == EmployeeLeaveRequestStatus.Approved &&
+                        x.StartDate <= endDate &&
+                        x.EndDate >= startDate)
+            .OrderBy(x => x.StartDate)
+            .ThenBy(x => x.Employee!.DisplayName)
+            .Select(x => new EmployeeTeamLeaveCalendarEntryResponse(
+                x.Id,
+                x.Employee!.DisplayName,
+                x.LeaveType!.Name,
+                x.StartDate,
+                x.EndDate,
+                x.DaysRequested,
+                x.IsHalfDay))
+            .ToListAsync(cancellationToken);
+        return Ok(entries);
+    }
+
     [HttpPut("calendar")]
     [Authorize(Policy = PermissionCodes.HRLeaveManage)]
     public async Task<ActionResult<LeaveCalendarResponse>> SaveCalendar(
@@ -185,7 +218,7 @@ public sealed class EmployeeLeaveController(
             .OrderByDescending(x => x.SubmittedAt)
             .Take(500)
             .ToListAsync(cancellationToken);
-        return Ok(requests.Select(ToResponse).ToList());
+        return Ok(requests.Select(request => ToResponse(request)).ToList());
     }
 
     [HttpGet("balances")]
@@ -221,6 +254,8 @@ public sealed class EmployeeLeaveController(
         if (!actor.UserId.HasValue) return Unauthorized();
         if (request.EndDate < request.StartDate)
             return BadRequest("The end date must be on or after the start date.");
+        if (request.IsHalfDay && request.StartDate != request.EndDate)
+            return BadRequest("A half-day request must be for a single date.");
         if (request.EndDate.DayNumber - request.StartDate.DayNumber > 3660)
             return BadRequest("A leave request cannot exceed ten years.");
         var reason = Normalize(request.Reason);
@@ -262,7 +297,8 @@ public sealed class EmployeeLeaveController(
             request.StartDate,
             request.EndDate,
             workingDaysMask,
-            holidays.ToHashSet());
+            holidays.ToHashSet(),
+            request.IsHalfDay);
         var daysRequested = allocationsByYear.Values.Sum();
         if (daysRequested <= 0)
             return BadRequest("The selected period contains no working days.");
@@ -294,6 +330,7 @@ public sealed class EmployeeLeaveController(
             LeaveTypeId = leaveType.Id,
             StartDate = request.StartDate,
             EndDate = request.EndDate,
+            IsHalfDay = request.IsHalfDay,
             DaysRequested = daysRequested,
             Reason = reason,
             Status = EmployeeLeaveRequestStatus.Submitted,
@@ -309,10 +346,11 @@ public sealed class EmployeeLeaveController(
                 LeaveYear = allocation.Key,
                 DaysRequested = allocation.Value
             }));
+        var notificationWarning = await QueueApproverNotificationsAsync(leaveRequest, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         leaveRequest.Employee = employee;
         leaveRequest.LeaveType = leaveType;
-        return Ok(ToResponse(leaveRequest));
+        return Ok(ToResponse(leaveRequest, notificationWarning));
     }
 
     [HttpPost("requests/{id:guid}/approve")]
@@ -358,8 +396,9 @@ public sealed class EmployeeLeaveController(
         leaveRequest.ResolvedById = actor.UserId.Value;
         leaveRequest.ResolvedAt = DateTimeOffset.UtcNow;
         leaveRequest.ResolutionNotes = notes;
+        var notificationWarning = await QueueEmployeeNotificationAsync(leaveRequest, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
-        return Ok(ToResponse(leaveRequest));
+        return Ok(ToResponse(leaveRequest, notificationWarning));
     }
 
     [HttpPost("requests/{id:guid}/reject")]
@@ -384,6 +423,29 @@ public sealed class EmployeeLeaveController(
         leaveRequest.ResolvedById = actor.UserId.Value;
         leaveRequest.ResolvedAt = DateTimeOffset.UtcNow;
         leaveRequest.ResolutionNotes = notes;
+        var notificationWarning = await QueueEmployeeNotificationAsync(leaveRequest, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(ToResponse(leaveRequest, notificationWarning));
+    }
+
+    [HttpPost("requests/{id:guid}/withdraw")]
+    [Authorize(Policy = PermissionCodes.HRLeaveSubmit)]
+    public async Task<ActionResult<EmployeeLeaveRequestResponse>> WithdrawRequest(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        if (!actor.UserId.HasValue) return Unauthorized();
+        var leaveRequest = await FindRequest(id, cancellationToken);
+        if (leaveRequest is null) return NotFound();
+        if (leaveRequest.Status != EmployeeLeaveRequestStatus.Submitted)
+            return Conflict("Only a submitted leave request can be withdrawn.");
+        if (leaveRequest.SubmittedById != actor.UserId.Value ||
+            leaveRequest.Employee?.UserId != actor.UserId.Value)
+            return Forbid();
+
+        leaveRequest.Status = EmployeeLeaveRequestStatus.Withdrawn;
+        leaveRequest.ResolvedById = actor.UserId.Value;
+        leaveRequest.ResolvedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         return Ok(ToResponse(leaveRequest));
     }
@@ -410,6 +472,99 @@ public sealed class EmployeeLeaveController(
             .Include(x => x.Employee)
             .Include(x => x.LeaveType)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+    private async Task<string?> QueueApproverNotificationsAsync(
+        EmployeeLeaveRequest leaveRequest,
+        CancellationToken cancellationToken)
+    {
+        var organizationId = organization.OrganizationId!.Value;
+        var approverEmails = await db.OrganizationUserAssignments.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(assignment =>
+                assignment.OrganizationId == organizationId &&
+                assignment.IsActive &&
+                assignment.UserId != actor.UserId &&
+                assignment.Role.OrganizationId == organizationId &&
+                assignment.User.IsActive &&
+                assignment.User.EmailConfirmed &&
+                (assignment.Role.Permissions.Any(permission =>
+                     permission.PermissionCode == PermissionCodes.HRLeaveApprove) ||
+                 assignment.RoleAssignments.Any(roleAssignment =>
+                     roleAssignment.Role.Permissions.Any(permission =>
+                         permission.PermissionCode == PermissionCodes.HRLeaveApprove))))
+            .Select(assignment => assignment.User.Email)
+            .ToListAsync(cancellationToken);
+        var recipients = NormalizeEmailRecipients(approverEmails);
+        if (recipients.Count == 0)
+            return "No active leave approver with a confirmed email address is available; approvers were not notified.";
+
+        var dates = FormatLeaveDates(leaveRequest);
+        foreach (var recipient in recipients)
+        {
+            db.NotificationMessages.Add(NewLeaveNotification(
+                recipient,
+                "New employee leave request",
+                $"{leaveRequest.Employee!.DisplayName} submitted {leaveRequest.LeaveType!.Name} leave for {dates}."));
+        }
+        return null;
+    }
+
+    private async Task<string?> QueueEmployeeNotificationAsync(
+        EmployeeLeaveRequest leaveRequest,
+        CancellationToken cancellationToken)
+    {
+        var email = leaveRequest.Employee!.Email;
+        if (leaveRequest.Employee.UserId.HasValue)
+        {
+            var accountEmail = await db.Users.AsNoTracking()
+                .Where(user => user.Id == leaveRequest.Employee.UserId.Value && user.IsActive)
+                .Select(user => user.Email)
+                .SingleOrDefaultAsync(cancellationToken);
+            if (!string.IsNullOrWhiteSpace(accountEmail))
+                email = accountEmail;
+        }
+
+        var recipients = NormalizeEmailRecipients([email]);
+        if (recipients.Count == 0)
+            return "The employee has no valid email address; the leave decision was not emailed.";
+
+        var status = leaveRequest.Status == EmployeeLeaveRequestStatus.Approved ? "approved" : "rejected";
+        var dates = FormatLeaveDates(leaveRequest);
+        db.NotificationMessages.Add(NewLeaveNotification(
+            recipients[0],
+            $"Employee leave request {status}",
+            $"Your {leaveRequest.LeaveType!.Name} leave request for {dates} was {status}."));
+        return null;
+    }
+
+    private NotificationMessage NewLeaveNotification(string recipient, string subject, string body) => new()
+    {
+        OrganizationId = organization.OrganizationId!.Value,
+        Channel = NotificationChannel.Email,
+        Recipient = recipient,
+        Subject = subject,
+        Body = body,
+        Status = NotificationDeliveryStatus.Pending,
+        NextAttemptAt = DateTimeOffset.UtcNow,
+        IdempotencyKey = Guid.NewGuid(),
+        CreatedById = actor.UserId!.Value
+    };
+
+    private static List<string> NormalizeEmailRecipients(IEnumerable<string?> addresses) =>
+        addresses
+            .Where(address => !string.IsNullOrWhiteSpace(address))
+            .Select(address => address!.Trim())
+            .Where(address => MailAddress.TryCreate(address, out _))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private static string FormatLeaveDates(EmployeeLeaveRequest leaveRequest)
+    {
+        var dates = leaveRequest.StartDate == leaveRequest.EndDate
+            ? leaveRequest.StartDate.ToString("yyyy-MM-dd")
+            : $"{leaveRequest.StartDate:yyyy-MM-dd} to {leaveRequest.EndDate:yyyy-MM-dd}";
+        return leaveRequest.IsHalfDay ? $"{dates} (half-day)" : dates;
+    }
 
     private async Task<List<LeaveAllocation>> LoadAllocations(
         Guid employeeId,
@@ -516,14 +671,16 @@ public sealed class EmployeeLeaveController(
         DateOnly start,
         DateOnly end,
         int workingDaysMask,
-        HashSet<DateOnly> holidays)
+        HashSet<DateOnly> holidays,
+        bool isHalfDay = false)
     {
         var daysByYear = new Dictionary<int, decimal>();
         for (var date = start; ; date = date.AddDays(1))
         {
             var mondayFirstDayIndex = ((int)date.DayOfWeek + 6) % 7;
             if ((workingDaysMask & (1 << mondayFirstDayIndex)) != 0 && !holidays.Contains(date))
-                daysByYear[date.Year] = daysByYear.GetValueOrDefault(date.Year) + 1m;
+                daysByYear[date.Year] = daysByYear.GetValueOrDefault(date.Year) +
+                    (isHalfDay ? 0.5m : 1m);
             if (date == end) break;
         }
         return daysByYear;
@@ -557,7 +714,9 @@ public sealed class EmployeeLeaveController(
         new(type.Id, type.Code, type.Name, type.IsPaid, type.TracksBalance,
             type.AnnualEntitlementDays, type.CarryoverCapDays, type.IsActive);
 
-    private static EmployeeLeaveRequestResponse ToResponse(EmployeeLeaveRequest request) =>
+    private EmployeeLeaveRequestResponse ToResponse(
+        EmployeeLeaveRequest request,
+        string? notificationWarning = null) =>
         new(
             request.Id,
             request.EmployeeId,
@@ -574,7 +733,12 @@ public sealed class EmployeeLeaveController(
             request.SubmittedAt,
             request.ResolvedById,
             request.ResolvedAt,
-            request.ResolutionNotes);
+            request.ResolutionNotes,
+            request.IsHalfDay,
+            notificationWarning,
+            request.Status == EmployeeLeaveRequestStatus.Submitted &&
+                request.SubmittedById == actor.UserId &&
+                request.Employee?.UserId == actor.UserId);
 
     private bool CanManageLeave() => HasPermission(PermissionCodes.HRLeaveManage);
 

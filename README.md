@@ -79,22 +79,19 @@ dotnet ef database update \
   --startup-project src/Credora.Api/Credora.Api.csproj
 ```
 
-The migration set is consolidated into one current-schema baseline. Fresh
-databases can use the normal update command above. Before switching an existing
-database with the original 48-migration history, apply those migrations using
-the legacy application version and take a backup. Run
-`scripts/rebaseline-existing-database.sql` once to record the pre-squash
-baseline, then use the pre-squash application version to apply its four
-follow-on migrations. Run the script again to replace that five-migration
-history with the current baseline. In both steps, the script changes only
-`__EFMigrationsHistory`; it does not alter schema or application data, and it
-refuses partial histories. Then run the normal database update command with
-the current application version to apply any follow-on migrations. The local
-database was refreshed from the current baseline and updated with the default
-role-permission migration. Default staff roles and the starter chart of
-accounts are created by the organization-creation flow, not by migrations.
-The baseline downgrade drops the complete schema; do not migrate a data-bearing
-database to migration `0`.
+The migration set is consolidated into the `20261231082426_ConsolidatedCredoraBaseline`
+current-schema baseline. Fresh databases can use the normal update command
+above. Existing databases that have the previous four migrations applied must
+be backed up, then run `scripts/rebaseline-existing-database.sql` to replace
+those history rows with the new baseline; this changes only
+`__EFMigrationsHistory`, not schema or application data, and refuses partial or
+unknown histories. Databases with older migration histories need to be brought
+to the previous current schema using their matching legacy application version
+before rebaselining. The local development database was intentionally reset
+and recreated from the baseline; its former data was deleted. Default staff
+roles and the starter chart of accounts are created by the organization-
+creation flow, not by migrations. The baseline downgrade drops the complete
+schema; do not migrate a data-bearing database to migration `0`.
 
 Run the release verification suite with:
 

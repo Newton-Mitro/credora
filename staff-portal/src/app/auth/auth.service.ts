@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { Observable, catchError, finalize, map, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
 
@@ -190,14 +190,22 @@ export class AuthService {
     return this.http.put<void>('/api/v1/auth/profile', { displayName });
   }
 
-  getProfilePhoto(): Observable<Blob> {
-    return this.http.get('/api/v1/auth/profile/photo', { responseType: 'blob' });
+  getProfilePhoto(): Observable<HttpResponse<Blob>> {
+    return this.http.get('/api/v1/auth/profile/photo', {
+      observe: 'response',
+      responseType: 'blob',
+    });
   }
 
   refreshProfilePhoto(): void {
     this.profilePhotoError.set(null);
     this.getProfilePhoto().subscribe({
-      next: (photo) => {
+      next: (response) => {
+        const photo = response.body;
+        if (!photo?.size) {
+          this.clearProfilePhoto();
+          return;
+        }
         this.clearProfilePhoto();
         this.profilePhotoObjectUrl = URL.createObjectURL(photo);
         this.profilePhotoUrl.set(this.profilePhotoObjectUrl);

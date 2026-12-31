@@ -12,32 +12,85 @@
   @if (isLoading()) {
     <section class="grid min-h-40 place-items-center rounded-2xl border border-border bg-surface text-sm text-muted">Loading product…</section>
   } @else if (editingProductId()) {
-    <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-      <form #productForm="ngForm" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" (ngSubmit)="saveProduct(productForm)">
-        <p class="col-span-full m-0 text-xs text-muted">Product code: <span class="font-mono font-semibold text-foreground">{{ draft.code }}</span></p>
-        <app-text-field id="deposit-product-name" name="name" label="Product name" [(ngModel)]="draft.name" required minlength="2" maxlength="120" class="min-w-0 sm:col-span-2" />
-        <app-select-field id="deposit-product-type" name="type" label="Product category" [options]="productTypes" [(ngModel)]="draft.type" required class="min-w-0 sm:col-span-2" />
-        @if (canConfigureLedger()) {
-          <app-select-field id="deposit-liability-account" name="depositLiabilityAccountId" label="Deposit liability account (required before cash transactions)" [options]="liabilityAccountOptions()" [(ngModel)]="draft.depositLiabilityAccountId" class="col-span-full min-w-0" />
-        }
-        <p class="col-span-full mb-0 text-sm font-semibold text-foreground">Optional policy terms</p>
-        <app-text-field id="deposit-policy-effective-from" name="policyEffectiveFrom" label="Policy effective from (local time; blank means now)" type="datetime-local" [(ngModel)]="draft.policyEffectiveFrom" class="min-w-0 sm:col-span-2" />
-        <app-text-field id="deposit-annual-rate" name="annualInterestRatePercent" label="Annual interest rate (%)" type="number" [(ngModel)]="draft.annualInterestRatePercent" min="0" max="100" step="0.0001" class="min-w-0" />
-        <app-select-field id="deposit-interest-method" name="interestCalculationMethod" label="Interest calculation" [options]="interestCalculationMethods" [(ngModel)]="draft.interestCalculationMethod" placeholder="Choose a method" class="min-w-0 sm:col-span-2" />
-        <app-select-field id="deposit-interest-frequency" name="interestCreditFrequency" label="Interest credit frequency" [options]="interestCreditFrequencies" [(ngModel)]="draft.interestCreditFrequency" placeholder="Choose a frequency" class="min-w-0 sm:col-span-2" />
-        <app-text-field id="deposit-min-balance" name="minimumBalance" label="Minimum balance" type="number" [(ngModel)]="draft.minimumBalance" min="0" step="0.0001" class="min-w-0" />
-        <app-text-field id="deposit-max-balance" name="maximumBalance" label="Maximum balance" type="number" [(ngModel)]="draft.maximumBalance" min="0" step="0.0001" class="min-w-0" />
-        <app-text-field id="deposit-min-term" name="minimumTermMonths" label="Minimum term (months)" type="number" [(ngModel)]="draft.minimumTermMonths" min="1" step="1" class="min-w-0" />
-        <app-text-field id="deposit-max-term" name="maximumTermMonths" label="Maximum term (months)" type="number" [(ngModel)]="draft.maximumTermMonths" min="1" step="1" class="min-w-0" />
-        <app-select-field id="deposit-maturity-instruction" name="maturityInstruction" label="Maturity instruction" [options]="maturityInstructions" [(ngModel)]="draft.maturityInstruction" placeholder="Choose an instruction" class="min-w-0 sm:col-span-2" />
-        <app-select-field id="deposit-early-withdrawal" name="allowEarlyWithdrawal" label="Early withdrawal" [options]="booleanOptions" [(ngModel)]="draft.allowEarlyWithdrawal" placeholder="Choose a policy" class="min-w-0 sm:col-span-2" />
-        <app-text-field id="deposit-early-withdrawal-penalty" name="earlyWithdrawalPenaltyPercent" label="Early withdrawal penalty (%)" type="number" [(ngModel)]="draft.earlyWithdrawalPenaltyPercent" min="0" max="100" step="0.0001" class="min-w-0" />
-        <div class="col-span-full flex justify-end gap-3">
-          <a routerLink="/deposit-products/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
-          <button type="submit" [disabled]="isSaving()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">{{ isSaving() ? 'Saving…' : 'Save changes' }}</button>
-        </div>
-      </form>
-    </section>
+    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+        <form #productForm="ngForm" class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3" (ngSubmit)="saveProduct(productForm)">
+          <p class="col-span-full m-0 text-xs text-muted">Product code: <span class="font-mono font-semibold text-foreground">{{ draft.code }}</span></p>
+          <app-text-field id="deposit-product-name" name="name" label="Product name" [(ngModel)]="draft.name" required minlength="2" maxlength="120" class="min-w-0 sm:col-span-2" />
+          <app-select-field id="deposit-product-type" name="type" label="Product category" [options]="productTypes" [(ngModel)]="draft.type" required class="min-w-0 sm:col-span-2" />
+          @if (canConfigureLedger()) {
+            <app-select-field id="deposit-liability-account" name="depositLiabilityAccountId" label="Deposit liability account (required before cash transactions)" [options]="liabilityAccountOptions()" [(ngModel)]="draft.depositLiabilityAccountId" class="col-span-full min-w-0" />
+          }
+          <p class="col-span-full mb-0 text-sm font-semibold text-foreground">Optional policy terms</p>
+          <app-text-field id="deposit-policy-effective-from" name="policyEffectiveFrom" label="Policy effective from (local time; blank means now)" type="datetime-local" [(ngModel)]="draft.policyEffectiveFrom" class="min-w-0 sm:col-span-2" />
+          <app-text-field id="deposit-annual-rate" name="annualInterestRatePercent" label="Annual interest rate (%)" type="number" [(ngModel)]="draft.annualInterestRatePercent" min="0" max="100" step="0.0001" class="min-w-0" />
+          <app-select-field id="deposit-interest-method" name="interestCalculationMethod" label="Interest calculation" [options]="interestCalculationMethods" [(ngModel)]="draft.interestCalculationMethod" placeholder="Choose a method" class="min-w-0 sm:col-span-2" />
+          <app-select-field id="deposit-interest-frequency" name="interestCreditFrequency" label="Interest credit frequency" [options]="interestCreditFrequencies" [(ngModel)]="draft.interestCreditFrequency" placeholder="Choose a frequency" class="min-w-0 sm:col-span-2" />
+          <app-text-field id="deposit-min-balance" name="minimumBalance" label="Minimum balance" type="number" [(ngModel)]="draft.minimumBalance" min="0" step="0.0001" class="min-w-0" />
+          <app-text-field id="deposit-max-balance" name="maximumBalance" label="Maximum balance" type="number" [(ngModel)]="draft.maximumBalance" min="0" step="0.0001" class="min-w-0" />
+          <app-text-field id="deposit-min-term" name="minimumTermMonths" label="Minimum term (months)" type="number" [(ngModel)]="draft.minimumTermMonths" min="1" step="1" class="min-w-0" />
+          <app-text-field id="deposit-max-term" name="maximumTermMonths" label="Maximum term (months)" type="number" [(ngModel)]="draft.maximumTermMonths" min="1" step="1" class="min-w-0" />
+          <app-select-field id="deposit-maturity-instruction" name="maturityInstruction" label="Maturity instruction" [options]="maturityInstructions" [(ngModel)]="draft.maturityInstruction" placeholder="Choose an instruction" class="min-w-0 sm:col-span-2" />
+          <app-select-field id="deposit-early-withdrawal" name="allowEarlyWithdrawal" label="Early withdrawal" [options]="booleanOptions" [(ngModel)]="draft.allowEarlyWithdrawal" placeholder="Choose a policy" class="min-w-0 sm:col-span-2" />
+          <app-text-field id="deposit-early-withdrawal-penalty" name="earlyWithdrawalPenaltyPercent" label="Early withdrawal penalty (%)" type="number" [(ngModel)]="draft.earlyWithdrawalPenaltyPercent" min="0" max="100" step="0.0001" class="min-w-0" />
+          <div class="col-span-full flex justify-end gap-3">
+            <a routerLink="/deposit-products/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+            <button type="submit" [disabled]="isSaving()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">{{ isSaving() ? 'Saving…' : 'Save changes' }}</button>
+          </div>
+        </form>
+      </section>
+      <aside class="min-w-0 xl:sticky xl:top-4" aria-label="Live product preview">
+        <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+          <header class="bg-accent p-5">
+            <div class="mb-5 flex items-center justify-between gap-3">
+              <p class="m-0 text-xs font-semibold uppercase tracking-[.14em] text-primary">Live preview</p>
+              @if (products()[0]; as product) {
+                <span class="rounded-full px-2.5 py-1 text-xs font-medium" [class]="product.isActive ? 'bg-primary/10 text-primary' : 'bg-muted/15 text-muted'">{{ product.isActive ? 'Active' : 'Inactive' }}</span>
+              }
+            </div>
+            <div class="mb-4 grid size-12 place-items-center rounded-2xl border border-primary/20 bg-surface text-xl text-primary">
+              <app-icon name="coins" />
+            </div>
+            <h2 class="m-0 break-words text-xl font-semibold text-foreground">{{ draft.name.trim() || 'Product name' }}</h2>
+            <p class="mb-3 mt-1 font-mono text-xs text-muted">{{ draft.code || 'Product code' }}</p>
+            <span class="inline-flex rounded-full border border-primary/20 bg-surface px-2.5 py-1 text-xs font-medium text-primary">{{ typeLabel(draft.type) }}</span>
+          </header>
+          <div class="p-5">
+            <div class="mb-4 flex items-baseline justify-between gap-3">
+              <span class="text-sm text-muted">Annual interest</span>
+              <span class="text-lg font-semibold text-foreground">{{ draft.annualInterestRatePercent === null ? 'Not configured' : draft.annualInterestRatePercent + '%' }}</span>
+            </div>
+            <dl class="m-0 grid gap-3 border-t border-border pt-4 text-sm">
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Currency</dt>
+                <dd class="m-0 font-medium text-foreground">{{ products()[0]?.currencyCode ?? '—' }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Interest calculation</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ interestCalculationMethods.find(item => item.value === draft.interestCalculationMethod)?.label ?? 'Not configured' }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Credit frequency</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ interestCreditFrequencies.find(item => item.value === draft.interestCreditFrequency)?.label ?? 'Not configured' }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Balance range</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ draft.minimumBalance ?? '—' }} – {{ draft.maximumBalance ?? '—' }} {{ products()[0]?.currencyCode ?? '' }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Term</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ draft.minimumTermMonths ?? '—' }} – {{ draft.maximumTermMonths ?? '—' }} months</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Early withdrawal</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ booleanOptions.find(item => item.value === draft.allowEarlyWithdrawal)?.label ?? 'Not configured' }}</dd>
+              </div>
+            </dl>
+            <p class="mb-0 mt-5 border-t border-border pt-4 text-xs leading-5 text-muted">Preview reflects the current form values. Changes take effect only after you save.</p>
+          </div>
+        </section>
+      </aside>
+    </div>
     <app-policy-history [entries]="policyHistoryEntries()" />
   }
 }

@@ -83,7 +83,9 @@ export class GeneralLedgerPageComponent {
 
     for (let pageNumber = 2; pageNumber <= pageCount; pageNumber++) {
       const result = await firstValueFrom(this.api.listPage(pageNumber, pageSize, filters));
-      if (result.entries.items.length === 0) {
+      if (result.entries.items.length === 0 ||
+          result.entries.totalCount !== totalCount ||
+          (result.entries.pageSize && result.entries.pageSize !== pageSize)) {
         throw new Error('The general ledger changed while the PDF was being prepared. Reload and try again.');
       }
       entries.push(...result.entries.items);

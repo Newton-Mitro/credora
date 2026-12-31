@@ -34,7 +34,8 @@ public sealed record CreateEmployeeLeaveRequest(
     Guid LeaveTypeId,
     DateOnly StartDate,
     DateOnly EndDate,
-    string Reason);
+    string Reason,
+    bool IsHalfDay = false);
 
 public sealed record ResolveEmployeeLeaveRequest(string? Notes);
 
@@ -54,7 +55,19 @@ public sealed record EmployeeLeaveRequestResponse(
     DateTimeOffset SubmittedAt,
     Guid? ResolvedById,
     DateTimeOffset? ResolvedAt,
-    string? ResolutionNotes);
+    string? ResolutionNotes,
+    bool IsHalfDay = false,
+    string? NotificationWarning = null,
+    bool CanWithdraw = false);
+
+public sealed record EmployeeTeamLeaveCalendarEntryResponse(
+    Guid Id,
+    string EmployeeName,
+    string LeaveTypeName,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    decimal DaysRequested,
+    bool IsHalfDay);
 
 public sealed record EmployeeLeaveOptionResponse(
     Guid Id,

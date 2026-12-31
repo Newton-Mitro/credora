@@ -66,7 +66,7 @@ public sealed class AccountProfileController(
         if (user is null) return Unauthorized();
         if (user.ProfilePhotoId is not Guid photoId || user.ProfilePhotoContentType is not string contentType)
         {
-            return NotFound();
+            return NoContent();
         }
 
         try

@@ -63,6 +63,64 @@ public sealed class PayrollRunCalculationBasisTests
     }
 
     [Fact]
+    public async Task CreateSalaryPersistsEachEarningAndDeductionComponent()
+    {
+        var organizationId = Guid.NewGuid();
+        var actor = new TestOrganizationActor(organizationId, null);
+        var options = new DbContextOptionsBuilder<CredoraDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = new CredoraDbContext(
+            options,
+            actor,
+            actor,
+            new EphemeralDataProtectionProvider());
+        var employee = new Employee
+        {
+            OrganizationId = organizationId,
+            EmployeeNumber = "E-003",
+            DisplayName = "Employee Three"
+        };
+        db.AddRange(
+            new Organization
+            {
+                Id = organizationId,
+                Code = $"ORG-{organizationId:N}"[..12],
+                Name = "Salary Test Organization",
+                CurrencyCode = "USD"
+            },
+            employee);
+        await db.SaveChangesAsync();
+
+        var result = await new HRController(db, actor, actor).CreateSalary(
+            new CreateSalaryStructureRequest(
+                employee.Id,
+                "125.0000",
+                "12",
+                "5",
+                "2",
+                "1",
+                "4",
+                "3",
+                "2",
+                "1",
+                new DateOnly(2026, 2, 1)),
+            CancellationToken.None);
+
+        var structure = Assert.IsType<SalaryStructure>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(125m, structure.BasicPay);
+        Assert.Equal(12m, structure.HousingAllowance);
+        Assert.Equal(5m, structure.TransportAllowance);
+        Assert.Equal(2m, structure.MedicalAllowance);
+        Assert.Equal(1m, structure.OtherAllowances);
+        Assert.Equal(4m, structure.PensionDeduction);
+        Assert.Equal(3m, structure.TaxDeduction);
+        Assert.Equal(2m, structure.LoanDeduction);
+        Assert.Equal(1m, structure.OtherDeductions);
+    }
+
+    [Fact]
     public async Task PayrollRunUsesBranchScopedLatestSalaryAndKeepsItsInputSnapshot()
     {
         var organizationId = Guid.NewGuid();
@@ -101,8 +159,14 @@ public sealed class PayrollRunCalculationBasisTests
             OrganizationId = organizationId,
             EmployeeId = employee.Id,
             BasicPay = 125,
-            Allowances = 20,
-            Deductions = 10,
+            HousingAllowance = 12,
+            TransportAllowance = 5,
+            MedicalAllowance = 2,
+            OtherAllowances = 1,
+            PensionDeduction = 4,
+            TaxDeduction = 3,
+            LoanDeduction = 2,
+            OtherDeductions = 1,
             CurrencyCode = "USD",
             EffectiveFrom = new DateOnly(2026, 2, 1)
         };
@@ -112,8 +176,14 @@ public sealed class PayrollRunCalculationBasisTests
                 OrganizationId = organizationId,
                 EmployeeId = employee.Id,
                 BasicPay = 100,
-                Allowances = 10,
-                Deductions = 5,
+                HousingAllowance = 5,
+                TransportAllowance = 2,
+                MedicalAllowance = 1,
+                OtherAllowances = 2,
+                PensionDeduction = 2,
+                TaxDeduction = 1,
+                LoanDeduction = 1,
+                OtherDeductions = 1,
                 CurrencyCode = "USD",
                 EffectiveFrom = new DateOnly(2026, 1, 1)
             },
@@ -123,8 +193,6 @@ public sealed class PayrollRunCalculationBasisTests
                 OrganizationId = organizationId,
                 EmployeeId = employee.Id,
                 BasicPay = 500,
-                Allowances = 0,
-                Deductions = 0,
                 CurrencyCode = "USD",
                 EffectiveFrom = new DateOnly(2026, 3, 1)
             },
@@ -133,8 +201,6 @@ public sealed class PayrollRunCalculationBasisTests
                 OrganizationId = organizationId,
                 EmployeeId = otherEmployee.Id,
                 BasicPay = 900,
-                Allowances = 0,
-                Deductions = 0,
                 CurrencyCode = "USD",
                 EffectiveFrom = new DateOnly(2026, 2, 1)
             });
@@ -155,12 +221,20 @@ public sealed class PayrollRunCalculationBasisTests
         Assert.Equal(10m, run.Deductions);
         Assert.Equal(135m, run.NetPay);
         Assert.Equal("USD", run.CurrencyCode);
-        Assert.Equal("latest-effective-salary-structure-v1", run.CalculationBasisVersion);
+        Assert.Equal("itemized-salary-structure-v2", run.CalculationBasisVersion);
 
         var line = await db.PayrollRunSalaryLines.SingleAsync();
         Assert.Equal(employee.Id, line.EmployeeId);
         Assert.Equal(effectiveStructure.Id, line.SalaryStructureId);
         Assert.Equal(125m, line.BasicPay);
+        Assert.Equal(12m, line.HousingAllowance);
+        Assert.Equal(5m, line.TransportAllowance);
+        Assert.Equal(2m, line.MedicalAllowance);
+        Assert.Equal(1m, line.OtherAllowances);
+        Assert.Equal(4m, line.PensionDeduction);
+        Assert.Equal(3m, line.TaxDeduction);
+        Assert.Equal(2m, line.LoanDeduction);
+        Assert.Equal(1m, line.OtherDeductions);
 
         effectiveStructure.BasicPay = 999;
         await db.SaveChangesAsync();
@@ -171,6 +245,16 @@ public sealed class PayrollRunCalculationBasisTests
         Assert.True(basis.SnapshotAvailable);
         Assert.Single(basis.Lines);
         Assert.Equal(125m, basis.Lines[0].BasicPay);
+        Assert.Equal(12m, basis.Lines[0].HousingAllowance);
+        Assert.Equal(5m, basis.Lines[0].TransportAllowance);
+        Assert.Equal(2m, basis.Lines[0].MedicalAllowance);
+        Assert.Equal(1m, basis.Lines[0].OtherAllowances);
+        Assert.Equal(4m, basis.Lines[0].PensionDeduction);
+        Assert.Equal(3m, basis.Lines[0].TaxDeduction);
+        Assert.Equal(2m, basis.Lines[0].LoanDeduction);
+        Assert.Equal(1m, basis.Lines[0].OtherDeductions);
+        Assert.Equal(20m, basis.Lines[0].Allowances);
+        Assert.Equal(10m, basis.Lines[0].Deductions);
         Assert.Equal(145m, basis.Lines[0].GrossPay);
     }
 

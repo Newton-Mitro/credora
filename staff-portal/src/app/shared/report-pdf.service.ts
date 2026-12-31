@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import type { jsPDF as JsPDFDocument } from 'jspdf';
 
 export type ReportPdfValue = string | number;
 
@@ -91,7 +92,7 @@ export class ReportPdfService {
         willDrawPage: () => this.drawHeader(document, metadata, pageWidth),
       });
 
-      const tableEnd = (document as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY;
+      const tableEnd = (document as JsPDFDocument & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY;
       cursorY = (tableEnd ?? cursorY + 8) + 9;
     }
 
@@ -116,7 +117,7 @@ export class ReportPdfService {
   }
 
   private drawHeader(
-    document: jsPDF,
+    document: JsPDFDocument,
     metadata: { title: string; organizationName: string; context: string; generatedAt: string },
     pageWidth: number,
   ): void {
@@ -141,7 +142,7 @@ export class ReportPdfService {
     }
   }
 
-  private drawFooters(document: jsPDF, title: string, pageWidth: number, pageHeight: number): void {
+  private drawFooters(document: JsPDFDocument, title: string, pageWidth: number, pageHeight: number): void {
     const pageCount = document.getNumberOfPages();
     for (let page = 1; page <= pageCount; page++) {
       document.setPage(page);

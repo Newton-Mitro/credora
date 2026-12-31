@@ -90,8 +90,14 @@ export class HrPageComponent {
   protected salaryDraft = {
     employeeId: '',
     basicPay: '',
-    allowances: '0',
-    deductions: '0',
+    housingAllowance: '0',
+    transportAllowance: '0',
+    medicalAllowance: '0',
+    otherAllowances: '0',
+    pensionDeduction: '0',
+    taxDeduction: '0',
+    loanDeduction: '0',
+    otherDeductions: '0',
     effectiveFrom: this.todayLocal(),
   };
   protected payrollDraft = {
@@ -167,8 +173,14 @@ export class HrPageComponent {
     this.api.createSalaryStructure({
       employeeId: this.salaryDraft.employeeId,
       basicPay: this.salaryDraft.basicPay,
-      allowances: this.salaryDraft.allowances || '0',
-      deductions: this.salaryDraft.deductions || '0',
+      housingAllowance: this.salaryDraft.housingAllowance || '0',
+      transportAllowance: this.salaryDraft.transportAllowance || '0',
+      medicalAllowance: this.salaryDraft.medicalAllowance || '0',
+      otherAllowances: this.salaryDraft.otherAllowances || '0',
+      pensionDeduction: this.salaryDraft.pensionDeduction || '0',
+      taxDeduction: this.salaryDraft.taxDeduction || '0',
+      loanDeduction: this.salaryDraft.loanDeduction || '0',
+      otherDeductions: this.salaryDraft.otherDeductions || '0',
       effectiveFrom: this.salaryDraft.effectiveFrom,
     }).pipe(finalize(() => this.isSaving.set(false))).subscribe({
       next: (structure) => {
@@ -180,8 +192,14 @@ export class HrPageComponent {
         this.salaryDraft = {
           employeeId: '',
           basicPay: '',
-          allowances: '0',
-          deductions: '0',
+          housingAllowance: '0',
+          transportAllowance: '0',
+          medicalAllowance: '0',
+          otherAllowances: '0',
+          pensionDeduction: '0',
+          taxDeduction: '0',
+          loanDeduction: '0',
+          otherDeductions: '0',
           effectiveFrom: this.todayLocal(),
         };
         form.resetForm(this.salaryDraft);

@@ -61,28 +61,9 @@ public sealed class PostgreSqlWorkflowIntegrationTests
             var otherOrganizationId = Guid.NewGuid();
             var requester = new TestOrganizationActor(organizationId);
             await using var db = CreateDb(options, requester);
-            await db.Database.MigrateAsync("20261217070558_ConsolidatedCredoraBaseline");
+            await db.Database.MigrateAsync("ConsolidatedCredoraBaseline");
 
-            var permissionsAddedByMigration = new Dictionary<string, string[]>
-            {
-                ["BRANCH_MANAGER"] = [PermissionCodes.TellerSessionsTransfer],
-                ["TELLER_CASHIER"] = [PermissionCodes.PaymentsRead, PermissionCodes.PaymentsRecord],
-                ["LOAN_OFFICER"] =
-                [
-                    PermissionCodes.LoanApplicationRecordRepaymentSchedule,
-                    PermissionCodes.LoanApplicationRecordRestructuringRequest
-                ],
-                ["READ_ONLY_AUDITOR"] = [PermissionCodes.ReportExport]
-            };
             var existingDefaultRoles = DefaultOrganizationRoleCatalog.CreateForOrganization(organizationId);
-            foreach (var role in existingDefaultRoles)
-            {
-                if (!permissionsAddedByMigration.TryGetValue(role.Code, out var permissionsToRemove))
-                    continue;
-
-                foreach (var permission in permissionsToRemove)
-                    role.Permissions.Remove(role.Permissions.Single(x => x.PermissionCode == permission));
-            }
 
             db.Organizations.Add(CreateOrganization(organizationId));
             db.OrganizationRoles.AddRange(existingDefaultRoles);
@@ -115,29 +96,20 @@ public sealed class PostgreSqlWorkflowIntegrationTests
                 ]
             });
             await db.SaveChangesAsync();
-
-            await db.Database.MigrateAsync();
             db.ChangeTracker.Clear();
 
-            var migratedRoles = await db.OrganizationRoles
+            var persistedRoles = await db.OrganizationRoles
                 .Include(role => role.Permissions)
                 .ToDictionaryAsync(role => role.Code);
-            foreach (var (roleCode, permissions) in permissionsAddedByMigration)
-            {
-                var rolePermissions = migratedRoles[roleCode].Permissions
-                    .Select(permission => permission.PermissionCode)
-                    .ToHashSet(StringComparer.Ordinal);
-                Assert.All(permissions, permission => Assert.Contains(permission, rolePermissions));
-            }
             Assert.Contains(
                 PermissionCodes.BranchRead,
-                migratedRoles["BRANCH_MANAGER"].Permissions.Select(permission => permission.PermissionCode));
+                persistedRoles["BRANCH_MANAGER"].Permissions.Select(permission => permission.PermissionCode));
             Assert.Equal(
                 [PermissionCodes.AuditRead],
-                migratedRoles["OWNER"].Permissions.Select(permission => permission.PermissionCode).ToArray());
+                persistedRoles["OWNER"].Permissions.Select(permission => permission.PermissionCode).ToArray());
             Assert.Equal(
                 [PermissionCodes.CustomerRead],
-                migratedRoles["CUSTOM"].Permissions.Select(permission => permission.PermissionCode).ToArray());
+                persistedRoles["CUSTOM"].Permissions.Select(permission => permission.PermissionCode).ToArray());
 
             var supplier = new Supplier
             {

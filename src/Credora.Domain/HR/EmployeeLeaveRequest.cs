@@ -6,7 +6,8 @@ public enum EmployeeLeaveRequestStatus
 {
     Submitted,
     Approved,
-    Rejected
+    Rejected,
+    Withdrawn
 }
 
 public sealed class EmployeeLeaveRequest : OrganizationScopedEntity
@@ -15,6 +16,7 @@ public sealed class EmployeeLeaveRequest : OrganizationScopedEntity
     public Guid LeaveTypeId { get; set; }
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
+    public bool IsHalfDay { get; set; }
     public decimal DaysRequested { get; set; }
     public string Reason { get; set; } = string.Empty;
     public EmployeeLeaveRequestStatus Status { get; set; } = EmployeeLeaveRequestStatus.Submitted;

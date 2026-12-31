@@ -12,10 +12,17 @@ import {
   EmployeeLeaveOption,
   EmployeeLeaveRequest,
   EmployeeLeaveType,
+  EmployeeTeamLeaveCalendarEntry,
   HrApiService,
 } from './hr-api.service';
 
-type LeaveTab = 'requests' | 'types' | 'calendar';
+type LeaveTab = 'requests' | 'team' | 'types' | 'calendar';
+type TeamCalendarDay = {
+  date: string;
+  dayNumber: number;
+  isCurrentMonth: boolean;
+  entries: EmployeeTeamLeaveCalendarEntry[];
+};
 
 @Component({
   selector: 'app-employee-leave-page',
@@ -36,8 +43,12 @@ export class EmployeeLeavePageComponent {
   protected readonly leaveTypes = signal<EmployeeLeaveType[]>([]);
   protected readonly employees = signal<EmployeeLeaveOption[]>([]);
   protected readonly requests = signal<EmployeeLeaveRequest[]>([]);
+  protected readonly teamCalendarEntries = signal<EmployeeTeamLeaveCalendarEntry[]>([]);
   protected readonly balances = signal<EmployeeLeaveBalance[]>([]);
   protected readonly calendar = signal<EmployeeLeaveCalendar>({ workingDaysMask: 31, holidays: [] });
+  protected readonly calendarMonth = signal(
+    new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  );
   protected readonly selectedEmployeeId = signal('');
   protected readonly isLoading = signal(false);
   protected readonly isLoadingBalances = signal(false);
@@ -54,12 +65,34 @@ export class EmployeeLeavePageComponent {
     { label: 'Saturday', index: 5 },
     { label: 'Sunday', index: 6 },
   ];
+  protected readonly calendarWeekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  protected readonly teamCalendarTitle = computed(() =>
+    this.calendarMonth().toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
+  );
+  protected readonly teamCalendarDays = computed((): TeamCalendarDay[] => {
+    const month = this.calendarMonth();
+    const firstOfMonth = new Date(month.getFullYear(), month.getMonth(), 1);
+    const firstDayOffset = (firstOfMonth.getDay() + 6) % 7;
+    const gridStart = new Date(month.getFullYear(), month.getMonth(), 1 - firstDayOffset);
+    const entries = this.teamCalendarEntries();
+    return Array.from({ length: 42 }, (_, index) => {
+      const date = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + index);
+      const dateKey = this.formatLocalDate(date);
+      return {
+        date: dateKey,
+        dayNumber: date.getDate(),
+        isCurrentMonth: date.getMonth() === month.getMonth(),
+        entries: entries.filter(entry => entry.startDate <= dateKey && entry.endDate >= dateKey),
+      };
+    });
+  });
   protected requestDraft = {
     employeeId: '',
     leaveTypeId: '',
     startDate: this.todayLocal(),
     endDate: this.todayLocal(),
     reason: '',
+    dayPortion: 'full' as 'full' | 'half',
   };
   protected typeDraft = this.emptyTypeDraft();
   protected editingLeaveTypeId: string | null = null;
@@ -94,6 +127,10 @@ export class EmployeeLeavePageComponent {
   protected readonly leaveTypeOptions = computed<SelectFieldOption[]>(() =>
     this.activeLeaveTypes().map((type) => ({ value: type.id, label: type.name })),
   );
+  protected readonly leaveDayPortionOptions: SelectFieldOption[] = [
+    { value: 'full', label: 'Full day(s)' },
+    { value: 'half', label: 'Half-day (single date)' },
+  ];
 
   constructor() {
     effect(() => {
@@ -111,6 +148,22 @@ export class EmployeeLeavePageComponent {
   protected selectEmployee(id: string): void {
     this.selectedEmployeeId.set(id);
     this.loadBalances(id);
+  }
+
+  protected changeTeamCalendarMonth(offset: number): void {
+    const current = this.calendarMonth();
+    this.calendarMonth.set(new Date(current.getFullYear(), current.getMonth() + offset, 1));
+    this.loadTeamCalendar();
+  }
+
+  protected setRequestDayPortion(dayPortion: 'full' | 'half'): void {
+    this.requestDraft.dayPortion = dayPortion;
+    if (dayPortion === 'half') this.requestDraft.endDate = this.requestDraft.startDate;
+  }
+
+  protected setRequestStartDate(startDate: string): void {
+    this.requestDraft.startDate = startDate;
+    if (this.requestDraft.dayPortion === 'half') this.requestDraft.endDate = startDate;
   }
 
   protected toggleWorkingDay(index: number, checked: boolean): void {
@@ -237,6 +290,7 @@ export class EmployeeLeavePageComponent {
       startDate: this.requestDraft.startDate,
       endDate: this.requestDraft.endDate,
       reason: this.requestDraft.reason.trim(),
+      isHalfDay: this.requestDraft.dayPortion === 'half',
     }).pipe(finalize(() => this.isSaving.set(false))).subscribe({
       next: (request) => {
         this.requests.update((requests) => [request, ...requests]);
@@ -246,9 +300,12 @@ export class EmployeeLeavePageComponent {
           startDate: this.todayLocal(),
           endDate: this.todayLocal(),
           reason: '',
+          dayPortion: 'full',
         };
         form.resetForm(this.requestDraft);
-        this.success.set('Leave request submitted for approval.');
+        this.success.set(request.notificationWarning
+          ? `Leave request submitted for approval. ${request.notificationWarning}`
+          : 'Leave request submitted for approval.');
         this.loadBalances(this.selectedEmployeeId() || undefined);
       },
       error: (error) => this.error.set(this.describeError(error, 'Could not submit the leave request.')),
@@ -278,17 +335,41 @@ export class EmployeeLeavePageComponent {
         this.requests.update((requests) =>
           requests.map((item) => item.id === updated.id ? updated : item),
         );
-        this.success.set(action === 'approve' ? 'Leave request approved.' : 'Leave request rejected.');
+        this.success.set(updated.notificationWarning
+          ? `${action === 'approve' ? 'Leave request approved.' : 'Leave request rejected.'} ${updated.notificationWarning}`
+          : action === 'approve' ? 'Leave request approved.' : 'Leave request rejected.');
         this.loadBalances(this.selectedEmployeeId() || undefined);
       },
       error: (error) => this.error.set(this.describeError(error, 'Could not resolve the leave request.')),
     });
   }
 
+  protected withdrawRequest(request: EmployeeLeaveRequest): void {
+    if (!this.canWithdraw(request) || this.isSaving() ||
+        !window.confirm('Withdraw this pending leave request? This cannot be undone.')) return;
+    this.startSave();
+    this.api.withdrawEmployeeLeave(request.id)
+      .pipe(finalize(() => this.isSaving.set(false)))
+      .subscribe({
+        next: (updated) => {
+          this.requests.update((requests) =>
+            requests.map((item) => item.id === updated.id ? updated : item),
+          );
+          this.success.set('Leave request withdrawn.');
+          this.loadBalances(this.selectedEmployeeId() || undefined);
+        },
+        error: (error) => this.error.set(this.describeError(error, 'Could not withdraw the leave request.')),
+      });
+  }
+
   protected canReview(request: EmployeeLeaveRequest): boolean {
     return this.canApprove() &&
       request.status === 'Submitted' &&
       request.submittedById !== this.currentUserId();
+  }
+
+  protected canWithdraw(request: EmployeeLeaveRequest): boolean {
+    return this.canSubmit() && request.canWithdraw;
   }
 
   protected isWorkingDay(index: number): boolean {
@@ -302,12 +383,17 @@ export class EmployeeLeavePageComponent {
       types: this.api.leaveTypes(),
       calendar: this.api.leaveCalendar(),
       requests: this.api.employeeLeaveRequests(),
+      teamCalendar: this.api.teamLeaveCalendar(
+        this.calendarMonth().getFullYear(),
+        this.calendarMonth().getMonth() + 1,
+      ),
       employees: this.canReadAll() ? this.api.leaveEmployees() : of([] as EmployeeLeaveOption[]),
     }).pipe(finalize(() => this.isLoading.set(false))).subscribe({
       next: (result) => {
         this.leaveTypes.set(result.types);
         this.calendar.set(result.calendar);
         this.requests.set(result.requests);
+        this.teamCalendarEntries.set(result.teamCalendar);
         this.employees.set(result.employees);
         const selectedId = this.canReadAll()
           ? (result.employees.some((employee) => employee.id === this.selectedEmployeeId())
@@ -319,6 +405,16 @@ export class EmployeeLeavePageComponent {
         else this.balances.set([]);
       },
       error: (error) => this.error.set(this.describeError(error, 'Could not load employee leave data.')),
+    });
+  }
+
+  private loadTeamCalendar(): void {
+    const month = this.calendarMonth();
+    this.error.set(null);
+    this.teamCalendarEntries.set([]);
+    this.api.teamLeaveCalendar(month.getFullYear(), month.getMonth() + 1).subscribe({
+      next: (entries) => this.teamCalendarEntries.set(entries),
+      error: (error) => this.error.set(this.describeError(error, 'Could not load the team leave calendar.')),
     });
   }
 
@@ -352,6 +448,10 @@ export class EmployeeLeavePageComponent {
 
   private todayLocal(): string {
     const date = new Date();
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  private formatLocalDate(date: Date): string {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
 

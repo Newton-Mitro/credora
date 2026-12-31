@@ -4,7 +4,11 @@
   <section class="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm" role="status"><h1 class="m-0 text-xl font-semibold">Loan product management access required</h1></section>
 } @else {
   <section class="mb-6 flex flex-wrap items-end justify-between gap-4">
-    <div><p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Membership &amp; credit</p><h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Edit loan product</h1></div>
+    <div>
+      <p class="mb-2 text-xs font-medium uppercase tracking-[.14em] text-primary">Membership &amp; credit</p>
+      <h1 class="m-0 text-3xl font-semibold tracking-tight max-[600px]:text-2xl">Edit loan product</h1>
+      <p class="mb-0 mt-2 text-sm text-muted">Update product terms and review how they’ll appear before saving.</p>
+    </div>
     <a routerLink="/loan-products/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Back to products</a>
   </section>
   @if (pageError()) { <div class="mb-5 rounded-xl border border-secondary/40 bg-secondary/15 px-4 py-3 text-sm" role="alert">{{ pageError() }}</div> }
@@ -12,36 +16,140 @@
   @if (isLoading()) {
     <section class="grid min-h-40 place-items-center rounded-2xl border border-border bg-surface text-sm text-muted">Loading product…</section>
   } @else if (editingProductId()) {
-    <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-      <form #productForm="ngForm" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" (ngSubmit)="saveProduct(productForm)">
-        <p class="col-span-full m-0 text-xs text-muted">Product code: <span class="font-mono font-semibold text-foreground">{{ draft.code }}</span></p>
-        <app-text-field id="loan-product-name" name="name" label="Product name" [(ngModel)]="draft.name" required minlength="2" maxlength="120" class="min-w-0 sm:col-span-2" />
-        <app-select-field id="loan-product-type" name="type" label="Loan category" [options]="productTypes" [(ngModel)]="draft.type" required class="min-w-0 sm:col-span-2" />
-        @if (canConfigureLedger()) {
-          <app-select-field id="loan-receivable-account" name="loanReceivableAccountId" label="Loan receivable account (required before payouts)" [options]="receivableAccountOptions()" [(ngModel)]="draft.loanReceivableAccountId" class="col-span-full min-w-0" />
-          <app-select-field id="loan-interest-income-account" name="interestIncomeAccountId" label="Interest income account (required when interest is charged)" [options]="incomeAccountOptions()" [(ngModel)]="draft.interestIncomeAccountId" class="min-w-0 sm:col-span-2" />
-          <app-select-field id="loan-processing-fee-income-account" name="processingFeeIncomeAccountId" label="Processing fee income account (required when fee is charged)" [options]="incomeAccountOptions()" [(ngModel)]="draft.processingFeeIncomeAccountId" class="min-w-0 sm:col-span-2" />
-          <app-select-field id="loan-late-fee-income-account" name="lateFeeIncomeAccountId" label="Late fee income account (required when late fees are charged)" [options]="incomeAccountOptions()" [(ngModel)]="draft.lateFeeIncomeAccountId" class="min-w-0 sm:col-span-2" />
-          <app-select-field id="loan-writeoff-expense-account" name="writeOffExpenseAccountId" label="Write-off expense account (required for write-offs)" [options]="expenseAccountOptions()" [(ngModel)]="draft.writeOffExpenseAccountId" class="min-w-0 sm:col-span-2" />
-        }
-        <p class="col-span-full mb-0 text-sm font-semibold text-foreground">Optional policy terms</p>
-        <app-text-field id="loan-policy-effective-from" name="policyEffectiveFrom" label="Policy effective from (local time; blank means now)" type="datetime-local" [(ngModel)]="draft.policyEffectiveFrom" class="min-w-0 sm:col-span-2" />
-        <app-text-field id="loan-rate" name="annualRatePercent" label="Annual rate (%)" type="number" [(ngModel)]="draft.annualRatePercent" min="0" max="100" step="0.0001" class="min-w-0" />
-        <app-select-field id="loan-rate-method" name="interestCalculationMethod" label="Rate calculation" [options]="interestCalculationMethods" [(ngModel)]="draft.interestCalculationMethod" placeholder="Choose a method" class="min-w-0 sm:col-span-2" />
-        <app-text-field id="loan-min-term" name="minimumTermMonths" label="Minimum term (months)" type="number" [(ngModel)]="draft.minimumTermMonths" min="1" step="1" class="min-w-0" />
-        <app-text-field id="loan-max-term" name="maximumTermMonths" label="Maximum term (months)" type="number" [(ngModel)]="draft.maximumTermMonths" min="1" step="1" class="min-w-0" />
-        <app-select-field id="loan-repayment-frequency" name="repaymentFrequency" label="Repayment frequency" [options]="repaymentFrequencies" [(ngModel)]="draft.repaymentFrequency" placeholder="Choose a frequency" class="min-w-0 sm:col-span-2" />
-        <app-text-field id="loan-grace-days" name="gracePeriodDays" label="Grace period (days)" type="number" [(ngModel)]="draft.gracePeriodDays" min="0" step="1" class="min-w-0" />
-        <app-text-field id="loan-processing-fee" name="processingFeePercent" label="Processing fee (%)" type="number" [(ngModel)]="draft.processingFeePercent" min="0" max="100" step="0.0001" class="min-w-0" />
-        <app-text-field id="loan-late-fee" name="lateFeePercent" label="Late fee (%)" type="number" [(ngModel)]="draft.lateFeePercent" min="0" max="100" step="0.0001" class="min-w-0" />
-        <app-select-field id="loan-guarantor-required" name="requiresGuarantor" label="Guarantor policy" [options]="booleanOptions" [(ngModel)]="draft.requiresGuarantor" placeholder="Choose a policy" class="min-w-0 sm:col-span-2" />
-        <app-select-field id="loan-collateral-required" name="requiresCollateral" label="Collateral policy" [options]="booleanOptions" [(ngModel)]="draft.requiresCollateral" placeholder="Choose a policy" class="min-w-0 sm:col-span-2" />
-        <div class="col-span-full flex justify-end gap-3">
-          <a routerLink="/loan-products/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
-          <button type="submit" [disabled]="isSaving()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">{{ isSaving() ? 'Saving…' : 'Save changes' }}</button>
-        </div>
-      </form>
-    </section>
+    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <section class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+        <form #productForm="ngForm" class="space-y-6" (ngSubmit)="saveProduct(productForm)">
+          <section aria-labelledby="loan-product-identity-heading">
+            <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 id="loan-product-identity-heading" class="m-0 text-base font-semibold text-foreground">Product details</h2>
+                <p class="mb-0 mt-1 text-xs text-muted">Set the name and category shown to members.</p>
+              </div>
+              <span class="rounded-lg border border-border bg-background px-3 py-1.5 text-xs text-muted">
+                Code <span class="ml-1 font-mono font-semibold text-foreground">{{ draft.code }}</span>
+              </span>
+            </div>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <app-text-field id="loan-product-name" name="name" label="Product name" [(ngModel)]="draft.name" required minlength="2" maxlength="120" class="min-w-0" />
+              <app-select-field id="loan-product-type" name="type" label="Loan category" [options]="productTypes" [(ngModel)]="draft.type" required class="min-w-0" />
+            </div>
+          </section>
+
+          @if (canConfigureLedger()) {
+            <section class="border-t border-border pt-5" aria-labelledby="loan-product-accounting-heading">
+              <div class="mb-4">
+                <h2 id="loan-product-accounting-heading" class="m-0 text-base font-semibold text-foreground">Accounting setup</h2>
+                <p class="mb-0 mt-1 text-xs text-muted">Choose where loan balances, interest, fees, and write-offs are posted.</p>
+              </div>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <app-select-field id="loan-receivable-account" name="loanReceivableAccountId" label="Loan receivable account (required before payouts)" [options]="receivableAccountOptions()" [(ngModel)]="draft.loanReceivableAccountId" class="min-w-0 sm:col-span-2" />
+                <app-select-field id="loan-interest-income-account" name="interestIncomeAccountId" label="Interest income account (required when interest is charged)" [options]="incomeAccountOptions()" [(ngModel)]="draft.interestIncomeAccountId" class="min-w-0" />
+                <app-select-field id="loan-processing-fee-income-account" name="processingFeeIncomeAccountId" label="Processing fee income account (required when fee is charged)" [options]="incomeAccountOptions()" [(ngModel)]="draft.processingFeeIncomeAccountId" class="min-w-0" />
+                <app-select-field id="loan-late-fee-income-account" name="lateFeeIncomeAccountId" label="Late fee income account (required when late fees are charged)" [options]="incomeAccountOptions()" [(ngModel)]="draft.lateFeeIncomeAccountId" class="min-w-0" />
+                <app-select-field id="loan-writeoff-expense-account" name="writeOffExpenseAccountId" label="Write-off expense account (required for write-offs)" [options]="expenseAccountOptions()" [(ngModel)]="draft.writeOffExpenseAccountId" class="min-w-0" />
+              </div>
+            </section>
+          }
+
+          <section class="border-t border-border pt-5" aria-labelledby="loan-product-terms-heading">
+            <div class="mb-4">
+              <h2 id="loan-product-terms-heading" class="m-0 text-base font-semibold text-foreground">Interest &amp; repayment</h2>
+              <p class="mb-0 mt-1 text-xs text-muted">Define the rate, repayment schedule, and effective date for these terms.</p>
+            </div>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <app-text-field id="loan-policy-effective-from" name="policyEffectiveFrom" label="Policy effective from (local time; blank means now)" type="datetime-local" [(ngModel)]="draft.policyEffectiveFrom" class="min-w-0 sm:col-span-2" />
+              <app-text-field id="loan-rate" name="annualRatePercent" label="Annual rate (%)" type="number" [(ngModel)]="draft.annualRatePercent" min="0" max="100" step="0.0001" class="min-w-0" />
+              <app-select-field id="loan-rate-method" name="interestCalculationMethod" label="Rate calculation" [options]="interestCalculationMethods" [(ngModel)]="draft.interestCalculationMethod" placeholder="Choose a method" class="min-w-0" />
+              <app-text-field id="loan-min-term" name="minimumTermMonths" label="Minimum term (months)" type="number" [(ngModel)]="draft.minimumTermMonths" min="1" step="1" class="min-w-0" />
+              <app-text-field id="loan-max-term" name="maximumTermMonths" label="Maximum term (months)" type="number" [(ngModel)]="draft.maximumTermMonths" min="1" step="1" class="min-w-0" />
+              <app-select-field id="loan-repayment-frequency" name="repaymentFrequency" label="Repayment frequency" [options]="repaymentFrequencies" [(ngModel)]="draft.repaymentFrequency" placeholder="Choose a frequency" class="min-w-0" />
+              <app-text-field id="loan-grace-days" name="gracePeriodDays" label="Grace period (days)" type="number" [(ngModel)]="draft.gracePeriodDays" min="0" step="1" class="min-w-0" />
+            </div>
+          </section>
+
+          <section class="border-t border-border pt-5" aria-labelledby="loan-product-fees-heading">
+            <div class="mb-4">
+              <h2 id="loan-product-fees-heading" class="m-0 text-base font-semibold text-foreground">Fees &amp; eligibility</h2>
+              <p class="mb-0 mt-1 text-xs text-muted">Set applicable charges and security requirements.</p>
+            </div>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <app-text-field id="loan-processing-fee" name="processingFeePercent" label="Processing fee (%)" type="number" [(ngModel)]="draft.processingFeePercent" min="0" max="100" step="0.0001" class="min-w-0" />
+              <app-text-field id="loan-late-fee" name="lateFeePercent" label="Late fee (%)" type="number" [(ngModel)]="draft.lateFeePercent" min="0" max="100" step="0.0001" class="min-w-0" />
+              <app-select-field id="loan-guarantor-required" name="requiresGuarantor" label="Guarantor policy" [options]="booleanOptions" [(ngModel)]="draft.requiresGuarantor" placeholder="Choose a policy" class="min-w-0" />
+              <app-select-field id="loan-collateral-required" name="requiresCollateral" label="Collateral policy" [options]="booleanOptions" [(ngModel)]="draft.requiresCollateral" placeholder="Choose a policy" class="min-w-0" />
+            </div>
+          </section>
+
+          <div class="flex flex-wrap justify-end gap-3 border-t border-border pt-5">
+            <a routerLink="/loan-products/index" class="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground">Cancel</a>
+            <button type="submit" [disabled]="isSaving()" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">{{ isSaving() ? 'Saving…' : 'Save changes' }}</button>
+          </div>
+        </form>
+      </section>
+      <aside class="min-w-0 xl:sticky xl:top-4" aria-label="Live loan product preview">
+        <section class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+          <header class="bg-accent p-5">
+            <div class="mb-5 flex items-center justify-between gap-3">
+              <p class="m-0 text-xs font-semibold uppercase tracking-[.14em] text-primary">Live preview</p>
+              @if (products()[0]; as product) {
+                <span class="rounded-full px-2.5 py-1 text-xs font-medium" [class]="product.isActive ? 'bg-primary/10 text-primary' : 'bg-muted/15 text-muted'">{{ product.isActive ? 'Active' : 'Inactive' }}</span>
+              }
+            </div>
+            <div class="mb-4 grid size-12 place-items-center rounded-2xl border border-primary/20 bg-surface text-xl text-primary">
+              <app-icon name="coins" />
+            </div>
+            <h2 class="m-0 break-words text-xl font-semibold text-foreground">{{ draft.name.trim() || 'Product name' }}</h2>
+            <p class="mb-3 mt-1 font-mono text-xs text-muted">{{ draft.code || 'Product code' }}</p>
+            <span class="inline-flex rounded-full border border-primary/20 bg-surface px-2.5 py-1 text-xs font-medium text-primary">{{ typeLabel(draft.type) }}</span>
+          </header>
+          <div class="p-5">
+            <div class="mb-4 flex items-baseline justify-between gap-3">
+              <span class="text-sm text-muted">Annual interest</span>
+              <span class="text-lg font-semibold text-foreground">{{ draft.annualRatePercent === null ? 'Not configured' : draft.annualRatePercent + '%' }}</span>
+            </div>
+            <dl class="m-0 grid gap-3 border-t border-border pt-4 text-sm">
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Currency</dt>
+                <dd class="m-0 font-medium text-foreground">{{ products()[0]?.currencyCode ?? '—' }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Rate calculation</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ interestCalculationMethods.find(item => item.value === draft.interestCalculationMethod)?.label ?? 'Not configured' }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Term</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ draft.minimumTermMonths ?? '—' }} – {{ draft.maximumTermMonths ?? '—' }} months</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Repayment</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ repaymentFrequencies.find(item => item.value === draft.repaymentFrequency)?.label ?? 'Not configured' }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Grace period</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ draft.gracePeriodDays === null ? 'Not configured' : draft.gracePeriodDays + ' days' }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Processing fee</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ draft.processingFeePercent === null ? 'Not configured' : draft.processingFeePercent + '%' }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Late fee</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ draft.lateFeePercent === null ? 'Not configured' : draft.lateFeePercent + '%' }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Guarantor</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ booleanOptions.find(item => item.value === draft.requiresGuarantor)?.label ?? 'Not configured' }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-muted">Collateral</dt>
+                <dd class="m-0 text-right font-medium text-foreground">{{ booleanOptions.find(item => item.value === draft.requiresCollateral)?.label ?? 'Not configured' }}</dd>
+              </div>
+            </dl>
+            <p class="mb-0 mt-5 border-t border-border pt-4 text-xs leading-5 text-muted">Preview reflects the current form values. Changes take effect only after you save.</p>
+          </div>
+        </section>
+      </aside>
+    </div>
     <app-policy-history [entries]="policyHistoryEntries()" />
   }
 }

@@ -89,13 +89,21 @@
 
   @if (canRead() && activeSection() === 'salary-structures') {
     @if (canManage()) {
-      <form #salaryForm="ngForm" class="grid gap-3 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-2 lg:grid-cols-5" (ngSubmit)="saveSalaryStructure(salaryForm)">
+      <form #salaryForm="ngForm" class="grid gap-3 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-2 lg:grid-cols-4" (ngSubmit)="saveSalaryStructure(salaryForm)">
         <app-select-field id="salary-employee" name="employeeId" label="Employee" [options]="employeeOptions()" [(ngModel)]="salaryDraft.employeeId" required />
         <app-text-field id="salary-effective-from" name="effectiveFrom" label="Effective from" type="date" [(ngModel)]="salaryDraft.effectiveFrom" required />
         <app-text-field id="salary-basic-pay" name="basicPay" label="Basic pay" type="number" [(ngModel)]="salaryDraft.basicPay" required min="0" max="99999999999999.9999" step="0.0001" />
-        <app-text-field id="salary-allowances" name="allowances" label="Allowances" type="number" [(ngModel)]="salaryDraft.allowances" required min="0" max="99999999999999.9999" step="0.0001" />
-        <app-text-field id="salary-deductions" name="deductions" label="Deductions" type="number" [(ngModel)]="salaryDraft.deductions" required min="0" max="99999999999999.9999" step="0.0001" />
-        <button type="submit" class="min-h-[2.625rem] self-end rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" [disabled]="isSaving() || employees().length === 0">
+        <p class="m-0 self-end pb-2 text-sm font-semibold text-foreground sm:col-span-2 lg:col-span-4">Allowances</p>
+        <app-text-field id="salary-housing-allowance" name="housingAllowance" label="Housing allowance" type="number" [(ngModel)]="salaryDraft.housingAllowance" required min="0" max="99999999999999.9999" step="0.0001" />
+        <app-text-field id="salary-transport-allowance" name="transportAllowance" label="Transport allowance" type="number" [(ngModel)]="salaryDraft.transportAllowance" required min="0" max="99999999999999.9999" step="0.0001" />
+        <app-text-field id="salary-medical-allowance" name="medicalAllowance" label="Medical allowance" type="number" [(ngModel)]="salaryDraft.medicalAllowance" required min="0" max="99999999999999.9999" step="0.0001" />
+        <app-text-field id="salary-other-allowances" name="otherAllowances" label="Other allowances" type="number" [(ngModel)]="salaryDraft.otherAllowances" required min="0" max="99999999999999.9999" step="0.0001" />
+        <p class="m-0 self-end pb-2 text-sm font-semibold text-foreground sm:col-span-2 lg:col-span-4">Deductions</p>
+        <app-text-field id="salary-pension-deduction" name="pensionDeduction" label="Pension" type="number" [(ngModel)]="salaryDraft.pensionDeduction" required min="0" max="99999999999999.9999" step="0.0001" />
+        <app-text-field id="salary-tax-deduction" name="taxDeduction" label="Tax" type="number" [(ngModel)]="salaryDraft.taxDeduction" required min="0" max="99999999999999.9999" step="0.0001" />
+        <app-text-field id="salary-loan-deduction" name="loanDeduction" label="Loan deduction" type="number" [(ngModel)]="salaryDraft.loanDeduction" required min="0" max="99999999999999.9999" step="0.0001" />
+        <app-text-field id="salary-other-deductions" name="otherDeductions" label="Other deductions" type="number" [(ngModel)]="salaryDraft.otherDeductions" required min="0" max="99999999999999.9999" step="0.0001" />
+        <button type="submit" class="min-h-[2.625rem] self-end rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:col-span-2 lg:col-span-4" [disabled]="isSaving() || employees().length === 0">
           {{ isSaving() ? 'Saving…' : 'Save salary structure' }}
         </button>
       </form>
@@ -105,12 +113,12 @@
     } @else {
       <div class="table-responsive relative w-full min-w-0 max-w-full rounded-2xl border border-border bg-surface">
         <table class="w-full text-left text-sm">
-          <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Employee</th><th class="px-4 py-3">Effective from</th><th class="px-4 py-3 text-right">Basic pay</th><th class="px-4 py-3 text-right">Allowances</th><th class="px-4 py-3 text-right">Deductions</th><th class="px-4 py-3">Currency</th></tr></thead>
+          <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-4 py-3">Employee</th><th class="px-4 py-3">Effective from</th><th class="px-4 py-3 text-right">Basic pay</th><th class="px-4 py-3 text-right">Housing</th><th class="px-4 py-3 text-right">Transport</th><th class="px-4 py-3 text-right">Medical</th><th class="px-4 py-3 text-right">Other allowance</th><th class="px-4 py-3 text-right">Pension</th><th class="px-4 py-3 text-right">Tax</th><th class="px-4 py-3 text-right">Loan</th><th class="px-4 py-3 text-right">Other deduction</th><th class="px-4 py-3">Currency</th></tr></thead>
           <tbody>
             @for (structure of salaryStructures(); track structure.id) {
-              <tr class="border-b border-border/60"><td class="px-4 py-3 font-medium">{{ employeeName(structure.employeeId) }}</td><td class="px-4 py-3">{{ structure.effectiveFrom }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.basicPay }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.allowances }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.deductions }}</td><td class="px-4 py-3">{{ structure.currencyCode }}</td></tr>
+              <tr class="border-b border-border/60"><td class="px-4 py-3 font-medium">{{ employeeName(structure.employeeId) }}</td><td class="px-4 py-3">{{ structure.effectiveFrom }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.basicPay }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.housingAllowance }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.transportAllowance }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.medicalAllowance }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.otherAllowances }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.pensionDeduction }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.taxDeduction }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.loanDeduction }}</td><td class="px-4 py-3 text-right tabular-nums">{{ structure.otherDeductions }}</td><td class="px-4 py-3">{{ structure.currencyCode }}</td></tr>
             } @empty {
-              <tr><td class="px-4 py-6 text-muted" colspan="6">No salary structures recorded.</td></tr>
+              <tr><td class="px-4 py-6 text-muted" colspan="12">No salary structures recorded.</td></tr>
             }
           </tbody>
         </table>
@@ -189,15 +197,22 @@
                       } @else {
                         <div class="table-responsive relative w-full min-w-0 max-w-full rounded-xl border border-border bg-surface">
                           <table class="w-full text-left text-sm">
-                            <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-3 py-2">Employee</th><th class="px-3 py-2">Effective from</th><th class="px-3 py-2 text-right">Basic</th><th class="px-3 py-2 text-right">Allowances</th><th class="px-3 py-2 text-right">Deductions</th><th class="px-3 py-2 text-right">Gross</th><th class="px-3 py-2 text-right">Net</th></tr></thead>
+                            <thead class="border-b border-border text-xs uppercase text-muted"><tr><th class="px-3 py-2">Employee</th><th class="px-3 py-2">Effective from</th><th class="px-3 py-2">Earnings breakdown</th><th class="px-3 py-2">Deductions breakdown</th><th class="px-3 py-2 text-right">Gross</th><th class="px-3 py-2 text-right">Net</th></tr></thead>
                             <tbody>
                               @for (line of basis.lines; track line.id) {
                                 <tr class="border-b border-border/60 last:border-0">
                                   <td class="px-3 py-2">{{ line.employeeNumber }} — {{ line.employeeName }}</td>
                                   <td class="px-3 py-2">{{ line.salaryEffectiveFrom }}</td>
-                                  <td class="px-3 py-2 text-right tabular-nums">{{ line.basicPay }}</td>
-                                  <td class="px-3 py-2 text-right tabular-nums">{{ line.allowances }}</td>
-                                  <td class="px-3 py-2 text-right tabular-nums">{{ line.deductions }}</td>
+                                  <td class="px-3 py-2">
+                                    <p class="m-0">Basic: {{ line.basicPay }} · Housing: {{ line.housingAllowance }}</p>
+                                    <p class="m-0">Transport: {{ line.transportAllowance }} · Medical: {{ line.medicalAllowance }}</p>
+                                    <p class="m-0">Other: {{ line.otherAllowances }} · Total allowances: {{ line.allowances }}</p>
+                                  </td>
+                                  <td class="px-3 py-2">
+                                    <p class="m-0">Pension: {{ line.pensionDeduction }} · Tax: {{ line.taxDeduction }}</p>
+                                    <p class="m-0">Loan: {{ line.loanDeduction }} · Other: {{ line.otherDeductions }}</p>
+                                    <p class="m-0">Total deductions: {{ line.deductions }}</p>
+                                  </td>
                                   <td class="px-3 py-2 text-right tabular-nums">{{ line.grossPay }}</td>
                                   <td class="px-3 py-2 text-right tabular-nums">{{ line.netPay }}</td>
                                 </tr>
@@ -207,7 +222,7 @@
                         </div>
                       }
                     } @else {
-                      <p class="m-0 text-sm text-muted">This legacy run has no saved salary-input snapshot.</p>
+                      <p class="m-0 text-sm text-muted">This run's itemized salary breakdown is unavailable.</p>
                     }
                   }
                 </td>

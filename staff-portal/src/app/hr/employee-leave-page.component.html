@@ -10,6 +10,7 @@
   @if (canAccess()) {
     <nav class="flex flex-wrap gap-2" aria-label="Employee leave sections">
       <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground" [class.bg-accent]="activeTab() === 'requests'" (click)="activeTab.set('requests')">Requests &amp; balances</button>
+      <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground" [class.bg-accent]="activeTab() === 'team'" (click)="activeTab.set('team')">Team calendar</button>
       @if (canManage()) {
         <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground" [class.bg-accent]="activeTab() === 'types'" (click)="activeTab.set('types')">Leave types</button>
         <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground" [class.bg-accent]="activeTab() === 'calendar'" (click)="activeTab.set('calendar')">Work calendar</button>
@@ -80,7 +81,7 @@
 
     @if (canSubmit()) {
       @if (activeLeaveTypes().length) {
-        <form #leaveForm="ngForm" class="grid gap-3 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-2 xl:grid-cols-5" (ngSubmit)="submitRequest(leaveForm)">
+        <form #leaveForm="ngForm" class="grid gap-3 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-2 xl:grid-cols-6" (ngSubmit)="submitRequest(leaveForm)">
           @if (canManage()) {
             <app-select-field
               class="min-w-0"
@@ -103,10 +104,11 @@
             required
             placeholder="Select leave type"
           />
-          <app-text-field id="leave-request-start-date" name="startDate" label="Start date" type="date" [(ngModel)]="requestDraft.startDate" required />
-          <app-text-field id="leave-request-end-date" name="endDate" label="End date" type="date" [(ngModel)]="requestDraft.endDate" required />
-          <app-text-field class="sm:col-span-2 xl:col-span-1" id="leave-request-reason" name="reason" label="Reason" maxlength="1000" [(ngModel)]="requestDraft.reason" required />
-          <button type="submit" class="min-h-11 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:col-span-2 xl:col-span-5" [disabled]="isSaving() || !activeLeaveTypes().length || (canManage() && !employees().length)">
+          <app-select-field id="leave-request-day-portion" name="dayPortion" label="Duration" [options]="leaveDayPortionOptions" [ngModel]="requestDraft.dayPortion" (ngModelChange)="setRequestDayPortion($event)" />
+          <app-text-field id="leave-request-start-date" name="startDate" label="Start date" type="date" [ngModel]="requestDraft.startDate" (ngModelChange)="setRequestStartDate($event)" required />
+          <app-text-field id="leave-request-end-date" name="endDate" label="End date" type="date" [(ngModel)]="requestDraft.endDate" [disabled]="requestDraft.dayPortion === 'half'" required />
+          <app-text-field class="sm:col-span-2 xl:col-span-2" id="leave-request-reason" name="reason" label="Reason" maxlength="1000" [(ngModel)]="requestDraft.reason" required />
+          <button type="submit" class="min-h-11 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:col-span-2 xl:col-span-6" [disabled]="isSaving() || !activeLeaveTypes().length || (canManage() && !employees().length)">
             {{ isSaving() ? 'Submitting…' : 'Submit leave request' }}
           </button>
         </form>
@@ -125,7 +127,7 @@
             <th class="px-4 py-3 text-right">Days</th>
             <th class="px-4 py-3">Status</th>
             <th class="px-4 py-3">Reason / review</th>
-            @if (canApprove()) { <th class="px-4 py-3">Action</th> }
+            @if (canApprove() || canSubmit()) { <th class="px-4 py-3">Action</th> }
           </tr>
         </thead>
         <tbody>
@@ -136,7 +138,7 @@
               <td class="whitespace-nowrap px-4 py-3">{{ request.startDate }} – {{ request.endDate }}</td>
               <td class="px-4 py-3 text-right tabular-nums">{{ request.daysRequested }}</td>
               <td class="px-4 py-3">
-                <span class="rounded-full px-2.5 py-1 text-xs font-semibold" [class.bg-secondary/15]="request.status === 'Submitted'" [class.text-secondary]="request.status === 'Submitted'" [class.bg-success/15]="request.status === 'Approved'" [class.text-success]="request.status === 'Approved'" [class.bg-danger/10]="request.status === 'Rejected'" [class.text-danger]="request.status === 'Rejected'">
+                <span class="rounded-full px-2.5 py-1 text-xs font-semibold" [class.bg-secondary/15]="request.status === 'Submitted'" [class.text-secondary]="request.status === 'Submitted'" [class.bg-success/15]="request.status === 'Approved'" [class.text-success]="request.status === 'Approved'" [class.bg-danger/10]="request.status === 'Rejected'" [class.text-danger]="request.status === 'Rejected'" [class.bg-muted/20]="request.status === 'Withdrawn'" [class.text-muted]="request.status === 'Withdrawn'">
                   {{ request.status }}
                 </span>
               </td>
@@ -163,23 +165,64 @@
                   </form>
                 }
               </td>
-              @if (canApprove()) {
+              @if (canApprove() || canSubmit()) {
                 <td class="whitespace-nowrap px-4 py-3">
                   @if (canReview(request)) {
                     <div class="flex gap-2">
                       <button type="submit" [attr.form]="'leave-review-' + request.id" value="approve" class="rounded-lg bg-success px-3 py-2 text-xs font-semibold text-success-foreground disabled:opacity-50" [disabled]="isSaving()">Approve</button>
                       <button type="submit" [attr.form]="'leave-review-' + request.id" value="reject" class="rounded-lg border border-danger/30 px-3 py-2 text-xs font-semibold text-danger disabled:opacity-50" [disabled]="isSaving()">Reject</button>
                     </div>
-                  } @else { <span class="text-muted">{{ request.status === 'Submitted' ? 'Submitted by you' : '—' }}</span> }
+                  }
+                  @if (canWithdraw(request)) {
+                    <button type="button" class="rounded-lg border border-danger/30 px-3 py-2 text-xs font-semibold text-danger disabled:opacity-50" [disabled]="isSaving()" (click)="withdrawRequest(request)">Withdraw</button>
+                  }
+                  @if (!canReview(request) && !canWithdraw(request)) {
+                    <span class="text-muted">{{ request.status === 'Submitted' && request.submittedById === currentUserId() ? 'Submitted by you' : '—' }}</span>
+                  }
                 </td>
               }
             </tr>
           } @empty {
-            <tr><td class="px-4 py-6 text-center text-muted" [attr.colspan]="canReadAll() ? (canApprove() ? 7 : 6) : (canApprove() ? 6 : 5)">No leave requests yet.</td></tr>
+            <tr><td class="px-4 py-6 text-center text-muted" [attr.colspan]="(canReadAll() ? 6 : 5) + ((canApprove() || canSubmit()) ? 1 : 0)">No leave requests yet.</td></tr>
           }
         </tbody>
       </table>
     </div>
+  } @else if (activeTab() === 'team') {
+    <section class="space-y-4 rounded-2xl border border-border bg-surface p-5">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="m-0 text-lg font-semibold text-foreground">Team leave calendar</h2>
+          <p class="mb-0 mt-1 text-sm text-muted">Approved leave only. Request reasons and review notes are never shown.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" class="rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground" aria-label="Previous month" (click)="changeTeamCalendarMonth(-1)">Previous</button>
+          <span class="min-w-32 text-center text-sm font-semibold text-foreground">{{ teamCalendarTitle() }}</span>
+          <button type="button" class="rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground" aria-label="Next month" (click)="changeTeamCalendarMonth(1)">Next</button>
+        </div>
+      </header>
+      <div class="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-border bg-border" role="grid" aria-label="Approved team leave by date">
+        @for (weekday of calendarWeekdays; track weekday) {
+          <div class="bg-surface px-2 py-2 text-center text-xs font-semibold uppercase text-muted" role="columnheader">{{ weekday }}</div>
+        }
+        @for (day of teamCalendarDays(); track day.date) {
+          <div class="min-h-28 bg-surface p-2" [class.opacity-50]="!day.isCurrentMonth" role="gridcell" [attr.aria-label]="day.date">
+            <span class="text-xs font-semibold text-muted">{{ day.dayNumber }}</span>
+            <div class="mt-1 space-y-1">
+              @for (entry of day.entries; track entry.id) {
+                <div class="truncate rounded-md bg-primary/10 px-1.5 py-1 text-[10px] leading-4 text-foreground" [title]="entry.employeeName + ' — ' + entry.leaveTypeName">
+                  <span class="block truncate font-semibold">{{ entry.employeeName }}</span>
+                  <span class="block truncate">{{ entry.leaveTypeName }}{{ entry.isHalfDay ? ' · ½ day' : '' }}</span>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+      @if (!teamCalendarEntries().length) {
+        <p class="m-0 text-sm text-muted">No approved leave is scheduled this month.</p>
+      }
+    </section>
   } @else if (activeTab() === 'types' && canManage()) {
     <p class="m-0 text-sm leading-5 text-muted">Annual and sick leave start inactive until you set their entitlements. Unpaid leave is available by default without balance tracking.</p>
     <form #typeForm="ngForm" class="grid gap-3 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-2 xl:grid-cols-4" (ngSubmit)="saveLeaveType(typeForm)">

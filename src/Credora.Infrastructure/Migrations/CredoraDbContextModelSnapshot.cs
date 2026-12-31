@@ -1370,6 +1370,9 @@ namespace Credora.Infrastructure.Migrations
                     b.Property<DateOnly>("EndDate")
                         .HasColumnType("date");
 
+                    b.Property<bool>("IsHalfDay")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("LeaveTypeId")
                         .HasColumnType("uuid");
 
@@ -1685,10 +1688,6 @@ namespace Credora.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<decimal>("Allowances")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("numeric(18,4)");
-
                     b.Property<decimal>("BasicPay")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
@@ -1704,10 +1703,6 @@ namespace Credora.Infrastructure.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
-                    b.Property<decimal>("Deductions")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("numeric(18,4)");
-
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
 
@@ -1721,17 +1716,49 @@ namespace Credora.Infrastructure.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<decimal>("HousingAllowance")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("LoanDeduction")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("MedicalAllowance")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("OtherAllowances")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("OtherDeductions")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<Guid>("PayrollRunId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal>("PensionDeduction")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
 
                     b.Property<DateOnly>("SalaryEffectiveFrom")
                         .HasColumnType("date");
 
                     b.Property<Guid>("SalaryStructureId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal>("TaxDeduction")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("TransportAllowance")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1748,11 +1775,23 @@ namespace Credora.Infrastructure.Migrations
 
                     b.ToTable("payroll_run_salary_lines", null, t =>
                         {
-                            t.HasCheckConstraint("CK_payroll_line_allowances", "\"Allowances\" >= 0");
-
                             t.HasCheckConstraint("CK_payroll_line_basic_pay", "\"BasicPay\" >= 0");
 
-                            t.HasCheckConstraint("CK_payroll_line_deductions", "\"Deductions\" >= 0");
+                            t.HasCheckConstraint("CK_payroll_line_housing_allowance", "\"HousingAllowance\" >= 0");
+
+                            t.HasCheckConstraint("CK_payroll_line_loan_deduction", "\"LoanDeduction\" >= 0");
+
+                            t.HasCheckConstraint("CK_payroll_line_medical_allowance", "\"MedicalAllowance\" >= 0");
+
+                            t.HasCheckConstraint("CK_payroll_line_other_allowances", "\"OtherAllowances\" >= 0");
+
+                            t.HasCheckConstraint("CK_payroll_line_other_deductions", "\"OtherDeductions\" >= 0");
+
+                            t.HasCheckConstraint("CK_payroll_line_pension_deduction", "\"PensionDeduction\" >= 0");
+
+                            t.HasCheckConstraint("CK_payroll_line_tax_deduction", "\"TaxDeduction\" >= 0");
+
+                            t.HasCheckConstraint("CK_payroll_line_transport_allowance", "\"TransportAllowance\" >= 0");
                         });
                 });
 
@@ -1761,10 +1800,6 @@ namespace Credora.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
-
-                    b.Property<decimal>("Allowances")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("numeric(18,4)");
 
                     b.Property<decimal>("BasicPay")
                         .HasPrecision(18, 4)
@@ -1781,18 +1816,46 @@ namespace Credora.Infrastructure.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
-                    b.Property<decimal>("Deductions")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("numeric(18,4)");
-
                     b.Property<DateOnly>("EffectiveFrom")
                         .HasColumnType("date");
 
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("HousingAllowance")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("LoanDeduction")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("MedicalAllowance")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal>("OtherAllowances")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("OtherDeductions")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("PensionDeduction")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("TaxDeduction")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("TransportAllowance")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1808,11 +1871,23 @@ namespace Credora.Infrastructure.Migrations
 
                     b.ToTable("salary_structures", null, t =>
                         {
-                            t.HasCheckConstraint("CK_salary_allowances", "\"Allowances\" >= 0");
-
                             t.HasCheckConstraint("CK_salary_basic_pay", "\"BasicPay\" >= 0");
 
-                            t.HasCheckConstraint("CK_salary_deductions", "\"Deductions\" >= 0");
+                            t.HasCheckConstraint("CK_salary_housing_allowance", "\"HousingAllowance\" >= 0");
+
+                            t.HasCheckConstraint("CK_salary_loan_deduction", "\"LoanDeduction\" >= 0");
+
+                            t.HasCheckConstraint("CK_salary_medical_allowance", "\"MedicalAllowance\" >= 0");
+
+                            t.HasCheckConstraint("CK_salary_other_allowances", "\"OtherAllowances\" >= 0");
+
+                            t.HasCheckConstraint("CK_salary_other_deductions", "\"OtherDeductions\" >= 0");
+
+                            t.HasCheckConstraint("CK_salary_pension_deduction", "\"PensionDeduction\" >= 0");
+
+                            t.HasCheckConstraint("CK_salary_tax_deduction", "\"TaxDeduction\" >= 0");
+
+                            t.HasCheckConstraint("CK_salary_transport_allowance", "\"TransportAllowance\" >= 0");
                         });
                 });
 

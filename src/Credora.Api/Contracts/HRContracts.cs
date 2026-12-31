@@ -20,8 +20,14 @@ public sealed record CreateAttendanceRequest(
 public sealed record CreateSalaryStructureRequest(
     Guid EmployeeId,
     string BasicPay,
-    string Allowances,
-    string Deductions,
+    string HousingAllowance,
+    string TransportAllowance,
+    string MedicalAllowance,
+    string OtherAllowances,
+    string PensionDeduction,
+    string TaxDeduction,
+    string LoanDeduction,
+    string OtherDeductions,
     DateOnly EffectiveFrom);
 
 public sealed record CreatePayrollRunRequest(
@@ -38,7 +44,15 @@ public sealed record PayrollRunSalaryLineResponse(
     string EmployeeName,
     DateOnly SalaryEffectiveFrom,
     decimal BasicPay,
+    decimal HousingAllowance,
+    decimal TransportAllowance,
+    decimal MedicalAllowance,
+    decimal OtherAllowances,
     decimal Allowances,
+    decimal PensionDeduction,
+    decimal TaxDeduction,
+    decimal LoanDeduction,
+    decimal OtherDeductions,
     decimal Deductions,
     decimal GrossPay,
     decimal NetPay,

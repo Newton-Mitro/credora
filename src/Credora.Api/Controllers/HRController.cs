@@ -119,8 +119,14 @@ public sealed class HRController(
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
         if (!TryMoney(request.BasicPay, out var basic) || basic < 0 ||
-            !TryMoney(request.Allowances, out var allowances) || allowances < 0 ||
-            !TryMoney(request.Deductions, out var deductions) || deductions < 0)
+            !TryMoney(request.HousingAllowance, out var housingAllowance) || housingAllowance < 0 ||
+            !TryMoney(request.TransportAllowance, out var transportAllowance) || transportAllowance < 0 ||
+            !TryMoney(request.MedicalAllowance, out var medicalAllowance) || medicalAllowance < 0 ||
+            !TryMoney(request.OtherAllowances, out var otherAllowances) || otherAllowances < 0 ||
+            !TryMoney(request.PensionDeduction, out var pensionDeduction) || pensionDeduction < 0 ||
+            !TryMoney(request.TaxDeduction, out var taxDeduction) || taxDeduction < 0 ||
+            !TryMoney(request.LoanDeduction, out var loanDeduction) || loanDeduction < 0 ||
+            !TryMoney(request.OtherDeductions, out var otherDeductions) || otherDeductions < 0)
             return BadRequest("Enter valid non-negative salary amounts with at most four decimal places.");
 
         var employee = await db.Employees.SingleOrDefaultAsync(x => x.Id == request.EmployeeId, cancellationToken);
@@ -135,8 +141,14 @@ public sealed class HRController(
             OrganizationId = organization.OrganizationId.Value,
             EmployeeId = employee.Id,
             BasicPay = basic,
-            Allowances = allowances,
-            Deductions = deductions,
+            HousingAllowance = housingAllowance,
+            TransportAllowance = transportAllowance,
+            MedicalAllowance = medicalAllowance,
+            OtherAllowances = otherAllowances,
+            PensionDeduction = pensionDeduction,
+            TaxDeduction = taxDeduction,
+            LoanDeduction = loanDeduction,
+            OtherDeductions = otherDeductions,
             CurrencyCode = currency.ToUpperInvariant(),
             EffectiveFrom = request.EffectiveFrom
         };
@@ -166,29 +178,45 @@ public sealed class HRController(
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (run is null) return NotFound();
 
-        var lines = await db.PayrollRunSalaryLines.AsNoTracking()
+        var snapshots = await db.PayrollRunSalaryLines.AsNoTracking()
             .Where(x => x.PayrollRunId == id)
             .OrderBy(x => x.EmployeeNumber)
-            .Select(x => new PayrollRunSalaryLineResponse(
-                x.Id,
-                x.EmployeeId,
-                x.EmployeeNumber,
-                x.EmployeeName,
-                x.SalaryEffectiveFrom,
-                x.BasicPay,
-                x.Allowances,
-                x.Deductions,
-                x.BasicPay + x.Allowances,
-                x.BasicPay + x.Allowances - x.Deductions,
-                x.CurrencyCode))
             .ToListAsync(cancellationToken);
+        var lines = snapshots.Select(line =>
+        {
+            var allowances = line.HousingAllowance + line.TransportAllowance +
+                line.MedicalAllowance + line.OtherAllowances;
+            var deductions = line.PensionDeduction + line.TaxDeduction +
+                line.LoanDeduction + line.OtherDeductions;
+            var grossPay = line.BasicPay + allowances;
+            return new PayrollRunSalaryLineResponse(
+                line.Id,
+                line.EmployeeId,
+                line.EmployeeNumber,
+                line.EmployeeName,
+                line.SalaryEffectiveFrom,
+                line.BasicPay,
+                line.HousingAllowance,
+                line.TransportAllowance,
+                line.MedicalAllowance,
+                line.OtherAllowances,
+                allowances,
+                line.PensionDeduction,
+                line.TaxDeduction,
+                line.LoanDeduction,
+                line.OtherDeductions,
+                deductions,
+                grossPay,
+                grossPay - deductions,
+                line.CurrencyCode);
+        }).ToList();
 
-        var snapshotAvailable = run.CalculationBasisVersion == "latest-effective-salary-structure-v1";
+        var snapshotAvailable = run.CalculationBasisVersion == "itemized-salary-structure-v2";
         return Ok(new PayrollRunCalculationBasisResponse(
             run.Id,
             snapshotAvailable,
             snapshotAvailable
-                ? "Uses each employee's latest salary structure effective on the period end. Full basic pay and allowances are included, with deductions subtracted; attendance-based proration and tax withholding are not applied."
+                ? "Uses each employee's latest salary structure effective on the period end. Listed earnings and deductions are applied in full; attendance-based proration and automatic tax calculation are not applied."
                 : null,
             lines));
     }
@@ -248,7 +276,7 @@ public sealed class HRController(
             PeriodStart = request.PeriodStart,
             PeriodEnd = request.PeriodEnd,
             Status = PayrollRunStatus.Draft,
-            CalculationBasisVersion = "latest-effective-salary-structure-v1",
+            CalculationBasisVersion = "itemized-salary-structure-v2",
             CreatedById = actor.UserId.Value,
             IdempotencyKey = request.IdempotencyKey,
             ResolutionNotes = Normalize(request.Notes)
@@ -267,13 +295,22 @@ public sealed class HRController(
                 EmployeeName = employee.DisplayName,
                 SalaryEffectiveFrom = structure.EffectiveFrom,
                 BasicPay = structure.BasicPay,
-                Allowances = structure.Allowances,
-                Deductions = structure.Deductions,
+                HousingAllowance = structure.HousingAllowance,
+                TransportAllowance = structure.TransportAllowance,
+                MedicalAllowance = structure.MedicalAllowance,
+                OtherAllowances = structure.OtherAllowances,
+                PensionDeduction = structure.PensionDeduction,
+                TaxDeduction = structure.TaxDeduction,
+                LoanDeduction = structure.LoanDeduction,
+                OtherDeductions = structure.OtherDeductions,
                 CurrencyCode = currencyCode
             };
         }).ToList();
-        run.GrossPay = salaryLines.Sum(x => x.BasicPay + x.Allowances);
-        run.Deductions = salaryLines.Sum(x => x.Deductions);
+        run.GrossPay = salaryLines.Sum(x =>
+            x.BasicPay + x.HousingAllowance + x.TransportAllowance +
+            x.MedicalAllowance + x.OtherAllowances);
+        run.Deductions = salaryLines.Sum(x =>
+            x.PensionDeduction + x.TaxDeduction + x.LoanDeduction + x.OtherDeductions);
         run.NetPay = run.GrossPay - run.Deductions;
         db.PayrollRuns.Add(run);
         db.PayrollRunSalaryLines.AddRange(salaryLines);

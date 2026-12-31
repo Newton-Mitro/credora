@@ -92,6 +92,16 @@ public sealed class AccountProfileControllerTests
     }
 
     [Fact]
+    public async Task GetProfilePhotoReturnsNoContentWhenPhotoIsNotSet()
+    {
+        var fixture = await CreateFixtureAsync();
+
+        var result = await fixture.Controller.GetProfilePhoto(CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(result);
+    }
+
+    [Fact]
     public async Task ProfilePhotoUploadRejectsUnrecognizedImageContent()
     {
         var fixture = await CreateFixtureAsync();
