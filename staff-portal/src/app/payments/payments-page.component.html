@@ -114,7 +114,7 @@
             <tbody class="divide-y divide-border">
               @for (payment of payments(); track payment.id) {
                 <tr>
-                  <td class="px-5 py-4 font-medium">{{ payment.reference }}</td>
+                  <td class="px-5 py-4 font-medium"><app-identifier-display [value]="payment.reference" label="payment reference" /></td>
                   <td class="px-5 py-4">{{ paymentMethodLabel(payment.method) }}</td>
                   <td class="px-5 py-4 text-right tabular-nums">{{ payment.amount }} {{ payment.currencyCode }}</td>
                   <td class="px-5 py-4">{{ paymentStatusLabel(payment.status) }}</td>
@@ -129,14 +129,14 @@
                   <tr>
                     <td colspan="6" class="bg-background/50 px-5 py-4">
                       <div class="grid gap-x-6 gap-y-3 text-sm md:grid-cols-2">
-                        <p class="m-0"><span class="text-muted">Payment ID:</span> {{ payment.id }}</p>
-                        <p class="m-0"><span class="text-muted">Requested by:</span> {{ payment.requestedById }}</p>
-                        <p class="m-0"><span class="text-muted">Customer ID:</span> {{ payment.customerId || '—' }}</p>
-                        <p class="m-0"><span class="text-muted">Deposit account ID:</span> {{ payment.depositAccountId || '—' }}</p>
+                        <p class="m-0"><span class="text-muted">Payment ID:</span> <app-identifier-display [value]="payment.id" label="payment ID" /></p>
+                        <p class="m-0"><span class="text-muted">Requested by:</span> {{ payment.requestedByDisplayName || 'Unknown staff' }}</p>
+                        <p class="m-0"><span class="text-muted">Customer ID:</span> @if (payment.customerId) { <app-identifier-display [value]="payment.customerId" label="customer ID" /> } @else { — }</p>
+                        <p class="m-0"><span class="text-muted">Deposit account ID:</span> @if (payment.depositAccountId) { <app-identifier-display [value]="payment.depositAccountId" label="deposit account ID" /> } @else { — }</p>
                         <p class="m-0"><span class="text-muted">Provider:</span> {{ payment.providerName || '—' }}</p>
                         <p class="m-0"><span class="text-muted">Provider reference:</span> {{ payment.providerReference || '—' }}</p>
                         <p class="m-0"><span class="text-muted">Resolved:</span> {{ payment.resolvedAt ? (payment.resolvedAt | date:'medium') : '—' }}</p>
-                        <p class="m-0"><span class="text-muted">Resolved by:</span> {{ payment.resolvedById || '—' }}</p>
+                        <p class="m-0"><span class="text-muted">Resolved by:</span> {{ payment.resolvedByDisplayName || (payment.resolvedById ? 'Unknown staff' : '—') }}</p>
                         <p class="m-0"><span class="text-muted">Reconciled:</span> {{ payment.isReconciled ? (payment.reconciledAt | date:'medium') : 'No' }}</p>
                         <p class="m-0"><span class="text-muted">Reconciliation reference:</span> {{ payment.reconciliationReference || '—' }}</p>
                         @if (payment.notes) {

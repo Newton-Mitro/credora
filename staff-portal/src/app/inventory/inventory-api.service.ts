@@ -135,6 +135,7 @@ export interface InventoryStockMovement {
   requestedAt: string;
   resolvedAt: string | null;
   resolvedById: string | null;
+  resolvedByDisplayName: string | null;
   rejectionReason: string | null;
   revision: number;
   unitCost: string;

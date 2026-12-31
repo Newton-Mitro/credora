@@ -6,6 +6,8 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { forkJoin, finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppIconComponent } from '../shared/app-icon.component';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
+import { compactIdentifier } from '../shared/identifier-utils';
 import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
 import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
@@ -31,6 +33,7 @@ import {
     DatePipe,
     FormsModule,
     AppIconComponent,
+    IdentifierDisplayComponent,
     PaginationComponent,
     SelectFieldComponent,
     TextareaFieldComponent,
@@ -82,7 +85,7 @@ export class InventoryStockPageComponent {
     { value: '', label: 'Direct receipt without purchase order' },
     ...this.openPurchaseOrderLines().map((line) => ({
       value: line.purchaseOrderLineId,
-      label: `${line.purchaseOrderReference} · ${line.itemCode} · ${line.remainingQuantity} ${line.unitCode} remaining`,
+      label: `${compactIdentifier(line.purchaseOrderReference)} · ${line.itemCode} · ${line.remainingQuantity} ${line.unitCode} remaining`,
     })),
   ]);
   protected readonly inventoryItemOptions = computed<SelectFieldOption[]>(() =>

@@ -32,9 +32,11 @@ export interface MembershipApplication {
   submittedAt: string | null;
   submittedByUserId: string | null;
   reviewedByUserId: string | null;
+  reviewedByDisplayName: string | null;
   reviewedAt: string | null;
   reviewNotes: string | null;
   finalReviewedByUserId: string | null;
+  finalReviewedByDisplayName: string | null;
   finalReviewedAt: string | null;
   finalReviewNotes: string | null;
   createdAt: string;

@@ -66,8 +66,14 @@
                 <p class="mb-0 mt-1 text-xs text-muted">{{ entry.accountName }}</p>
               </td>
               <td class="max-w-80 px-5 py-4">
-                <p class="m-0 font-medium">{{ entry.voucherDescription }}</p>
-                <p class="mb-0 mt-1 truncate text-xs text-muted">{{ entry.reference || 'No reference' }}</p>
+                <p class="m-0 font-medium"><app-identifier-text [text]="entry.voucherDescription" label="identifier in ledger description" /></p>
+                <p class="mb-0 mt-1 text-xs text-muted">
+                  @if (entry.reference) {
+                    <app-identifier-display [value]="entry.reference" label="ledger reference" />
+                  } @else {
+                    No reference
+                  }
+                </p>
               </td>
               <td class="px-5 py-4">{{ entry.side }}</td>
               <td class="px-5 py-4 text-right font-medium">{{ formatAmount(entry.amount, entry.currencyCode) }}</td>

@@ -9,6 +9,8 @@ import { AuthService } from '../auth/auth.service';
 import { BranchOptionsService } from '../shared/branch-options.service';
 import { CustomerSummary, CustomerType, CustomersApiService } from '../customers/customers-api.service';
 import { AppIconComponent } from '../shared/app-icon.component';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
+import { compactIdentifier } from '../shared/identifier-utils';
 import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
@@ -58,6 +60,7 @@ import {
     DatePipe,
     FormsModule,
     AppIconComponent,
+    IdentifierDisplayComponent,
     RouterLink,
     PaginationComponent,
     SelectFieldComponent,
@@ -1489,7 +1492,7 @@ export class LoanApplicationsPageComponent {
         : [];
     return accounts.map((account) => ({
       value: account.id,
-      label: `${account.accountReference} — ${account.productName} · Balance ${account.currencyCode} ${account.currentValue.toFixed(4)} · ${account.availableAmount.toFixed(4)} available to pledge`,
+      label: `${compactIdentifier(account.accountReference)} — ${account.productName} · Balance ${account.currencyCode} ${account.currentValue.toFixed(4)} · ${account.availableAmount.toFixed(4)} available to pledge`,
     }));
   }
 
@@ -1595,7 +1598,7 @@ export class LoanApplicationsPageComponent {
         : source === LoanApplicationCollateralSource.ShareAccount ? 'Share account' : 'Deposit account',
       description: source === LoanApplicationCollateralSource.Other
         ? this.collateralDraft.description.trim()
-        : `${account!.accountReference} — ${account!.productName}`,
+        : `${compactIdentifier(account!.accountReference)} — ${account!.productName}`,
       notes: this.collateralDraft.notes.trim() || null,
       source,
       shareAccountId: source === LoanApplicationCollateralSource.ShareAccount
@@ -1678,6 +1681,11 @@ export class LoanApplicationsPageComponent {
 
   protected collateralOwnerName(ownerCustomerId: string | null): string {
     return ownerCustomerId ? this.customerName(ownerCustomerId) : 'Not specified';
+  }
+
+  protected userDisplayName(application: LoanApplication, userId: string | null): string {
+    const displayName = userId ? application.userDisplayNames?.[userId]?.trim() : null;
+    return displayName || 'Unknown user';
   }
 
   protected toggleSanctionForm(application: LoanApplication): void {
@@ -1767,7 +1775,7 @@ export class LoanApplicationsPageComponent {
 
   protected customerName(customerId: string): string {
     const customer = this.customers().find((item) => item.id === customerId);
-    return customer ? this.customerLabel(customer) : customerId;
+    return customer ? this.customerLabel(customer) : 'Customer unavailable';
   }
 
   protected productLabel(product: LoanProduct): string {
@@ -1776,7 +1784,7 @@ export class LoanApplicationsPageComponent {
 
   protected productName(productId: string): string {
     const product = this.loanProducts().find((item) => item.id === productId);
-    return product ? this.productLabel(product) : productId;
+    return product ? this.productLabel(product) : 'Loan product unavailable';
   }
 
   protected productTypeLabel(type: LoanProductType): string {

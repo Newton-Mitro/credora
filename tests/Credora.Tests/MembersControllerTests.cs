@@ -1,4 +1,5 @@
 using Credora.Api.Controllers;
+using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
 using Credora.Domain.Customers;
 using Credora.Domain.Deposits;
@@ -6,6 +7,7 @@ using Credora.Domain.Memberships;
 using Credora.Domain.Organizations;
 using Credora.Domain.Shares;
 using Credora.Infrastructure.Data;
+using Credora.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
@@ -14,6 +16,76 @@ namespace Credora.Tests;
 
 public sealed class MembersControllerTests
 {
+    [Fact]
+    public async Task GetPaged_IncludesCustomerName()
+    {
+        var organizationId = Guid.NewGuid();
+        var organizationContext = new TestOrganizationContext(organizationId);
+        var options = new DbContextOptionsBuilder<CredoraDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = new CredoraDbContext(
+            options,
+            organizationContext,
+            organizationContext,
+            new EphemeralDataProtectionProvider());
+        var customer = new Customer
+        {
+            OrganizationId = organizationId,
+            CustomerType = CustomerType.Individual,
+            FirstName = "Alex",
+            LastName = "Morgan"
+        };
+        db.Members.Add(new Member
+        {
+            OrganizationId = organizationId,
+            CustomerId = customer.Id,
+            MemberNumber = "MB-003",
+            Customer = customer
+        });
+        await db.SaveChangesAsync();
+
+        var controller = new MembersController(db, organizationContext, null!);
+        var result = await controller.GetPaged(new PaginationQuery(), CancellationToken.None);
+        var pagedResponse = Assert.IsType<PagedResponse<MemberResponse>>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+
+        Assert.Equal("Alex Morgan", Assert.Single(pagedResponse.Items).CustomerName);
+    }
+
+    [Fact]
+    public async Task GetPortalAccounts_IncludesLinkedUserDisplayName()
+    {
+        var organizationId = Guid.NewGuid();
+        var organizationContext = new TestOrganizationContext(organizationId);
+        var options = new DbContextOptionsBuilder<CredoraDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = new CredoraDbContext(
+            options,
+            organizationContext,
+            organizationContext,
+            new EphemeralDataProtectionProvider());
+        var userId = Guid.NewGuid();
+        var memberId = Guid.NewGuid();
+        db.Users.Add(new CredoraUser { Id = userId, DisplayName = "Portal Member" });
+        db.MemberPortalAccounts.Add(new MemberPortalAccount
+        {
+            OrganizationId = organizationId,
+            MemberId = memberId,
+            CustomerId = Guid.NewGuid(),
+            UserId = userId
+        });
+        await db.SaveChangesAsync();
+
+        var controller = new MembersController(db, organizationContext, null!);
+        var result = await controller.GetPortalAccounts(CancellationToken.None);
+        var accounts = Assert.IsType<List<Credora.Api.Contracts.MemberPortalAccountSummary>>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+
+        Assert.Equal("Portal Member", Assert.Single(accounts).UserDisplayName);
+    }
+
     [Fact]
     public async Task GetCertificate_AllowsActiveMemberInPendingVerificationOrganization()
     {

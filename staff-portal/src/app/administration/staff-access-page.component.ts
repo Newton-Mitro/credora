@@ -310,7 +310,11 @@ export class StaffAccessPageComponent {
     const role = this.roles().find((item) => item.id === roleId);
     const editableRole = role?.code === 'OWNER' ? undefined : role;
     this.editingRoleName = editableRole?.name ?? '';
-    this.editingRolePermissions.set(editableRole?.permissions.map((item) => item.permissionCode) ?? []);
+    const availablePermissions = new Set(this.permissionOptions.map((permission) => permission.code));
+    const selectedPermissions = (editableRole?.permissions ?? [])
+      .map((item) => item.permissionCode)
+      .filter((permission) => availablePermissions.has(permission));
+    this.editingRolePermissions.set([...new Set(selectedPermissions)]);
   }
 
   protected selectedEditingRole(): OrganizationRoleSummary | null {

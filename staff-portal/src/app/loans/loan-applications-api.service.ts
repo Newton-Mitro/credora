@@ -409,6 +409,7 @@ export interface LoanApplication {
   restructuringRequests: LoanApplicationRestructuringRequest[];
   repaymentReversals: LoanApplicationRepaymentReversal[];
   chargeReversals: LoanChargeReversal[];
+  userDisplayNames?: Record<string, string>;
   createdAt: string;
 }
 

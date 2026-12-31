@@ -6,6 +6,7 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin, finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
 import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
@@ -31,6 +32,7 @@ interface PurchaseOrderFormLine {
   imports: [
     DatePipe,
     FormsModule,
+    IdentifierDisplayComponent,
     PaginationComponent,
     RouterLink,
     SelectFieldComponent,

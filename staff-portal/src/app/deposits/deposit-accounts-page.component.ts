@@ -8,6 +8,7 @@ import { AuthService } from '../auth/auth.service';
 import { BranchOptionsService } from '../shared/branch-options.service';
 import { CustomersApiService, CustomerStatus, CustomerSummary, CustomerType } from '../customers/customers-api.service';
 import { AppIconComponent } from '../shared/app-icon.component';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
 import { UserFeedbackService } from '../shared/user-feedback.service';
@@ -21,7 +22,7 @@ import {
 
 @Component({
   selector: 'app-deposit-accounts-page',
-  imports: [DatePipe, DecimalPipe, FormsModule, AppIconComponent, RouterLink, PaginationComponent],
+  imports: [DatePipe, DecimalPipe, FormsModule, AppIconComponent, IdentifierDisplayComponent, RouterLink, PaginationComponent],
   templateUrl: './deposit-accounts-page.component.html',
 })
 export class DepositAccountsPageComponent {

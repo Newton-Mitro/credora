@@ -76,13 +76,19 @@
               <td class="px-5 py-4">
                 <p class="m-0 font-medium">Transaction {{ voucher.transactionDate }}</p>
                 @if (voucher.postingDate) { <p class="mb-0 mt-1 text-xs text-muted">Posted {{ voucher.postingDate }}</p> }
-                <p class="mb-0 mt-1 text-xs text-muted">{{ voucher.reference || 'No reference' }}</p>
+                <p class="mb-0 mt-1 text-xs text-muted">
+                  @if (voucher.reference) {
+                    <app-identifier-display [value]="voucher.reference" label="journal voucher reference" />
+                  } @else {
+                    No reference
+                  }
+                </p>
               </td>
               <td class="px-5 py-4 font-medium">
-                <p class="m-0">{{ voucher.description }}</p>
+                <p class="m-0"><app-identifier-text [text]="voucher.description" label="identifier in journal description" /></p>
                 @if (voucher.reversalOfVoucherId) {
                   <p class="mb-0 mt-1 text-xs font-normal text-muted">
-                    Reversal of voucher {{ voucher.reversalOfVoucherId }}
+                    Reversal of voucher <app-identifier-display [value]="voucher.reversalOfVoucherId" label="reversed voucher ID" />
                   </p>
                 }
                 @if (voucher.reversalReason) {

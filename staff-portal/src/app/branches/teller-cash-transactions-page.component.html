@@ -60,13 +60,13 @@
                   <p class="mb-0 mt-1 text-xs text-muted">{{ transaction.businessDate }}</p>
                 </td>
                 <td class="px-5 py-4">
-                  <p class="m-0 text-[11px] font-medium text-muted">Teller ID</p>
-                  <p class="m-0 break-all font-mono text-[10px]">{{ transaction.tellerUserId }}</p>
+                  <p class="m-0 text-[11px] font-medium text-muted">Teller</p>
+                  <p class="m-0">{{ transaction.tellerDisplayName || 'Unknown teller' }}</p>
                   <p class="mb-0 mt-1 text-[11px] font-medium text-muted">Session ID</p>
-                  <p class="m-0 break-all font-mono text-[10px]">{{ transaction.tellerSessionId }}</p>
+                  <app-identifier-display [value]="transaction.tellerSessionId" label="teller session ID" />
                 </td>
                 <td class="px-5 py-4">
-                  <p class="m-0 font-medium">{{ transaction.accountReference }}</p>
+                  <p class="m-0 font-medium"><app-identifier-display [value]="transaction.accountReference" label="deposit account reference" /></p>
                   <p class="mb-0 mt-1 text-xs text-muted">{{ transaction.customerName }} · {{ transaction.productName }}</p>
                 </td>
                 <td class="px-5 py-4">
@@ -74,7 +74,7 @@
                   <p class="mb-0 mt-1 text-xs text-muted">{{ transaction.amount }} {{ transaction.currencyCode }}</p>
                 </td>
                 <td class="px-5 py-4">
-                  <p class="m-0 font-mono text-xs">{{ transaction.reference }}</p>
+                  <p class="m-0 text-xs"><app-identifier-display [value]="transaction.reference" label="cash transaction reference" /></p>
                   <p class="mb-0 mt-1 text-xs" [class.text-success]="transaction.status === DepositCashTransactionStatus.Posted" [class.text-muted]="transaction.status !== DepositCashTransactionStatus.Posted">{{ transactionStatusLabel(transaction.status) }}</p>
                   @if (transaction.rejectionReason) {
                     <p class="mb-0 mt-1 text-xs text-danger">{{ transaction.rejectionReason }}</p>
@@ -82,7 +82,7 @@
                 </td>
                 <td class="px-5 py-4">
                   <p class="m-0 text-xs">{{ transaction.recordedAt | date:'medium' }}</p>
-                  <p class="mb-0 mt-1 font-mono text-[10px] text-muted">{{ transaction.recordedById }}</p>
+                  <p class="mb-0 mt-1 text-xs text-muted">By {{ transaction.recordedByDisplayName || 'Unknown staff' }}</p>
                 </td>
                 @if (canApproveCashTransactions) {
                   <td class="px-5 py-4">

@@ -6,13 +6,15 @@ import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
+import { compactIdentifier } from '../shared/identifier-utils';
 import { PaginationComponent } from '../shared/pagination.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { Member, MemberPortalAccountSummary, MembersApiService } from './members-api.service';
 
 @Component({
   selector: 'app-members-page',
-  imports: [DatePipe, FormsModule, PaginationComponent, RouterLink, TextFieldComponent],
+  imports: [DatePipe, FormsModule, IdentifierDisplayComponent, PaginationComponent, RouterLink, TextFieldComponent],
   templateUrl: './members-page.component.html',
 })
 export class MembersPageComponent {
@@ -79,7 +81,7 @@ export class MembersPageComponent {
           account,
         ]);
         this.portalUserIds.update((ids) => ({ ...ids, [member.id]: '' }));
-        this.portalAccountSuccess.set(`Portal account linked for ${member.memberNumber}.`);
+        this.portalAccountSuccess.set(`Portal account linked for ${compactIdentifier(member.memberNumber)}.`);
       },
       error: (error: unknown) => this.portalAccountActionError.set(this.describePortalError(error)),
     });

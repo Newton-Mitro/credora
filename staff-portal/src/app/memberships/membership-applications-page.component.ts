@@ -7,6 +7,8 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppIconComponent } from '../shared/app-icon.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
+import { compactIdentifier } from '../shared/identifier-utils';
 import { PaginationComponent } from '../shared/pagination.component';
 import { UserFeedbackService } from '../shared/user-feedback.service';
 import {
@@ -25,7 +27,7 @@ import {
 
 @Component({
   selector: 'app-membership-applications-page',
-  imports: [DatePipe, FormsModule, AppIconComponent, RouterLink, PaginationComponent],
+  imports: [DatePipe, FormsModule, AppIconComponent, IdentifierDisplayComponent, RouterLink, PaginationComponent],
   templateUrl: './membership-applications-page.component.html',
 })
 export class MembershipApplicationsPageComponent {
@@ -170,7 +172,7 @@ export class MembershipApplicationsPageComponent {
     try {
       confirmed = await this.feedback.confirm(
         'Submit membership application?',
-        `Submit ${application.applicationNumber} for eligibility review?`,
+        `Submit ${compactIdentifier(application.applicationNumber)} for eligibility review?`,
         'Submit application',
       );
     } catch (error: unknown) {
@@ -236,7 +238,7 @@ export class MembershipApplicationsPageComponent {
     try {
       const result = await this.feedback.requestText(
         title,
-        `Record this eligibility decision for ${application.applicationNumber}.`,
+        `Record this eligibility decision for ${compactIdentifier(application.applicationNumber)}.`,
         'Eligibility review notes (optional)',
         'Add notes for the applicant or next reviewer',
         confirmButtonText,
@@ -302,7 +304,7 @@ export class MembershipApplicationsPageComponent {
     try {
       const result = await this.feedback.requestText(
         isApproval ? 'Approve and activate membership?' : 'Reject membership application?',
-        `Record the final membership decision for ${application.applicationNumber}.`,
+        `Record the final membership decision for ${compactIdentifier(application.applicationNumber)}.`,
         'Final decision notes (optional)',
         'Add notes for the applicant or audit history',
         isApproval ? 'Approve & activate' : 'Final reject',
@@ -345,7 +347,7 @@ export class MembershipApplicationsPageComponent {
 
   protected customerName(customerId: string): string {
     const customer = this.customers().find((item) => item.id === customerId);
-    if (!customer) return customerId;
+    if (!customer) return this.isLoadingCustomers() ? 'Loading customer…' : 'Customer unavailable';
     if (customer.customerType === CustomerType.Organization) {
       return customer.organizationName || 'Unnamed organization';
     }

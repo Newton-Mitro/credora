@@ -1,0 +1,7 @@
+@for (part of parts; track $index) {
+  @if (part.isIdentifier) {
+    <app-identifier-display [value]="part.text" [label]="label" />
+  } @else {
+    {{ part.text }}
+  }
+}

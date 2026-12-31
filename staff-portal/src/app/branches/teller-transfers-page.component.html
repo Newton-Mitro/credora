@@ -58,7 +58,7 @@
                   <p class="m-0 font-medium">{{ transfer.branchCode }} — {{ transfer.branchName }}</p>
                   <p class="mb-0 mt-1 text-xs text-muted">{{ transfer.businessDate }}</p>
                 </td>
-                <td class="px-5 py-4 text-xs">{{ transfer.fromTellerUserId }} → {{ transfer.toTellerUserId }}</td>
+                <td class="px-5 py-4 text-xs">{{ transfer.fromTellerDisplayName || 'Unknown teller' }} → {{ transfer.toTellerDisplayName || 'Unknown teller' }}</td>
                 <td class="px-5 py-4 text-right font-medium tabular-nums">{{ transfer.amount }} {{ transfer.currencyCode }}</td>
                 <td class="px-5 py-4">
                   <p class="m-0">{{ transfer.reason }}</p>

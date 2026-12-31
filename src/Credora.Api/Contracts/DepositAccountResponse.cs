@@ -6,7 +6,8 @@ public sealed record DepositAccountOpeningDecisionResponse(
     DepositAccountDecision Decision,
     Guid ApproverUserId,
     DateTimeOffset DecidedAt,
-    string Notes);
+    string Notes,
+    string? ApproverDisplayName = null);
 
 public sealed record DepositAccountResponse(
     Guid Id,

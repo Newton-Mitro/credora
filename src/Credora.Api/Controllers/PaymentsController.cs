@@ -1,3 +1,4 @@
+using Credora.Api;
 using Credora.Api.Authorization;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
@@ -41,7 +42,7 @@ public sealed class PaymentsController(
             .Take(pagination.PageSize)
             .ToListAsync(cancellationToken);
         return Ok(new PagedResponse<PaymentTransactionResponse>(
-            items.Select(ToResponse).ToList(),
+            await ToResponsesAsync(items, cancellationToken),
             pagination.Page,
             pagination.PageSize,
             total));
@@ -73,7 +74,7 @@ public sealed class PaymentsController(
                 existing.Method == request.Method &&
                 existing.Amount == amount &&
                 existing.CurrencyCode == request.CurrencyCode.Trim().ToUpperInvariant())
-                return Ok(ToResponse(existing));
+                return Ok(await ToResponseAsync(existing, cancellationToken));
             return Conflict("This payment request key has already been used.");
         }
 
@@ -104,7 +105,7 @@ public sealed class PaymentsController(
         {
             return Conflict("The payment could not be created. Retry with the same idempotency key or inspect the provider reference.");
         }
-        return Ok(ToResponse(payment));
+        return Ok(await ToResponseAsync(payment, cancellationToken));
     }
 
     [HttpPost("{id:guid}/confirm")]
@@ -127,7 +128,7 @@ public sealed class PaymentsController(
         payment.ResolvedById = actor.UserId.Value;
         payment.Notes = NormalizeOptional(request.Notes) ?? payment.Notes;
         await db.SaveChangesAsync(cancellationToken);
-        return Ok(ToResponse(payment));
+        return Ok(await ToResponseAsync(payment, cancellationToken));
     }
 
     [HttpPost("{id:guid}/settlement-reversal")]
@@ -170,7 +171,7 @@ public sealed class PaymentsController(
             if (payment.RefundReversalJournalPostingId.HasValue)
             {
                 if (payment.ReversalIdempotencyKey == request.IdempotencyKey)
-                    return Ok(ToResponse(payment));
+                    return Ok(await ToResponseAsync(payment, cancellationToken));
                 return Conflict("This settlement already has a different reversal key.");
             }
             if (reversalAmount != payment.Amount)
@@ -269,7 +270,7 @@ public sealed class PaymentsController(
             db.JournalVouchers.Add(voucher);
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(payment));
+            return Ok(await ToResponseAsync(payment, cancellationToken));
         }
         catch (DbUpdateException)
         {
@@ -304,7 +305,7 @@ public sealed class PaymentsController(
         payment.ResolvedById = actor.UserId.Value;
         payment.RejectionReason = request.Reason.Trim();
         await db.SaveChangesAsync(cancellationToken);
-        return Ok(ToResponse(payment));
+        return Ok(await ToResponseAsync(payment, cancellationToken));
     }
 
     [HttpPost("{id:guid}/reconcile")]
@@ -337,7 +338,7 @@ public sealed class PaymentsController(
             {
                 if (payment.ReconciledById == actor.UserId.Value &&
                     payment.ReconciliationReference == request.ReconciliationReference.Trim())
-                    return Ok(ToResponse(payment));
+                    return Ok(await ToResponseAsync(payment, cancellationToken));
                 return Conflict("This payment is already reconciled with a different reference.");
             }
             if (!payment.DepositAccountId.HasValue ||
@@ -467,7 +468,7 @@ public sealed class PaymentsController(
             db.JournalVouchers.Add(voucher);
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(payment));
+            return Ok(await ToResponseAsync(payment, cancellationToken));
         }
         catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
         {
@@ -534,7 +535,7 @@ public sealed class PaymentsController(
             payment.CallbackStatus == PaymentCallbackStatus.Rejected)
         {
             if (payment.CallbackPayloadHash == request.PayloadHash.Trim().ToLowerInvariant())
-                return Ok(ToResponse(payment));
+                return Ok(await ToResponseAsync(payment, cancellationToken));
             return Conflict("This callback key has already been used with a different payload.");
         }
 
@@ -559,7 +560,7 @@ public sealed class PaymentsController(
             payment.RejectionReason = NormalizeOptional(request.Notes) ?? "Rejected by payment callback.";
         }
         await db.SaveChangesAsync(cancellationToken);
-        return Ok(ToResponse(payment));
+        return Ok(await ToResponseAsync(payment, cancellationToken));
     }
 
     [HttpPost("{id:guid}/refund")]
@@ -587,7 +588,7 @@ public sealed class PaymentsController(
         if (payment.ReversalIdempotencyKey.HasValue &&
             payment.ReversalIdempotencyKey == request.IdempotencyKey)
         {
-            return Ok(ToResponse(payment));
+            return Ok(await ToResponseAsync(payment, cancellationToken));
         }
         if (payment.ReversalIdempotencyKey.HasValue)
             return Conflict("This payment already has a different refund request key.");
@@ -605,7 +606,7 @@ public sealed class PaymentsController(
         if (payment.RefundedAmount == payment.Amount)
             payment.Status = PaymentTransactionStatus.Reversed;
         await db.SaveChangesAsync(cancellationToken);
-        return Ok(ToResponse(payment));
+        return Ok(await ToResponseAsync(payment, cancellationToken));
     }
 
     private static bool TryParseAmount(string value, out decimal amount)
@@ -631,6 +632,29 @@ public sealed class PaymentsController(
                 SqlState: PostgresErrorCodes.SerializationFailure
             }
         };
+
+    private async Task<IReadOnlyList<PaymentTransactionResponse>> ToResponsesAsync(
+        IReadOnlyCollection<PaymentTransaction> payments,
+        CancellationToken cancellationToken)
+    {
+        var userDisplayNames = await UserDisplayNameResolver.LoadAsync(
+            db,
+            payments.SelectMany(payment => new Guid?[] { payment.RequestedById, payment.ResolvedById }),
+            cancellationToken);
+
+        return payments.Select(payment => ToResponse(payment) with
+        {
+            RequestedByDisplayName = userDisplayNames.GetValueOrDefault(payment.RequestedById),
+            ResolvedByDisplayName = payment.ResolvedById is { } resolvedById
+                ? userDisplayNames.GetValueOrDefault(resolvedById)
+                : null
+        }).ToList();
+    }
+
+    private async Task<PaymentTransactionResponse> ToResponseAsync(
+        PaymentTransaction payment,
+        CancellationToken cancellationToken) =>
+        (await ToResponsesAsync(new[] { payment }, cancellationToken))[0];
 
     private static PaymentTransactionResponse ToResponse(PaymentTransaction payment) =>
         new(

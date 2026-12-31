@@ -97,7 +97,7 @@
               <article class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                 <div class="min-w-0">
                   <p class="m-0 font-medium">{{ account.depositProductName }}</p>
-                  <p class="mb-0 mt-1 text-xs text-muted">{{ account.accountReference }} · {{ depositStatusLabel(account.status) }}</p>
+                  <p class="mb-0 mt-1 text-xs text-muted"><app-identifier-display [value]="account.accountReference" label="deposit account reference" /> · {{ depositStatusLabel(account.status) }}</p>
                 </div>
                 <p class="m-0 text-right text-sm font-semibold tabular-nums">
                   {{ account.currentBalance | number:'1.2-2' }} {{ account.currencyCode }}
@@ -128,7 +128,7 @@
               <article class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                 <div class="min-w-0">
                   <p class="m-0 font-medium">{{ holding.shareProductName }}</p>
-                  <p class="mb-0 mt-1 text-xs text-muted">{{ holding.accountReference }} · {{ holding.shareClass }} · {{ holding.currentUnits | number:'1.0-4' }} units</p>
+                  <p class="mb-0 mt-1 text-xs text-muted"><app-identifier-display [value]="holding.accountReference" label="share account reference" /> · {{ holding.shareClass }} · {{ holding.currentUnits | number:'1.0-4' }} units</p>
                 </div>
                 <p class="m-0 text-right text-sm font-semibold tabular-nums">{{ holding.currentValue | number:'1.2-2' }} {{ holding.currencyCode }}</p>
               </article>
@@ -155,9 +155,9 @@
             @for (application of loanApplications(); track application.id) {
               <article class="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
                 <div class="min-w-0">
-                  <p class="m-0 font-medium">{{ application.applicationNumber }}</p>
+                  <p class="m-0 font-medium"><app-identifier-display [value]="application.applicationNumber" label="loan application number" /></p>
                   <p class="mb-0 mt-1 text-xs text-muted">
-                    {{ application.loanAccount?.accountReference || 'No loan account' }} · {{ loanStatusLabel(application.status) }}
+                    @if (application.loanAccount?.accountReference) { <app-identifier-display [value]="application.loanAccount!.accountReference" label="loan account reference" /> } @else { No loan account } · {{ loanStatusLabel(application.status) }}
                   </p>
                 </div>
                 <p class="m-0 text-sm font-semibold tabular-nums">
@@ -195,7 +195,7 @@
                   <tbody class="divide-y divide-border">
                     @for (due of loanDueSummaries(); track due.application.id) {
                       <tr>
-                        <td class="px-5 py-4 font-medium">{{ due.application.applicationNumber }}</td>
+                        <td class="px-5 py-4 font-medium"><app-identifier-display [value]="due.application.applicationNumber" label="loan application number" /></td>
                         <td class="px-5 py-4 text-right tabular-nums">{{ due.currentDue | number:'1.2-2' }} {{ due.application.currencyCode }}</td>
                         <td class="px-5 py-4 text-right tabular-nums">{{ due.previousDue | number:'1.2-2' }} {{ due.application.currencyCode }}</td>
                         <td class="px-5 py-4 text-right">

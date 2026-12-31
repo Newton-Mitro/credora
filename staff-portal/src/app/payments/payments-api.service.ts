@@ -39,8 +39,10 @@ export interface PaymentTransaction {
   status: PaymentStatus;
   requestedAt: string;
   requestedById: string;
+  requestedByDisplayName: string | null;
   resolvedAt: string | null;
   resolvedById: string | null;
+  resolvedByDisplayName: string | null;
   notes: string | null;
   rejectionReason: string | null;
   isReconciled: boolean;

@@ -180,7 +180,7 @@
             <tbody class="divide-y divide-border">
               @for (movement of movements(); track movement.id) {
                 <tr>
-                  <td class="px-5 py-4 font-medium">{{ movement.reference }}</td>
+                  <td class="px-5 py-4 font-medium"><app-identifier-display [value]="movement.reference" label="stock movement reference" /></td>
                   <td class="px-5 py-4">{{ movementTypeLabel(movement.type) }}</td>
                   <td class="px-5 py-4">{{ movement.itemCode }} · {{ movement.itemName }}</td>
                   <td class="px-5 py-4 text-right tabular-nums">{{ movement.quantity }} {{ movement.unitCode }}</td>
@@ -204,10 +204,10 @@
                     <span>{{ movement.sourceLocationName ? 'From ' + movement.sourceLocationName : '' }}</span>
                     @if (movement.destinationLocationName) { <span>{{ movement.sourceLocationName ? ' → ' : 'To ' }}{{ movement.destinationLocationName }}</span> }
                     @if (movement.supplierName) { <span class="ml-3">Supplier: {{ movement.supplierName }}</span> }
-                    @if (movement.purchaseOrderReference) { <span class="ml-3">Purchase order: {{ movement.purchaseOrderReference }}</span> }
+                    @if (movement.purchaseOrderReference) { <span class="ml-3">Purchase order: <app-identifier-display [value]="movement.purchaseOrderReference" label="purchase order reference" /></span> }
                     @if (movement.externalReference) { <span class="ml-3">External reference: {{ movement.externalReference }}</span> }
                     @if (movement.notes) { <span class="ml-3">{{ movement.notes }}</span> }
-                    @if (movement.resolvedAt) { <span class="ml-3">Resolved {{ movement.resolvedAt | date:'medium' }} by {{ movement.resolvedById }}</span> }
+                    @if (movement.resolvedAt) { <span class="ml-3">Resolved {{ movement.resolvedAt | date:'medium' }} by {{ movement.resolvedByDisplayName || 'Unknown staff' }}</span> }
                     @if (movement.rejectionReason) { <span class="ml-3">Reason: {{ movement.rejectionReason }}</span> }
                     <span class="ml-3">Unit cost: {{ movement.unitCost }}</span>
                     <span class="ml-3">Valuation: {{ movement.valuationAmount }}</span>

@@ -42,6 +42,8 @@ export interface TellerCashTransfer {
   requestedById: string;
   resolvedAt: string | null;
   resolvedById: string | null;
+  fromTellerDisplayName: string | null;
+  toTellerDisplayName: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

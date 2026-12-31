@@ -2,6 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
+import { IdentifierTextComponent } from '../shared/identifier-text.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
@@ -9,7 +11,7 @@ import { GeneralLedgerApiService, GeneralLedgerEntry } from './general-ledger-ap
 
 @Component({
   selector: 'app-general-ledger-page',
-  imports: [FormsModule, PaginationComponent, TextFieldComponent],
+  imports: [FormsModule, IdentifierDisplayComponent, IdentifierTextComponent, PaginationComponent, TextFieldComponent],
   templateUrl: './general-ledger-page.component.html',
 })
 export class GeneralLedgerPageComponent {

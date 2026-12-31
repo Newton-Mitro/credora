@@ -193,7 +193,7 @@
           <tbody class="divide-y divide-border">
             @for (application of applications(); track application.id) {
               <tr>
-                <td class="px-5 py-4"><p class="m-0 font-medium">{{ application.applicationNumber }}</p></td>
+                <td class="px-5 py-4"><app-identifier-display [value]="application.applicationNumber" label="loan application number" /></td>
                 <td class="px-5 py-4">{{ customerName(application.customerId) }}</td>
                 <td class="px-5 py-4">{{ productName(application.loanProductId) }}</td>
                 <td class="px-5 py-4 text-right tabular-nums">{{ formatAmount(application) }}</td>
@@ -252,7 +252,7 @@
                                 <p class="m-0 text-sm font-semibold">{{ decisionLabel(assessment.decision) }}</p>
                                 <time class="text-xs text-muted">{{ assessment.assessedAt | date:'medium' }}</time>
                               </div>
-                              <p class="mb-0 mt-1 text-xs text-muted">Reviewer user ID: {{ assessment.reviewerUserId }}</p>
+                              <p class="mb-0 mt-1 text-xs text-muted">Reviewer: {{ userDisplayName(application, assessment.reviewerUserId) }}</p>
                               <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ assessment.notes }}</p>
                             </li>
                           }
@@ -281,7 +281,7 @@
                                 <p class="m-0 text-sm font-semibold">{{ approvalDecisionLabel(approval.decision) }}</p>
                                 <time class="text-xs text-muted">{{ approval.decidedAt | date:'medium' }}</time>
                               </div>
-                              <p class="mb-0 mt-1 text-xs text-muted">Approver user ID: {{ approval.approverUserId }}</p>
+                              <p class="mb-0 mt-1 text-xs text-muted">Approved by {{ userDisplayName(application, approval.approverUserId) }}</p>
                               <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ approval.notes }}</p>
                             </li>
                           }
@@ -309,7 +309,7 @@
                               <p class="m-0 text-sm font-semibold">{{ customerName(guarantor.guarantorCustomerId) }}</p>
                               <p class="mb-0 mt-1 text-xs text-muted">Relationship: {{ guarantor.relationship }}</p>
                               @if (guarantor.notes) { <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ guarantor.notes }}</p> }
-                              <p class="mb-0 mt-2 text-xs text-muted">Recorded {{ guarantor.createdAt | date:'medium' }} by {{ guarantor.recordedByUserId ?? 'Unknown user' }}</p>
+                              <p class="mb-0 mt-2 text-xs text-muted">Recorded {{ guarantor.createdAt | date:'medium' }} by {{ userDisplayName(application, guarantor.recordedByUserId) }}</p>
                             </li>
                           }
                         </ul>
@@ -331,9 +331,9 @@
                                 </p>
                               }
                               @if (item.notes) { <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ item.notes }}</p> }
-                              <p class="mb-0 mt-2 text-xs text-muted">Recorded {{ item.createdAt | date:'medium' }} by {{ item.recordedByUserId ?? 'Unknown user' }}</p>
+                              <p class="mb-0 mt-2 text-xs text-muted">Recorded {{ item.createdAt | date:'medium' }} by {{ userDisplayName(application, item.recordedByUserId) }}</p>
                               @if (item.releasedAt) {
-                                <p class="mb-0 mt-2 text-xs text-muted">Released {{ item.releasedAt | date:'medium' }} by {{ item.releasedByUserId ?? 'Unknown user' }}@if (item.releaseNotes) { · {{ item.releaseNotes }} }</p>
+                                <p class="mb-0 mt-2 text-xs text-muted">Released {{ item.releasedAt | date:'medium' }} by {{ userDisplayName(application, item.releasedByUserId) }}@if (item.releaseNotes) { · {{ item.releaseNotes }} }</p>
                               } @else if (item.source !== LoanApplicationCollateralSource.Other && canCaptureSecurity()) {
                                 @if (collateralReleaseFormId() === item.id) {
                                   <form #collateralReleaseForm="ngForm" class="mt-3 grid gap-3 rounded-xl border border-border bg-background p-3" (ngSubmit)="releaseCollateral(collateralReleaseForm, application, item.id)">
@@ -405,7 +405,7 @@
                         <div class="mt-3 rounded-xl border border-border bg-surface p-3">
                           <p class="m-0 text-sm font-semibold">{{ application.sanction.currencyCode }} {{ application.sanction.sanctionedAmount.toFixed(4) }}</p>
                           <p class="mb-0 mt-1 text-xs text-muted">Approved term: {{ application.sanction.termMonths === null ? 'Not captured for this historical sanction' : application.sanction.termMonths + ' months' }}</p>
-                          <p class="mb-0 mt-1 text-xs text-muted">Recorded {{ application.sanction.sanctionedAt | date:'medium' }} by {{ application.sanction.sanctionedByUserId }}</p>
+                          <p class="mb-0 mt-1 text-xs text-muted">Recorded {{ application.sanction.sanctionedAt | date:'medium' }} by {{ userDisplayName(application, application.sanction.sanctionedByUserId) }}</p>
                           <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ application.sanction.notes }}</p>
                         </div>
                       </section>
@@ -450,18 +450,18 @@
                                   }
                                 </span>
                               </div>
-                              <p class="mb-0 mt-1 text-xs text-muted">Requested {{ request.requestedAt | date:'medium' }} by {{ request.requestedByUserId }}</p>
+                              <p class="mb-0 mt-1 text-xs text-muted">Requested {{ request.requestedAt | date:'medium' }} by {{ userDisplayName(application, request.requestedByUserId) }}</p>
                               @if (request.channel === LoanDisbursementChannel.TellerCash && request.tellerSessionId) {
-                                <p class="mb-0 mt-1 text-xs text-muted">Teller session ID: {{ request.tellerSessionId }} · cash is reserved until approval or rejection.</p>
+                                <p class="mb-0 mt-1 text-xs text-muted">Teller session <app-identifier-display [value]="request.tellerSessionId" label="teller session ID" /> · cash is reserved until approval or rejection.</p>
                               }
                               @if (request.channel === LoanDisbursementChannel.BankTransfer) {
-                                <p class="mb-0 mt-1 text-xs text-muted">Funding account ID: {{ request.fundingAccountId }} · reference: {{ request.bankTransferReference }} · transfer date: {{ request.bankTransferDate | date:'mediumDate':'UTC' }}</p>
+                                <p class="mb-0 mt-1 text-xs text-muted">Funding account @if (request.fundingAccountId) { <app-identifier-display [value]="request.fundingAccountId" label="funding account ID" /> } · reference: {{ request.bankTransferReference }} · transfer date: {{ request.bankTransferDate | date:'mediumDate':'UTC' }}</p>
                               }
                               @if (request.notes) { <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ request.notes }}</p> }
                               @if (request.status === LoanDisbursementRequestStatus.Posted) {
-                                <p class="mb-0 mt-2 text-xs text-muted">Approved {{ request.resolvedAt | date:'medium' }} by {{ request.resolvedByUserId }} · journal posting ID: {{ request.journalPostingId }}</p>
+                                <p class="mb-0 mt-2 text-xs text-muted">Approved {{ request.resolvedAt | date:'medium' }} by {{ userDisplayName(application, request.resolvedByUserId) }}@if (request.journalPostingId) { · journal posting <app-identifier-display [value]="request.journalPostingId" label="journal posting ID" /> }</p>
                               } @else if (request.status === LoanDisbursementRequestStatus.Rejected) {
-                                <p class="mb-0 mt-2 whitespace-pre-wrap text-xs text-muted">Rejected {{ request.resolvedAt | date:'medium' }} by {{ request.resolvedByUserId }}: {{ request.rejectionReason }}</p>
+                                <p class="mb-0 mt-2 whitespace-pre-wrap text-xs text-muted">Rejected {{ request.resolvedAt | date:'medium' }} by {{ userDisplayName(application, request.resolvedByUserId) }}: {{ request.rejectionReason }}</p>
                               } @else if (request.status === LoanDisbursementRequestStatus.Pending && canApproveDisbursement()) {
                                 @if (request.requestedByUserId === currentUserId) {
                                   <p class="mb-0 mt-2 text-xs font-medium text-muted">You created this request. A different authorized staff member must resolve it.</p>
@@ -488,10 +488,10 @@
                         <h3 class="m-0 text-sm font-semibold">Loan disbursement</h3>
                         <div class="mt-3 rounded-xl border border-border bg-surface p-3">
                           <p class="m-0 text-sm font-semibold">{{ application.disbursementRecord.currencyCode }} {{ application.disbursementRecord.amount.toFixed(4) }}</p>
-                          <p class="mb-0 mt-1 text-xs text-muted">Recorded {{ application.disbursementRecord.recordedAt | date:'medium' }} by {{ application.disbursementRecord.recordedByUserId }}</p>
+                          <p class="mb-0 mt-1 text-xs text-muted">Recorded {{ application.disbursementRecord.recordedAt | date:'medium' }} by {{ userDisplayName(application, application.disbursementRecord.recordedByUserId) }}</p>
                           <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ application.disbursementRecord.notes }}</p>
                           @if (application.disbursementRecord.journalPostingId) {
-                            <p class="mb-0 mt-2 text-xs font-medium text-muted">Ledger journal posting ID: {{ application.disbursementRecord.journalPostingId }}</p>
+                            <p class="mb-0 mt-2 text-xs font-medium text-muted">Ledger journal posting: <app-identifier-display [value]="application.disbursementRecord.journalPostingId" label="journal posting ID" /></p>
                           } @else {
                             <p class="mb-0 mt-2 text-xs font-medium text-muted">Legacy tracking record; no ledger posting is associated with it.</p>
                           }
@@ -503,12 +503,12 @@
                         <h3 class="m-0 text-sm font-semibold">Loan servicing account</h3>
                         <div class="mt-3 rounded-xl border border-border bg-surface p-3">
                           <div class="flex flex-wrap items-baseline justify-between gap-2">
-                            <p class="m-0 text-sm font-semibold">{{ application.loanAccount.accountReference }}</p>
+                            <p class="m-0 text-sm font-semibold"><app-identifier-display [value]="application.loanAccount.accountReference" label="loan account reference" /></p>
                             <span class="rounded-full bg-background px-2 py-1 text-xs font-medium">{{ loanAccountStatusLabel(application.loanAccount.status) }}</span>
                           </div>
-                          <p class="mb-0 mt-1 text-xs text-muted">Opened {{ application.loanAccount.openedAt | date:'medium' }} by {{ application.loanAccount.openedByUserId }} · branch: {{ application.loanAccount.branchId ?? 'Not assigned' }}</p>
+                          <p class="mb-0 mt-1 text-xs text-muted">Opened {{ application.loanAccount.openedAt | date:'medium' }} by {{ userDisplayName(application, application.loanAccount.openedByUserId) }} · branch: @if (application.loanAccount.branchId) { <app-identifier-display [value]="application.loanAccount.branchId" label="branch ID" /> } @else { Not assigned }</p>
                           @if (application.loanAccount.loanProductPolicyVersionId) {
-                            <p class="mb-0 mt-1 text-xs text-muted">Policy version ID: {{ application.loanAccount.loanProductPolicyVersionId }}</p>
+                            <p class="mb-0 mt-1 text-xs text-muted">Policy version: <app-identifier-display [value]="application.loanAccount.loanProductPolicyVersionId" label="policy version ID" /></p>
                           } @else {
                             <p class="mb-0 mt-1 text-xs text-amber-700">No historical product policy version was attached to this application.</p>
                           }
@@ -526,7 +526,7 @@
                               <li class="rounded-lg border border-border p-3 text-xs">
                                 <p class="m-0 font-semibold">{{ loanAccountEntryTypeLabel(entry.type) }} · {{ entry.currencyCode }} {{ entry.amount.toFixed(4) }} on {{ entry.transactionDate | date:'mediumDate':'UTC' }}</p>
                                 <p class="mb-0 mt-1 text-muted">Principal change: {{ entry.principalDelta.toFixed(4) }} · interest change: {{ entry.interestDelta.toFixed(4) }} · charges change: {{ entry.chargesDelta.toFixed(4) }}</p>
-                                <p class="mb-0 mt-1 text-muted">Journal posting ID: {{ entry.journalPostingId }} · posted {{ entry.postedAt | date:'medium' }} by {{ entry.postedByUserId }}</p>
+                                <p class="mb-0 mt-1 text-muted">Journal posting: <app-identifier-display [value]="entry.journalPostingId" label="journal posting ID" /> · posted {{ entry.postedAt | date:'medium' }} by {{ userDisplayName(application, entry.postedByUserId) }}</p>
                                 @if (entry.notes) { <p class="mb-0 mt-2 whitespace-pre-wrap">{{ entry.notes }}</p> }
                               </li>
                             }
@@ -570,7 +570,7 @@
                         <h3 class="m-0 text-sm font-semibold">Principal-only repayment schedule (record only)</h3>
                         <div class="mt-3 rounded-xl border border-border bg-surface p-3">
                           <p class="m-0 text-sm font-semibold">{{ application.repaymentSchedule.currencyCode }} {{ application.repaymentSchedule.totalPrincipal.toFixed(4) }}</p>
-                          <p class="mb-0 mt-1 text-xs text-muted">Recorded {{ application.repaymentSchedule.recordedAt | date:'medium' }} by {{ application.repaymentSchedule.recordedByUserId }}</p>
+                          <p class="mb-0 mt-1 text-xs text-muted">Recorded {{ application.repaymentSchedule.recordedAt | date:'medium' }} by {{ userDisplayName(application, application.repaymentSchedule.recordedByUserId) }}</p>
                           <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ application.repaymentSchedule.notes }}</p>
                           <p class="mb-0 mt-3 text-xs text-muted">Overdue status applies after the scheduled due date plus the policy grace period, when confirmed receipts do not cover the scheduled principal and interest. Unconfirmed entries do not reduce the balance.</p>
                           <ol class="mt-3 grid gap-2">
@@ -606,10 +606,10 @@
                                   <ul class="mt-2 grid gap-2">
                                     @for (entry of installment.repaymentEntries; track entry.id) {
                                       <li class="rounded-md bg-background p-2">
-                                        <p class="m-0">Tracking entry: {{ application.repaymentSchedule.currencyCode }} {{ entry.amount.toFixed(4) }} on {{ entry.paymentDate | date:'mediumDate':'UTC' }}; recorded {{ entry.recordedAt | date:'medium' }} by {{ entry.recordedByUserId }}</p>
+                                        <p class="m-0">Tracking entry: {{ application.repaymentSchedule.currencyCode }} {{ entry.amount.toFixed(4) }} on {{ entry.paymentDate | date:'mediumDate':'UTC' }}; recorded {{ entry.recordedAt | date:'medium' }} by {{ userDisplayName(application, entry.recordedByUserId) }}</p>
                                         <p class="mb-0 mt-1 whitespace-pre-wrap">{{ entry.notes }}</p>
                                         @if (entry.receiptConfirmation) {
-                                          <p class="mb-0 mt-2">Receipt confirmed {{ entry.receiptConfirmation.confirmedAt | date:'medium' }} by {{ entry.receiptConfirmation.confirmedByUserId }}</p>
+                                          <p class="mb-0 mt-2">Receipt confirmed {{ entry.receiptConfirmation.confirmedAt | date:'medium' }} by {{ userDisplayName(application, entry.receiptConfirmation.confirmedByUserId) }}</p>
                                           <p class="mb-0 mt-1 whitespace-pre-wrap">Evidence notes: {{ entry.receiptConfirmation.evidenceNotes }}</p>
                                         } @else {
                                           <p class="mb-0 mt-2 text-muted">Receipt not confirmed; this entry does not reduce the overdue balance.</p>
@@ -647,11 +647,11 @@
                         <ol class="mt-3 grid gap-3">
                           @for (request of application.restructuringRequests; track request.id) {
                             <li class="rounded-xl border border-border bg-surface p-3">
-                              <p class="m-0 text-sm font-medium">Request recorded {{ request.requestedAt | date:'medium' }} by {{ request.requestedByUserId }}</p>
+                              <p class="m-0 text-sm font-medium">Request recorded {{ request.requestedAt | date:'medium' }} by {{ userDisplayName(application, request.requestedByUserId) }}</p>
                               <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ request.requestNotes }}</p>
                               @if (request.assessment) {
                                 <div class="mt-3 rounded-lg bg-background p-3">
-                                  <p class="m-0 text-xs font-medium">Staff assessment recorded {{ request.assessment.assessedAt | date:'medium' }} by {{ request.assessment.assessedByUserId }}</p>
+                                  <p class="m-0 text-xs font-medium">Staff assessment recorded {{ request.assessment.assessedAt | date:'medium' }} by {{ userDisplayName(application, request.assessment.assessedByUserId) }}</p>
                                   <p class="mb-0 mt-2 whitespace-pre-wrap text-sm">{{ request.assessment.assessmentNotes }}</p>
                                 </div>
                               } @else if (canAssessRestructuringRequest()) {
@@ -686,7 +686,7 @@
                                 }
                               } @else if (request.status === 1) {
                                 <div class="mt-3 rounded-lg border border-primary p-3">
-                                  <p class="m-0 text-xs font-medium">Approved {{ request.approvedAt | date:'medium' }} by {{ request.approvedByUserId }}</p>
+                                  <p class="m-0 text-xs font-medium">Approved {{ request.approvedAt | date:'medium' }} by {{ userDisplayName(application, request.approvedByUserId) }}</p>
                                   <p class="mb-0 mt-1 text-sm">Replacement principal {{ request.replacementPrincipalAmount?.toFixed(4) }} · {{ request.replacementTermMonths }} months · effective {{ request.effectiveDate | date:'mediumDate':'UTC' }}</p>
                                   <p class="mb-0 mt-1 whitespace-pre-wrap text-sm">{{ request.approvalNotes }}</p>
                                 </div>
@@ -703,14 +703,14 @@
                           @for (reversal of application.chargeReversals; track reversal.id) {
                             <li class="rounded-xl border border-border bg-surface p-3 text-xs">
                               <p class="m-0 font-medium">Late-fee reversal · {{ reversal.amount.toFixed(4) }}</p>
-                              <p class="mb-0 mt-1 text-muted">Requested {{ reversal.requestedAt | date:'medium' }} by {{ reversal.requestedByUserId }} · {{ reversal.reversalDate | date:'mediumDate':'UTC' }}</p>
+                              <p class="mb-0 mt-1 text-muted">Requested {{ reversal.requestedAt | date:'medium' }} by {{ userDisplayName(application, reversal.requestedByUserId) }} · {{ reversal.reversalDate | date:'mediumDate':'UTC' }}</p>
                               <p class="mb-0 mt-2 whitespace-pre-wrap">{{ reversal.reason }}</p>
                               @switch (reversal.status) {
                                 @case (0) { <p class="mb-0 mt-2 font-semibold text-amber-900">Pending approval</p> }
                                 @case (1) {
-                                  <p class="mb-0 mt-2 font-semibold text-success">Approved {{ reversal.approvedAt | date:'medium' }} by {{ reversal.approvedByUserId }}</p>
+                                  <p class="mb-0 mt-2 font-semibold text-success">Approved {{ reversal.approvedAt | date:'medium' }} by {{ userDisplayName(application, reversal.approvedByUserId) }}</p>
                                   @if (reversal.approvalNotes) { <p class="mb-0 mt-1 whitespace-pre-wrap">{{ reversal.approvalNotes }}</p> }
-                                  @if (reversal.journalPostingId) { <p class="mb-0 mt-1 font-mono text-muted">Journal {{ reversal.journalPostingId }}</p> }
+                                  @if (reversal.journalPostingId) { <p class="mb-0 mt-1 text-muted">Journal <app-identifier-display [value]="reversal.journalPostingId" label="journal posting ID" /></p> }
                                 }
                                 @case (2) { <p class="mb-0 mt-2 font-semibold text-secondary">Rejected</p> }
                               }

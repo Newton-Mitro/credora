@@ -32,10 +32,10 @@
         <tbody>
           @for (member of members(); track member.id) {
           <tr class="border-t border-border">
-            <td class="px-5 py-4 font-mono text-xs font-semibold">{{ member.memberNumber }}</td>
+            <td class="px-5 py-4"><app-identifier-display [value]="member.memberNumber" label="member number" /></td>
             <td class="px-5 py-4"><span class="rounded-full border border-border px-2 py-1 text-[11px]" [class.text-success]="member.status === 1">{{ statuses[member.status] || 'Unknown' }}</span></td>
             <td class="px-5 py-4 text-muted">{{ member.activatedAt ? (member.activatedAt | date:'mediumDate') : '—' }}</td>
-            <td class="px-5 py-4 font-mono text-xs text-muted">{{ member.customerId }}</td>
+            <td class="px-5 py-4">{{ member.customerName }}</td>
             <td class="px-5 py-4 text-right">
               @if (member.status === 1 && canReadCertificate()) {
                 <div class="flex flex-wrap justify-end gap-2">
@@ -58,7 +58,7 @@
                   <span class="text-xs text-muted">Retry loading links before provisioning.</span>
                 } @else if (portalAccountFor(member.id); as portalAccount) {
                   <span class="text-xs font-medium">{{ portalAccount.isActive ? 'Linked' : 'Link inactive' }}</span>
-                  <p class="mb-0 mt-1 break-all font-mono text-[10px] text-muted">{{ portalAccount.userId }}</p>
+                  <p class="mb-0 mt-1 text-xs text-muted">{{ portalAccount.userDisplayName || 'Unknown user' }}</p>
                 } @else {
                   <form #portalAccountForm="ngForm" class="grid gap-2" (ngSubmit)="provisionPortalAccount(member, portalAccountForm)">
                     <app-text-field

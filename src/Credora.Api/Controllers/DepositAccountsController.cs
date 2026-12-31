@@ -1,3 +1,4 @@
+using Credora.Api;
 using Credora.Api.Authorization;
 using Credora.Api.Branches;
 using Credora.Api.Contracts;
@@ -72,11 +73,18 @@ public sealed class DepositAccountsController(
                         : -transaction.Amount)
             })
             .ToDictionaryAsync(x => x.AccountId, x => x.BalanceChange, cancellationToken);
+        var approverDisplayNames = await UserDisplayNameResolver.LoadAsync(
+            db,
+            accounts.Select(account => account.OpeningDecision?.ApproverUserId),
+            cancellationToken);
 
         return Ok(new PagedResponse<DepositAccountResponse>(
             accounts.Select(account => ToResponse(
                 account,
-                account.OpeningBalance + postedTransactions.GetValueOrDefault(account.Id))).ToList(),
+                account.OpeningBalance + postedTransactions.GetValueOrDefault(account.Id),
+                account.OpeningDecision?.ApproverUserId is { } approverUserId
+                    ? approverDisplayNames.GetValueOrDefault(approverUserId)
+                    : null)).ToList(),
             pagination.Page,
             pagination.PageSize,
             totalCount));
@@ -158,7 +166,7 @@ public sealed class DepositAccountsController(
         account.Customer = customer;
         account.Product = product;
         account.PolicyVersion = policyVersion;
-        return Ok(ToResponse(account));
+        return Ok(await ToResponseAsync(account, null, cancellationToken));
     }
 
     [HttpPost("{id:guid}/opening-decision")]
@@ -272,10 +280,30 @@ public sealed class DepositAccountsController(
             .Include(x => x.PolicyVersion)
             .Include(x => x.OpeningDecision)
             .SingleAsync(x => x.Id == id, cancellationToken);
-        return Ok(ToResponse(account));
+        return Ok(await ToResponseAsync(account, null, cancellationToken));
     }
 
-    private static DepositAccountResponse ToResponse(DepositAccount account, decimal? currentBalance = null)
+    private async Task<DepositAccountResponse> ToResponseAsync(
+        DepositAccount account,
+        decimal? currentBalance,
+        CancellationToken cancellationToken)
+    {
+        var approverDisplayNames = await UserDisplayNameResolver.LoadAsync(
+            db,
+            new Guid?[] { account.OpeningDecision?.ApproverUserId },
+            cancellationToken);
+        return ToResponse(
+            account,
+            currentBalance,
+            account.OpeningDecision?.ApproverUserId is { } approverUserId
+                ? approverDisplayNames.GetValueOrDefault(approverUserId)
+                : null);
+    }
+
+    private static DepositAccountResponse ToResponse(
+        DepositAccount account,
+        decimal? currentBalance = null,
+        string? approverDisplayName = null)
     {
         var customerName = account.Customer.CustomerType == CustomerType.Organization
             ? account.Customer.OrganizationName ?? string.Empty
@@ -287,7 +315,8 @@ public sealed class DepositAccountsController(
                 account.OpeningDecision.Decision,
                 account.OpeningDecision.ApproverUserId,
                 account.OpeningDecision.DecidedAt,
-                account.OpeningDecision.Notes);
+                account.OpeningDecision.Notes,
+                approverDisplayName);
 
         return new DepositAccountResponse(
             account.Id,

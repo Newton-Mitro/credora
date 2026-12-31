@@ -6,6 +6,7 @@ import { PagedResult } from '../shared/pagination';
 export interface Member {
   id: string;
   customerId: string;
+  customerName: string;
   memberNumber: string;
   status: number;
   activatedAt: string | null;
@@ -35,6 +36,7 @@ export interface MemberPortalAccountSummary {
   memberId: string;
   userId: string;
   isActive: boolean;
+  userDisplayName: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

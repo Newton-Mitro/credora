@@ -9,6 +9,7 @@ import { AuthService } from '../auth/auth.service';
 import { DepositAccount, DepositAccountStatus, DepositAccountsApiService } from '../deposits/deposit-accounts-api.service';
 import { LoanAccountStatus, LoanApplication, LoanApplicationRepaymentInstallment, LoanApplicationsApiService } from '../loans/loan-applications-api.service';
 import { ShareAccount, ShareAccountsApiService } from '../shares/share-accounts-api.service';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { PagedResult } from '../shared/pagination';
 import { CustomerStatus, CustomerSummary, CustomerType, CustomersApiService } from './customers-api.service';
@@ -25,7 +26,7 @@ interface LoanDueSummary {
 
 @Component({
   selector: 'app-customer-financial-overview-page',
-  imports: [DecimalPipe, FormsModule, RouterLink, TextFieldComponent],
+  imports: [DecimalPipe, FormsModule, IdentifierDisplayComponent, RouterLink, TextFieldComponent],
   templateUrl: './customer-financial-overview-page.component.html',
 })
 export class CustomerFinancialOverviewPageComponent {

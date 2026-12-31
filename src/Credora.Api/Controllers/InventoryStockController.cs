@@ -1,5 +1,6 @@
 using System.Data;
 using Credora.Api.Authorization;
+using Credora.Api;
 using Credora.Api.Contracts;
 using Credora.Application.Abstractions;
 using Credora.Domain.Inventory;
@@ -37,7 +38,7 @@ public sealed class InventoryStockController(
             .Take(pagination.PageSize)
             .ToListAsync(cancellationToken);
         return Ok(new PagedResponse<InventoryStockMovementResponse>(
-            movements.Select(ToResponse).ToList(),
+            await ToResponsesAsync(movements, cancellationToken),
             pagination.Page,
             pagination.PageSize,
             totalCount));
@@ -152,7 +153,7 @@ public sealed class InventoryStockController(
                 existing.Quantity == quantity &&
                 existing.ExternalReference == externalReference &&
                 existing.Notes == notes)
-                return Ok(ToResponse(existing));
+                return Ok(await ToResponseAsync(existing, cancellationToken));
             return Conflict("This stock movement request key has already been used.");
         }
 
@@ -201,7 +202,7 @@ public sealed class InventoryStockController(
         await db.Entry(movement).Reference(x => x.SourceLocation).LoadAsync(cancellationToken);
         await db.Entry(movement).Reference(x => x.DestinationLocation).LoadAsync(cancellationToken);
         await db.Entry(movement).Reference(x => x.Supplier).LoadAsync(cancellationToken);
-        return Ok(ToResponse(movement));
+        return Ok(await ToResponseAsync(movement, cancellationToken));
     }
 
     private async Task<ActionResult<InventoryStockMovementResponse>> CreatePurchaseOrderReceiptAsync(
@@ -266,7 +267,7 @@ public sealed class InventoryStockController(
         await db.Entry(movement).Reference(x => x.Supplier).LoadAsync(cancellationToken);
         await db.Entry(movement).Reference(x => x.PurchaseOrderLine).Query()
             .Include(x => x.PurchaseOrder).LoadAsync(cancellationToken);
-        return Ok(ToResponse(movement));
+        return Ok(await ToResponseAsync(movement, cancellationToken));
     }
 
     [HttpPost("stock-movements/{id:guid}/approve")]
@@ -523,7 +524,7 @@ public sealed class InventoryStockController(
             }
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(movement));
+            return Ok(await ToResponseAsync(movement, cancellationToken));
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -552,7 +553,7 @@ public sealed class InventoryStockController(
         {
             movement.Reject(actor.UserId.Value, DateTimeOffset.UtcNow, request.Reason);
             await db.SaveChangesAsync(cancellationToken);
-            return Ok(ToResponse(movement));
+            return Ok(await ToResponseAsync(movement, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -659,6 +660,27 @@ public sealed class InventoryStockController(
 
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private async Task<IReadOnlyList<InventoryStockMovementResponse>> ToResponsesAsync(
+        IReadOnlyCollection<InventoryStockMovement> movements,
+        CancellationToken cancellationToken)
+    {
+        var userDisplayNames = await UserDisplayNameResolver.LoadAsync(
+            db,
+            movements.Select(movement => movement.ResolvedById),
+            cancellationToken);
+        return movements.Select(movement => ToResponse(movement) with
+        {
+            ResolvedByDisplayName = movement.ResolvedById is { } resolvedById
+                ? userDisplayNames.GetValueOrDefault(resolvedById)
+                : null
+        }).ToList();
+    }
+
+    private async Task<InventoryStockMovementResponse> ToResponseAsync(
+        InventoryStockMovement movement,
+        CancellationToken cancellationToken) =>
+        (await ToResponsesAsync(new[] { movement }, cancellationToken))[0];
 
     private static InventoryStockMovementResponse ToResponse(InventoryStockMovement movement) =>
         new(

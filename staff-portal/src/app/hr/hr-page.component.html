@@ -149,7 +149,7 @@
         <tbody>
           @for (run of payrollRuns(); track run.id) {
             <tr class="border-b border-border/60">
-              <td class="px-4 py-3 font-semibold">{{ run.reference }}</td>
+              <td class="px-4 py-3 font-semibold"><app-identifier-display [value]="run.reference" label="payroll run reference" /></td>
               <td class="px-4 py-3">{{ run.periodStart }} to {{ run.periodEnd }}</td>
               <td class="px-4 py-3 text-right tabular-nums">{{ run.grossPay }}</td>
               <td class="px-4 py-3 text-right tabular-nums">{{ run.deductions }}</td>

@@ -20,6 +20,7 @@ export interface DepositAccountOpeningDecision {
   approverUserId: string;
   decidedAt: string;
   notes: string;
+  approverDisplayName: string | null;
 }
 
 export interface DepositAccount {

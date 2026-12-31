@@ -6,6 +6,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, expand, finalize, reduce } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { TellerSession, TellerSessionsApiService } from '../branches/teller-sessions-api.service';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
+import { compactIdentifier } from '../shared/identifier-utils';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
 import { SelectFieldComponent } from '../shared/forms/select-field.component';
@@ -29,6 +31,7 @@ const ACCOUNT_PAGE_SIZE = 100;
     DatePipe,
     DecimalPipe,
     FormsModule,
+    IdentifierDisplayComponent,
     PaginationComponent,
     SelectFieldComponent,
     TextFieldComponent,
@@ -76,7 +79,7 @@ export class ShareAccountsPageComponent {
   protected readonly openMemberOptions = computed(() =>
     (this.openOptions()?.members ?? []).map((member) => ({
       value: member.id,
-      label: `${member.memberNumber} · ${member.customerName}`,
+      label: `${compactIdentifier(member.memberNumber)} · ${member.customerName}`,
     })),
   );
   protected readonly openProductOptions = computed(() =>
@@ -92,7 +95,7 @@ export class ShareAccountsPageComponent {
   protected readonly purchaseAccountOptions = computed(() =>
     (this.options()?.accounts ?? []).map((account) => ({
       value: account.id,
-      label: `${account.accountReference} · ${account.memberNumber} ${account.customerName} · ${account.shareProductName}`,
+      label: `${compactIdentifier(account.accountReference)} · ${compactIdentifier(account.memberNumber)} ${account.customerName} · ${account.shareProductName}`,
     })),
   );
   protected readonly tellerSessionOptions = computed(() =>

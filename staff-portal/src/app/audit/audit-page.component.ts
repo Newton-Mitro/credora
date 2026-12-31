@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppIconComponent } from '../shared/app-icon.component';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import { PaginationComponent } from '../shared/pagination.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
@@ -12,7 +13,7 @@ import { AuditApiService, AuditEvent } from './audit-api.service';
 
 @Component({
   selector: 'app-audit-page',
-  imports: [DatePipe, FormsModule, AppIconComponent, TextFieldComponent, PaginationComponent],
+  imports: [DatePipe, FormsModule, AppIconComponent, IdentifierDisplayComponent, TextFieldComponent, PaginationComponent],
   templateUrl: './audit-page.component.html',
 })
 export class AuditPageComponent {

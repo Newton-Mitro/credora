@@ -69,7 +69,7 @@
                   <p class="m-0 font-medium">{{ account.customerName }}</p>
                   <p class="mb-0 mt-1 text-xs text-muted">{{ account.depositProductName }}</p>
                 </td>
-                <td class="px-5 py-4 font-mono text-xs">{{ account.accountReference }}</td>
+                <td class="px-5 py-4"><app-identifier-display [value]="account.accountReference" label="deposit account reference" /></td>
                 <td class="px-5 py-4 text-right tabular-nums">{{ account.currencyCode }} {{ account.currentBalance | number:'1.2-4' }}</td>
                 <td class="px-5 py-4">
                   <span class="rounded-full px-2.5 py-1 text-xs font-medium"
@@ -95,7 +95,7 @@
                     } @else if (account.openingDecision) {
                       <p class="m-0 text-xs text-muted">
                         {{ account.openingDecision.decision === DepositAccountDecision.Approved ? 'Approved' : 'Rejected' }}
-                        by {{ account.openingDecision.approverUserId }} on {{ account.openingDecision.decidedAt | date:'medium' }}
+                        by {{ account.openingDecision.approverDisplayName || 'Unknown staff' }} on {{ account.openingDecision.decidedAt | date:'medium' }}
                       </p>
                     }
                   </td>

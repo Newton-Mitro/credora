@@ -5,11 +5,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
 import { MemberCertificate, MembersApiService } from './members-api.service';
 
 @Component({
   selector: 'app-member-certificate-page',
-  imports: [DatePipe, DecimalPipe, RouterLink],
+  imports: [DatePipe, DecimalPipe, IdentifierDisplayComponent, RouterLink],
   templateUrl: './member-certificate-page.component.html',
 })
 export class MemberCertificatePageComponent {

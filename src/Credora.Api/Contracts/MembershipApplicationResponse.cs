@@ -15,4 +15,6 @@ public sealed record MembershipApplicationResponse(
     Guid? FinalReviewedByUserId,
     DateTimeOffset? FinalReviewedAt,
     string? FinalReviewNotes,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? ReviewedByDisplayName = null,
+    string? FinalReviewedByDisplayName = null);

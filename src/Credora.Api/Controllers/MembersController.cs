@@ -1,4 +1,5 @@
 using Credora.Api.Contracts;
+using Credora.Api;
 using Credora.Api.Authorization;
 using Credora.Application.Abstractions;
 using Credora.Domain.Customers;
@@ -24,15 +25,19 @@ public sealed class MembersController(
 {
     [HttpGet]
     [Authorize(Policy = PermissionCodes.MemberRead)]
-    public async Task<ActionResult<IReadOnlyList<Member>>> GetAll(CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<MemberResponse>>> GetAll(CancellationToken cancellationToken)
     {
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
-        return await db.Members.AsNoTracking().OrderBy(x => x.MemberNumber).ToListAsync(cancellationToken);
+        var members = await db.Members.AsNoTracking()
+            .Include(x => x.Customer)
+            .OrderBy(x => x.MemberNumber)
+            .ToListAsync(cancellationToken);
+        return Ok(members.Select(ToMemberResponse).ToList());
     }
 
     [HttpGet("paged")]
     [Authorize(Policy = PermissionCodes.MemberRead)]
-    public async Task<ActionResult<PagedResponse<Member>>> GetPaged(
+    public async Task<ActionResult<PagedResponse<MemberResponse>>> GetPaged(
         [FromQuery] PaginationQuery pagination,
         CancellationToken cancellationToken)
     {
@@ -42,13 +47,39 @@ public sealed class MembersController(
         var query = db.Members.AsNoTracking();
         var totalCount = await query.CountAsync(cancellationToken);
         var members = await query
+            .Include(x => x.Customer)
             .OrderBy(x => x.MemberNumber)
             .ThenBy(x => x.Id)
             .Skip((int)pagination.Offset)
             .Take(pagination.PageSize)
             .ToListAsync(cancellationToken);
 
-        return Ok(new PagedResponse<Member>(members, pagination.Page, pagination.PageSize, totalCount));
+        return Ok(new PagedResponse<MemberResponse>(
+            members.Select(ToMemberResponse).ToList(),
+            pagination.Page,
+            pagination.PageSize,
+            totalCount));
+    }
+
+    private static MemberResponse ToMemberResponse(Member member)
+    {
+        var customerName = member.Customer.CustomerType == CustomerType.Organization
+            ? member.Customer.OrganizationName
+            : string.Join(' ', new[] { member.Customer.FirstName, member.Customer.LastName }
+                .Where(name => !string.IsNullOrWhiteSpace(name)));
+
+        return new MemberResponse(
+            member.Id,
+            member.OrganizationId,
+            member.CustomerId,
+            string.IsNullOrWhiteSpace(customerName) ? "Unknown customer" : customerName,
+            member.MemberNumber,
+            member.Status,
+            member.ActivatedAt,
+            member.CreatedAt,
+            member.UpdatedAt,
+            member.CreatedById,
+            member.UpdatedById);
     }
 
     [HttpGet("{id:guid}/certificate")]
@@ -178,9 +209,16 @@ public sealed class MembersController(
         var accounts = await db.MemberPortalAccounts.AsNoTracking()
             .Where(x => x.OrganizationId == organization.OrganizationId.Value)
             .OrderBy(x => x.MemberId)
-            .Select(x => new MemberPortalAccountSummary(x.MemberId, x.UserId, x.IsActive))
             .ToListAsync(cancellationToken);
-        return Ok(accounts);
+        var userDisplayNames = await UserDisplayNameResolver.LoadAsync(
+            db,
+            accounts.Select(x => (Guid?)x.UserId),
+            cancellationToken);
+        return Ok(accounts.Select(account => new MemberPortalAccountSummary(
+            account.MemberId,
+            account.UserId,
+            account.IsActive,
+            userDisplayNames.GetValueOrDefault(account.UserId))).ToList());
     }
 
     [HttpPost("{id:guid}/portal-account")]

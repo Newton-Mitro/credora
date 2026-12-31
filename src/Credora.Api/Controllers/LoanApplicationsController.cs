@@ -61,7 +61,7 @@ public sealed class LoanApplicationsController(
             .Include(x => x.RepaymentReversals)
             .OrderByDescending(x => x.CreatedAt)
             .ToListAsync(cancellationToken);
-        return Ok(applications.Select(ToResponse).ToList());
+        return Ok(await ToResponsesAsync(applications, cancellationToken));
     }
 
     [HttpGet("paged")]
@@ -105,7 +105,7 @@ public sealed class LoanApplicationsController(
             .ToListAsync(cancellationToken);
 
         return Ok(new PagedResponse<LoanApplicationResponse>(
-            applications.Select(ToResponse).ToList(),
+            await ToResponsesAsync(applications, cancellationToken),
             pagination.Page,
             pagination.PageSize,
             totalCount));
@@ -136,7 +136,9 @@ public sealed class LoanApplicationsController(
                 .ThenInclude(x => x.Assessment)
             .Include(x => x.RepaymentReversals)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
-        return application is null ? NotFound() : Ok(ToResponse(application));
+        return application is null
+            ? NotFound()
+            : Ok(await ToResponseAsync(application, cancellationToken));
     }
 
     [HttpPost]
@@ -188,7 +190,10 @@ public sealed class LoanApplicationsController(
 
         db.LoanApplications.Add(application);
         await db.SaveChangesAsync(cancellationToken);
-        return CreatedAtAction(nameof(GetById), new { id = application.Id }, ToResponse(application));
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = application.Id },
+            await ToResponseAsync(application, cancellationToken));
     }
 
     [HttpPut("{id:guid}")]
@@ -272,7 +277,7 @@ public sealed class LoanApplicationsController(
             return Conflict("The draft changed while it was being updated. Reload and try again.");
         }
 
-        return Ok(ToResponse(application));
+        return Ok(await ToResponseAsync(application, cancellationToken));
     }
 
     [HttpPost("{id:guid}/disbursement-records")]
@@ -328,7 +333,7 @@ public sealed class LoanApplicationsController(
                 return existingRequest.LoanApplicationId == application.Id &&
                        existingRequest.RequestedByUserId == actor.UserId.Value &&
                        MatchesDisbursementRequest(existingRequest, request)
-                    ? Ok(ToResponse(application))
+                    ? Ok(await ToResponseAsync(application, cancellationToken))
                     : Conflict("This disbursement request key has already been used.");
             }
 
@@ -448,7 +453,7 @@ public sealed class LoanApplicationsController(
 
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -574,7 +579,7 @@ public sealed class LoanApplicationsController(
             if (disbursementRequest.Status == LoanDisbursementRequestStatus.Posted &&
                 disbursementRequest.ResolvedByUserId == actor.UserId.Value)
             {
-                return Ok(ToResponse(application));
+                return Ok(await ToResponseAsync(application, cancellationToken));
             }
             if (disbursementRequest.Status != LoanDisbursementRequestStatus.Pending)
             {
@@ -823,7 +828,7 @@ public sealed class LoanApplicationsController(
             db.JournalVouchers.Add(voucher);
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -872,7 +877,7 @@ public sealed class LoanApplicationsController(
             disbursementRequest.ResolvedByUserId == actor.UserId.Value &&
             disbursementRequest.RejectionReason == request.Reason.Trim())
         {
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
 
         try
@@ -893,7 +898,7 @@ public sealed class LoanApplicationsController(
             return Conflict("The payout request was resolved by another staff member. Reload and try again.");
         }
 
-        return Ok(ToResponse(application));
+        return Ok(await ToResponseAsync(application, cancellationToken));
     }
 
     [HttpPost("{id:guid}/repayment-schedules")]
@@ -962,7 +967,7 @@ public sealed class LoanApplicationsController(
             return Conflict("The application changed while the repayment schedule was being saved. Reload and try again.");
         }
 
-        return Ok(ToResponse(application));
+        return Ok(await ToResponseAsync(application, cancellationToken));
     }
 
     [HttpPost("{id:guid}/repayment-schedules/installments/{installmentId:guid}/assess-late-fee")]
@@ -1018,7 +1023,7 @@ public sealed class LoanApplicationsController(
                     x.RepaymentInstallmentId == installmentId &&
                     x.Type == LoanAccountSubledgerEntryType.ChargeAssessment))
             {
-                return Ok(ToResponse(application));
+                return Ok(await ToResponseAsync(application, cancellationToken));
             }
 
             var voucherId = Guid.NewGuid();
@@ -1102,7 +1107,7 @@ public sealed class LoanApplicationsController(
             db.LoanAccountSubledgerEntries.Add(entry);
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -1169,7 +1174,7 @@ public sealed class LoanApplicationsController(
                 .SingleOrDefault(x => x.RepaymentInstallmentId == installmentId);
             if (existingEntry is not null)
             {
-                return Ok(ToResponse(application));
+                return Ok(await ToResponseAsync(application, cancellationToken));
             }
             if (installment.InterestAmount <= 0)
             {
@@ -1248,7 +1253,7 @@ public sealed class LoanApplicationsController(
             db.LoanAccountSubledgerEntries.Add(entry);
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -1362,7 +1367,7 @@ public sealed class LoanApplicationsController(
             return Conflict("The application changed while the repayment entry was being saved. Reload and try again.");
         }
 
-        return Ok(ToResponse(application));
+        return Ok(await ToResponseAsync(application, cancellationToken));
     }
 
     [HttpPost("{id:guid}/repayment-entries/{entryId:guid}/confirm-receipt")]
@@ -1397,7 +1402,7 @@ public sealed class LoanApplicationsController(
             }
             if (entry.ReceiptConfirmation is not null)
             {
-                return Ok(ToResponse(application));
+                return Ok(await ToResponseAsync(application, cancellationToken));
             }
             if (!entry.FundingAccountId.HasValue ||
                 !account.LoanReceivableAccountId.HasValue)
@@ -1535,7 +1540,7 @@ public sealed class LoanApplicationsController(
             db.LoanAccountSubledgerEntries.Add(subledgerEntry);
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -1589,7 +1594,7 @@ public sealed class LoanApplicationsController(
                 DateTimeOffset.UtcNow,
                 request.Reason);
             await db.SaveChangesAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -1742,7 +1747,7 @@ public sealed class LoanApplicationsController(
             db.LoanAccountSubledgerEntries.Add(subledgerEntry);
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -1795,7 +1800,7 @@ public sealed class LoanApplicationsController(
                 DateTimeOffset.UtcNow,
                 request.Reason);
             await db.SaveChangesAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -1946,7 +1951,7 @@ public sealed class LoanApplicationsController(
             db.LoanAccountSubledgerEntries.Add(subledgerEntry);
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -2032,7 +2037,7 @@ public sealed class LoanApplicationsController(
             return Conflict("The application changed while the restructuring request was being recorded. Reload and try again.");
         }
 
-        return Ok(ToResponse(application));
+        return Ok(await ToResponseAsync(application, cancellationToken));
     }
 
     [HttpPost("{id:guid}/restructuring-requests/{requestId:guid}/assessments")]
@@ -2090,7 +2095,7 @@ public sealed class LoanApplicationsController(
             return Conflict("The application changed while the restructuring request was being assessed. Reload and try again.");
         }
 
-        return Ok(ToResponse(application));
+        return Ok(await ToResponseAsync(application, cancellationToken));
     }
 
     [HttpPost("{id:guid}/restructuring-requests/{requestId:guid}/approve")]
@@ -2127,7 +2132,7 @@ public sealed class LoanApplicationsController(
                 request.ApprovalNotes);
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -2175,7 +2180,7 @@ public sealed class LoanApplicationsController(
                 DateTimeOffset.UtcNow,
                 request.Notes);
             await db.SaveChangesAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -2362,7 +2367,7 @@ public sealed class LoanApplicationsController(
             db.LoanAccountSubledgerEntries.Add(subledgerEntry);
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -2408,7 +2413,7 @@ public sealed class LoanApplicationsController(
                 DateTimeOffset.UtcNow,
                 request.RejectionReason);
             await db.SaveChangesAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -2462,7 +2467,7 @@ public sealed class LoanApplicationsController(
             return Conflict("The draft was changed or submitted by another user. Reload the application.");
         }
 
-        return Ok(ToResponse(application));
+        return Ok(await ToResponseAsync(application, cancellationToken));
     }
 
     [HttpPost("{id:guid}/eligibility-assessments")]
@@ -2530,7 +2535,7 @@ public sealed class LoanApplicationsController(
             return Conflict("The application changed while the assessment was being saved. No assessment was recorded. Reload and retry.");
         }
 
-        return Ok(ToResponse(application));
+        return Ok(await ToResponseAsync(application, cancellationToken));
     }
 
     [HttpPost("{id:guid}/approval-decisions")]
@@ -2583,7 +2588,7 @@ public sealed class LoanApplicationsController(
             return Conflict("The application decision changed concurrently. Reload the application.");
         }
 
-        return Ok(ToResponse(application));
+        return Ok(await ToResponseAsync(application, cancellationToken));
     }
 
     [HttpPost("{id:guid}/guarantors")]
@@ -2625,7 +2630,7 @@ public sealed class LoanApplicationsController(
             return Conflict("The application changed while the guarantor was being recorded. Reload and try again.");
         }
 
-        return Ok(ToResponse(application));
+        return Ok(await ToResponseAsync(application, cancellationToken));
     }
 
     [HttpGet("{id:guid}/collateral-options")]
@@ -2733,7 +2738,7 @@ public sealed class LoanApplicationsController(
             db.LoanApplicationCollateral.Add(collateral);
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -2779,7 +2784,7 @@ public sealed class LoanApplicationsController(
                 request.Notes);
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(application));
+            return Ok(await ToResponseAsync(application, cancellationToken));
         }
         catch (InvalidOperationException exception)
         {
@@ -2856,7 +2861,7 @@ public sealed class LoanApplicationsController(
             return Conflict("The application changed while the sanction was being recorded. Reload and try again.");
         }
 
-        return Ok(ToResponse(application));
+        return Ok(await ToResponseAsync(application, cancellationToken));
     }
 
     private async Task<LoanApplicationCollateralOptionsResponse> GetCollateralOptionsAsync(
@@ -3223,6 +3228,100 @@ public sealed class LoanApplicationsController(
         {
             InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure }
         };
+
+    private async Task<IReadOnlyList<LoanApplicationResponse>> ToResponsesAsync(
+        IReadOnlyCollection<LoanApplication> applications,
+        CancellationToken cancellationToken)
+    {
+        var responses = applications.Select(ToResponse).ToList();
+        var userIds = responses.SelectMany(GetUserIds).Distinct().ToArray();
+        if (userIds.Length == 0) return responses;
+
+        var userDisplayNames = await db.Users.AsNoTracking()
+            .Where(user => userIds.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, user => user.DisplayName, cancellationToken);
+
+        return responses.Select(response => response with
+        {
+            UserDisplayNames = GetUserIds(response)
+                .Where(userDisplayNames.ContainsKey)
+                .ToDictionary(userId => userId, userId => userDisplayNames[userId])
+        }).ToList();
+    }
+
+    private async Task<LoanApplicationResponse> ToResponseAsync(
+        LoanApplication application,
+        CancellationToken cancellationToken) =>
+        (await ToResponsesAsync(new[] { application }, cancellationToken))[0];
+
+    private static IEnumerable<Guid> GetUserIds(LoanApplicationResponse application)
+    {
+        var userIds = new HashSet<Guid>();
+        void Add(Guid? userId)
+        {
+            if (userId.HasValue) userIds.Add(userId.Value);
+        }
+
+        Add(application.SubmittedByUserId);
+        foreach (var assessment in application.EligibilityAssessments) Add(assessment.ReviewerUserId);
+        foreach (var approval in application.ApprovalHistory) Add(approval.ApproverUserId);
+        foreach (var guarantor in application.Guarantors) Add(guarantor.RecordedByUserId);
+        foreach (var item in application.Collateral)
+        {
+            Add(item.RecordedByUserId);
+            Add(item.ReleasedByUserId);
+        }
+        if (application.Sanction is { } sanction) Add(sanction.SanctionedByUserId);
+        foreach (var request in application.DisbursementRequests)
+        {
+            Add(request.RequestedByUserId);
+            Add(request.ResolvedByUserId);
+        }
+        if (application.DisbursementRecord is { } disbursementRecord)
+        {
+            Add(disbursementRecord.RecordedByUserId);
+            Add(disbursementRecord.ApprovedByUserId);
+        }
+        if (application.LoanAccount is { } loanAccount)
+        {
+            Add(loanAccount.OpenedByUserId);
+            foreach (var entry in loanAccount.SubledgerEntries) Add(entry.PostedByUserId);
+            foreach (var action in loanAccount.LifecycleActions ?? [])
+            {
+                Add(action.RequestedByUserId);
+                Add(action.ApprovedByUserId);
+                Add(action.RejectedByUserId);
+            }
+        }
+        if (application.RepaymentSchedule is { } schedule)
+        {
+            Add(schedule.RecordedByUserId);
+            foreach (var entry in schedule.Installments.SelectMany(installment => installment.RepaymentEntries))
+            {
+                Add(entry.RecordedByUserId);
+                Add(entry.ReversedByUserId);
+                if (entry.ReceiptConfirmation is { } receipt) Add(receipt.ConfirmedByUserId);
+            }
+        }
+        foreach (var request in application.RestructuringRequests ?? [])
+        {
+            Add(request.RequestedByUserId);
+            Add(request.Assessment?.AssessedByUserId);
+            Add(request.ApprovedByUserId);
+        }
+        foreach (var reversal in application.RepaymentReversals ?? [])
+        {
+            Add(reversal.RequestedByUserId);
+            Add(reversal.ApprovedByUserId);
+        }
+        foreach (var reversal in application.ChargeReversals ?? [])
+        {
+            Add(reversal.RequestedByUserId);
+            Add(reversal.ApprovedByUserId);
+        }
+
+        return userIds;
+    }
 
     private static LoanApplicationResponse ToResponse(LoanApplication application) => new(
         application.Id,

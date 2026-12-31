@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using Credora.Api;
 using Credora.Api.Authorization;
 using Credora.Api.Branches;
 using Credora.Api.Contracts;
@@ -108,6 +109,10 @@ public sealed class BranchBusinessDaysController(
             .GroupBy(x => x.TellerSessionId)
             .Select(x => new { SessionId = x.Key, Amount = x.Sum(purchase => purchase.Amount) })
             .ToDictionaryAsync(x => x.SessionId, x => x.Amount, cancellationToken);
+        var closedByDisplayNames = await UserDisplayNameResolver.LoadAsync(
+            db,
+            pageDays.Select(x => x.BusinessDay.ClosedById),
+            cancellationToken);
 
         var rows = pageDays.Select(x =>
         {
@@ -131,7 +136,10 @@ public sealed class BranchBusinessDaysController(
                 daySessions.Length,
                 daySessions.Count(session => !session.IsClosed),
                 x.BusinessDay.CashVarianceCount ??
-                    daySessions.Count(session => session.CashVariance.GetValueOrDefault() != 0));
+                    daySessions.Count(session => session.CashVariance.GetValueOrDefault() != 0),
+                x.BusinessDay.ClosedById is { } closedById
+                    ? closedByDisplayNames.GetValueOrDefault(closedById)
+                    : null);
         }).ToList();
 
         return Ok(new PagedResponse<BranchBusinessDayResponse>(
@@ -389,7 +397,8 @@ public sealed class BranchBusinessDaysController(
         decimal cashVarianceTotal = 0,
         int tellerSessionCount = 0,
         int openTellerSessionCount = 0,
-        int cashVarianceCount = 0) =>
+        int cashVarianceCount = 0,
+        string? closedByDisplayName = null) =>
         new(
             businessDay.Id,
             businessDay.BranchId,
@@ -407,7 +416,8 @@ public sealed class BranchBusinessDaysController(
             tellerSessionCount,
             openTellerSessionCount,
             businessDay.CashVarianceCount ?? cashVarianceCount,
-            businessDay.CashVarianceAcknowledgementReason);
+            businessDay.CashVarianceAcknowledgementReason,
+            closedByDisplayName);
 
     private static string FormatAmount(decimal amount) =>
         amount.ToString("0.####", CultureInfo.InvariantCulture);

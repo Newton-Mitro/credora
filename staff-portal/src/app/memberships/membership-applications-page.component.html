@@ -93,7 +93,7 @@
             <tbody>
               @for (application of applications(); track application.id) {
                 <tr class="border-t border-border">
-                  <td class="break-words px-4 py-3 font-medium">{{ application.applicationNumber }}</td>
+                  <td class="px-4 py-3 font-medium"><app-identifier-display [value]="application.applicationNumber" label="membership application number" /></td>
                   <td class="max-w-56 truncate px-4 py-3" [title]="customerName(application.customerId)">{{ customerName(application.customerId) }}</td>
                   <td class="whitespace-nowrap px-4 py-3 text-muted">{{ application.createdAt | date:'mediumDate' }}</td>
                   <td class="px-4 py-3">
@@ -104,13 +104,16 @@
                       <p class="mb-0 mt-1 text-xs text-muted">Eligibility reviewed {{ application.reviewedAt | date:'mediumDate' }}</p>
                     }
                     @if (application.reviewedByUserId) {
-                      <p class="mb-0 mt-1 text-xs text-muted">Eligibility reviewer recorded</p>
+                      <p class="mb-0 mt-1 text-xs text-muted">Eligibility reviewed by {{ application.reviewedByDisplayName || 'Unknown staff' }}</p>
                     }
                     @if (application.reviewNotes) {
                       <p class="mb-0 mt-1 max-w-48 whitespace-pre-wrap break-words text-xs text-muted">{{ application.reviewNotes }}</p>
                     }
                     @if (application.finalReviewedAt) {
                       <p class="mb-0 mt-1 text-xs text-muted">Final decision {{ application.finalReviewedAt | date:'mediumDate' }}</p>
+                    }
+                    @if (application.finalReviewedByUserId) {
+                      <p class="mb-0 mt-1 text-xs text-muted">Final decision by {{ application.finalReviewedByDisplayName || 'Unknown staff' }}</p>
                     }
                     @if (application.finalReviewNotes) {
                       <p class="mb-0 mt-1 max-w-48 whitespace-pre-wrap break-words text-xs text-muted">{{ application.finalReviewNotes }}</p>

@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using Credora.Api;
 using Credora.Api.Authorization;
 using Credora.Api.Branches;
 using Credora.Api.Contracts;
@@ -57,8 +58,12 @@ public sealed class DepositCashTransactionsController(
             .Skip((int)pagination.Offset)
             .Take(pagination.PageSize)
             .ToListAsync(cancellationToken);
+        var userDisplayNames = await UserDisplayNameResolver.LoadAsync(
+            db,
+            transactions.SelectMany(x => new Guid?[] { x.TellerSession!.TellerUserId, x.RecordedById }),
+            cancellationToken);
         return Ok(new PagedResponse<DepositCashTransactionResponse>(
-            transactions.Select(ToResponse).ToList(),
+            transactions.Select(transaction => ToResponse(transaction, userDisplayNames)).ToList(),
             pagination.Page,
             pagination.PageSize,
             totalCount));
@@ -97,7 +102,7 @@ public sealed class DepositCashTransactionsController(
                     existing.Amount == amount &&
                     existing.Notes == NormalizeOptional(request.Notes))
                 {
-                    return Ok(ToResponse(existing));
+                    return Ok(await ToResponseAsync(existing, cancellationToken));
                 }
                 return Conflict("This transaction request key has already been used.");
             }
@@ -215,7 +220,7 @@ public sealed class DepositCashTransactionsController(
             db.DepositCashTransactions.Add(transactionRecord);
             await db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-            return Ok(ToResponse(transactionRecord));
+            return Ok(await ToResponseAsync(transactionRecord, cancellationToken));
         }
         catch (Exception exception) when (IsSerializationFailure(exception))
         {
@@ -250,7 +255,7 @@ public sealed class DepositCashTransactionsController(
             if (cashTransaction.Status == DepositCashTransactionStatus.Posted &&
                 cashTransaction.ResolvedById == actor.UserId.Value)
             {
-                return Ok(ToResponse(cashTransaction));
+                return Ok(await ToResponseAsync(cashTransaction, cancellationToken));
             }
             if (cashTransaction.Status != DepositCashTransactionStatus.PendingApproval)
             {
@@ -415,7 +420,7 @@ public sealed class DepositCashTransactionsController(
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
             cashTransaction.DepositAccount = account;
             cashTransaction.TellerSession = session;
-            return Ok(ToResponse(cashTransaction));
+            return Ok(await ToResponseAsync(cashTransaction, cancellationToken));
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -469,7 +474,7 @@ public sealed class DepositCashTransactionsController(
         {
             return Conflict("The transaction was resolved by another staff member. Reload the list.");
         }
-        return Ok(ToResponse(cashTransaction));
+        return Ok(await ToResponseAsync(cashTransaction, cancellationToken));
     }
 
     private IQueryable<DepositCashTransaction> TransactionQuery() =>
@@ -604,7 +609,20 @@ public sealed class DepositCashTransactionsController(
     private static string FormatAmount(decimal amount) =>
         amount.ToString("0.####", CultureInfo.InvariantCulture);
 
-    private static DepositCashTransactionResponse ToResponse(DepositCashTransaction transaction)
+    private async Task<DepositCashTransactionResponse> ToResponseAsync(
+        DepositCashTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        var userDisplayNames = await UserDisplayNameResolver.LoadAsync(
+            db,
+            new Guid?[] { transaction.TellerSession!.TellerUserId, transaction.RecordedById },
+            cancellationToken);
+        return ToResponse(transaction, userDisplayNames);
+    }
+
+    private static DepositCashTransactionResponse ToResponse(
+        DepositCashTransaction transaction,
+        IReadOnlyDictionary<Guid, string> userDisplayNames)
     {
         var account = transaction.DepositAccount!;
         var customer = account.Customer;
@@ -637,6 +655,8 @@ public sealed class DepositCashTransactionsController(
             transaction.ResolvedAt,
             transaction.ResolvedById,
             transaction.RejectionReason,
-            transaction.JournalPostingId);
+            transaction.JournalPostingId,
+            userDisplayNames.GetValueOrDefault(transaction.TellerSession!.TellerUserId),
+            userDisplayNames.GetValueOrDefault(transaction.RecordedById));
     }
 }

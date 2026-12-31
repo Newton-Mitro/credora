@@ -78,7 +78,6 @@
                     <span class="grid size-9 shrink-0 place-items-center rounded-xl border border-primary/15 bg-accent text-xs font-bold text-primary">{{ initials(event.actorName) }}</span>
                     <div class="min-w-0">
                       <p class="m-0 font-medium">{{ event.actorName }}</p>
-                      <p class="mb-0 mt-1 max-w-44 truncate text-[11px] text-muted">{{ event.actorUserId || 'System' }}</p>
                     </div>
                   </div>
                 </td>
@@ -88,7 +87,7 @@
                 </td>
                 <td class="px-5 py-4">
                   <p class="m-0 font-medium capitalize">{{ event.resourceType }}</p>
-                  @if (event.resourceId) { <p class="mb-0 mt-1 font-mono text-[11px] text-muted">{{ event.resourceId }}</p> }
+                  @if (event.resourceId) { <p class="mb-0 mt-1 text-[11px] text-muted"><app-identifier-display [value]="event.resourceId" label="resource ID" /></p> }
                   @if (event.changes.length > 0) {
                     <details class="mt-2">
                       <summary class="cursor-pointer text-xs font-semibold text-primary">View {{ fieldCount(event) }} field change{{ fieldCount(event) === 1 ? '' : 's' }}</summary>
@@ -99,7 +98,7 @@
                               <p class="m-0 text-xs font-semibold">{{ change.entityType }}</p>
                               <span class="rounded-md border border-border bg-surface px-2 py-0.5 text-[10px] font-semibold text-muted">{{ change.operation }}</span>
                             </div>
-                            @if (change.entityId) { <p class="mb-0 mt-1 font-mono text-[10px] text-muted">ID {{ change.entityId }}</p> }
+                            @if (change.entityId) { <p class="mb-0 mt-1 text-[10px] text-muted">ID <app-identifier-display [value]="change.entityId" label="entity ID" /></p> }
                             @for (field of change.fields; track field.field) {
                               <div class="mt-3 rounded-lg border border-border bg-surface p-2.5 text-[11px]">
                                 <p class="m-0 font-semibold">{{ field.field }}</p>

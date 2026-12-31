@@ -5,6 +5,7 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { compactIdentifier } from '../shared/identifier-utils';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { PaginationComponent } from '../shared/pagination.component';
 import { SelectFieldComponent } from '../shared/forms/select-field.component';
@@ -86,7 +87,7 @@ export class TellerSessionsPageComponent {
   protected readonly depositAccountOptions = computed(() =>
     this.depositAccounts().map((account) => ({
       value: account.id,
-      label: `${account.accountReference} · ${account.customerName} · ${account.currentBalance} ${account.currencyCode}`,
+      label: `${compactIdentifier(account.accountReference)} · ${account.customerName} · ${account.currentBalance} ${account.currencyCode}`,
     })),
   );
   protected readonly cashTransactionTypeOptions = [

@@ -61,4 +61,6 @@ public sealed record PaymentTransactionResponse(
     Guid? SettlementFundingAccountId = null,
     Guid? DepositLiabilityAccountId = null,
     Guid? SettlementJournalPostingId = null,
-    Guid? RefundReversalJournalPostingId = null);
+    Guid? RefundReversalJournalPostingId = null,
+    string? RequestedByDisplayName = null,
+    string? ResolvedByDisplayName = null);

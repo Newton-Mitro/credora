@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using Credora.Api;
 using Credora.Api.Authorization;
 using Credora.Api.Branches;
 using Credora.Api.Contracts;
@@ -131,8 +132,7 @@ public sealed class TellerSessionsController(
                     x.BusinessDay.BusinessDate,
                     x.Session.TellerUserId,
                     GetTellerDisplayName(
-                        tellerDisplayNames.GetValueOrDefault(x.Session.TellerUserId),
-                        x.Session.TellerUserId),
+                        tellerDisplayNames.GetValueOrDefault(x.Session.TellerUserId)),
                     x.Session.OpenedAt,
                     FormatAmount(x.Session.OpeningCash),
                     FormatAmount(expectedCash),
@@ -213,12 +213,17 @@ public sealed class TellerSessionsController(
             .Skip((int)pagination.Offset)
             .Take(pagination.PageSize)
             .ToListAsync(cancellationToken);
+        var tellerDisplayNames = await UserDisplayNameResolver.LoadAsync(
+            db,
+            rows.SelectMany(x => new Guid?[] { x.FromSession.TellerUserId, x.ToSession.TellerUserId }),
+            cancellationToken);
         var response = rows.Select(x => ToCashTransferResponse(
             x.Transfer,
             x.FromSession,
             x.ToSession,
             x.BusinessDay,
-            x.Branch)).ToList();
+            x.Branch,
+            tellerDisplayNames)).ToList();
 
         return Ok(new PagedResponse<TellerCashTransferResponse>(
             response,
@@ -338,12 +343,17 @@ public sealed class TellerSessionsController(
                 await transaction.CommitAsync(cancellationToken);
             }
 
+            var tellerDisplayNames = await UserDisplayNameResolver.LoadAsync(
+                db,
+                new Guid?[] { fromSession.TellerUserId, toSession.TellerUserId },
+                cancellationToken);
             return Ok(ToCashTransferResponse(
                 cashTransfer,
                 fromSession,
                 toSession,
                 fromSession.BranchBusinessDay!,
-                fromSession.BranchBusinessDay!.Branch!));
+                fromSession.BranchBusinessDay!.Branch!,
+                tellerDisplayNames));
         }
         catch (Exception exception) when (IsSerializationFailure(exception))
         {
@@ -777,8 +787,7 @@ public sealed class TellerSessionsController(
                 await db.Users.AsNoTracking()
                     .Where(x => x.Id == session.TellerUserId)
                     .Select(x => x.DisplayName)
-                    .SingleOrDefaultAsync(cancellationToken),
-                session.TellerUserId),
+                    .SingleOrDefaultAsync(cancellationToken)),
             session.OpenedAt,
             FormatAmount(session.OpeningCash),
             FormatAmount(expectedClosingCash ?? session.OpeningCash),
@@ -790,15 +799,16 @@ public sealed class TellerSessionsController(
             session.CashVariance.HasValue ? FormatAmount(session.CashVariance.Value) : null,
             session.VarianceReason);
 
-    private static string GetTellerDisplayName(string? displayName, Guid userId) =>
-        string.IsNullOrWhiteSpace(displayName) ? userId.ToString() : displayName.Trim();
+    private static string GetTellerDisplayName(string? displayName) =>
+        string.IsNullOrWhiteSpace(displayName) ? "Unknown teller" : displayName.Trim();
 
     private static TellerCashTransferResponse ToCashTransferResponse(
         TellerCashTransfer transfer,
         TellerSession fromSession,
         TellerSession toSession,
         BranchBusinessDay businessDay,
-        Branch branch) =>
+        Branch branch,
+        IReadOnlyDictionary<Guid, string> tellerDisplayNames) =>
         new(
             transfer.Id,
             businessDay.Id,
@@ -816,5 +826,7 @@ public sealed class TellerSessionsController(
             transfer.RequestedAt,
             transfer.RequestedById,
             transfer.ResolvedAt,
-            transfer.ResolvedById);
+            transfer.ResolvedById,
+            tellerDisplayNames.GetValueOrDefault(fromSession.TellerUserId),
+            tellerDisplayNames.GetValueOrDefault(toSession.TellerUserId));
 }

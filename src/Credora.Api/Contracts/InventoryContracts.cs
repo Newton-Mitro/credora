@@ -117,7 +117,8 @@ public sealed record InventoryStockMovementResponse(
     string? RejectionReason,
     int Revision,
     string UnitCost,
-    string ValuationAmount);
+    string ValuationAmount,
+    string? ResolvedByDisplayName = null);
 
 public sealed record InventoryStockBalanceResponse(
     Guid InventoryItemId,

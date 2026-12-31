@@ -75,7 +75,7 @@
               <td class="px-5 py-4 text-xs text-muted">
                 @if (businessDay.closedAt) {
                   <p class="m-0">{{ businessDay.closedAt | date:'medium' }}</p>
-                  <p class="mb-0 mt-1">By {{ businessDay.closedById }}</p>
+                  <p class="mb-0 mt-1">By {{ businessDay.closedByDisplayName || 'Unknown staff' }}</p>
                 } @else {
                   —
                 }

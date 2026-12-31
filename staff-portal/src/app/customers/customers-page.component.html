@@ -84,8 +84,8 @@
                 <h2 class="m-0 break-words text-xl font-semibold tracking-tight sm:text-2xl">
                   {{ customerName(customer) }}
                 </h2>
-                <p class="mb-0 mt-1 font-mono text-[11px] text-muted">
-                  {{ customer.id.slice(0, 8).toUpperCase() }}
+                <p class="mb-0 mt-1 text-[11px] text-muted">
+                  <app-identifier-display [value]="customer.id" label="customer ID" />
                 </p>
               </div>
               <div class="absolute right-4 top-4 flex items-center">
@@ -679,7 +679,7 @@
                   </div>
                   @if (activity.actorUserId) {
                     <p class="mb-0 mt-1 text-xs text-muted">
-                      Performed by {{ activity.actorName || ('Staff ' + activity.actorUserId.slice(0, 8)) }}
+                      Performed by {{ activity.actorName || 'Unknown staff' }}
                     </p>
                   }
                 </li>
@@ -872,7 +872,7 @@
                           </p>
                         }
                         <p class="mb-0 mt-3 border-t border-border pt-2 text-[11px] text-muted">
-                          Reviewed by {{ review.reviewerName || ('Staff ' + review.reviewerUserId.slice(0, 8)) }}
+                          Reviewed by {{ review.reviewerName || 'Unknown staff' }}
                         </p>
                       </article>
                     }

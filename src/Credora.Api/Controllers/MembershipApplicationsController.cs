@@ -1,3 +1,4 @@
+using Credora.Api;
 using Credora.Api.Contracts;
 using Credora.Api.Authorization;
 using Credora.Application.Abstractions;
@@ -29,7 +30,7 @@ public sealed class MembershipApplicationsController(
             .OrderByDescending(x => x.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        return Ok(applications.Select(ToResponse).ToList());
+        return Ok(await ToResponsesAsync(applications, cancellationToken));
     }
 
     [HttpGet("paged")]
@@ -57,7 +58,7 @@ public sealed class MembershipApplicationsController(
             .ToListAsync(cancellationToken);
 
         return Ok(new PagedResponse<MembershipApplicationResponse>(
-            applications.Select(ToResponse).ToList(),
+            await ToResponsesAsync(applications, cancellationToken),
             pagination.Page,
             pagination.PageSize,
             totalCount));
@@ -70,7 +71,9 @@ public sealed class MembershipApplicationsController(
         if (!organization.OrganizationId.HasValue) return BadRequest("X-Organization-Id is required.");
 
         var application = await ResponseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        return application is null ? NotFound() : Ok(ToResponse(application));
+        return application is null
+            ? NotFound()
+            : Ok(await ToResponseAsync(application, cancellationToken));
     }
 
     [HttpPost]
@@ -96,7 +99,10 @@ public sealed class MembershipApplicationsController(
         AddCustomerActivity(request.CustomerId, CustomerActivityType.MembershipApplicationDraftCreated);
         await db.SaveChangesAsync(cancellationToken);
         var response = await ResponseQuery().FirstAsync(x => x.Id == application.Id, cancellationToken);
-        return CreatedAtAction(nameof(GetById), new { id = application.Id }, ToResponse(response));
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = application.Id },
+            await ToResponseAsync(response, cancellationToken));
     }
 
     [HttpPost("{id:guid}/submit")]
@@ -289,8 +295,35 @@ public sealed class MembershipApplicationsController(
     private async Task<MembershipApplicationResponse?> GetResponseAsync(Guid id, CancellationToken cancellationToken)
     {
         var application = await ResponseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        return application is null ? null : ToResponse(application);
+        return application is null ? null : await ToResponseAsync(application, cancellationToken);
     }
+
+    private async Task<IReadOnlyList<MembershipApplicationResponse>> ToResponsesAsync(
+        IReadOnlyCollection<MembershipApplication> applications,
+        CancellationToken cancellationToken)
+    {
+        var responses = applications.Select(ToResponse).ToList();
+        var userDisplayNames = await UserDisplayNameResolver.LoadAsync(
+            db,
+            responses.SelectMany(application =>
+                new Guid?[] { application.ReviewedByUserId, application.FinalReviewedByUserId }),
+            cancellationToken);
+
+        return responses.Select(application => application with
+        {
+            ReviewedByDisplayName = application.ReviewedByUserId is { } reviewerId
+                ? userDisplayNames.GetValueOrDefault(reviewerId)
+                : null,
+            FinalReviewedByDisplayName = application.FinalReviewedByUserId is { } finalReviewerId
+                ? userDisplayNames.GetValueOrDefault(finalReviewerId)
+                : null
+        }).ToList();
+    }
+
+    private async Task<MembershipApplicationResponse> ToResponseAsync(
+        MembershipApplication application,
+        CancellationToken cancellationToken) =>
+        (await ToResponsesAsync(new[] { application }, cancellationToken))[0];
 
     private static MembershipApplicationResponse ToResponse(MembershipApplication application) =>
         new(

@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { BranchOptionsService } from '../shared/branch-options.service';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
 import { SelectFieldComponent } from '../shared/forms/select-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
 import {
@@ -19,7 +20,7 @@ import {
 
 @Component({
   selector: 'app-hr-page',
-  imports: [FormsModule, RouterLink, SelectFieldComponent, TextFieldComponent],
+  imports: [FormsModule, IdentifierDisplayComponent, RouterLink, SelectFieldComponent, TextFieldComponent],
   templateUrl: './hr-page.component.html',
 })
 export class HrPageComponent {

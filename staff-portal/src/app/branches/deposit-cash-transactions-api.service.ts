@@ -34,6 +34,8 @@ export interface DepositCashTransaction {
   notes: string | null;
   recordedAt: string;
   recordedById: string;
+  tellerDisplayName: string | null;
+  recordedByDisplayName: string | null;
   resolvedAt: string | null;
   resolvedById: string | null;
   rejectionReason: string | null;

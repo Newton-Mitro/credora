@@ -7,6 +7,7 @@ using Credora.Domain.Deposits;
 using Credora.Domain.Loans;
 using Credora.Domain.Organizations;
 using Credora.Infrastructure.Data;
+using Credora.Infrastructure.Identity;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,52 @@ namespace Credora.Tests;
 
 public sealed class LoanAccountActivationTests
 {
+    [Fact]
+    public async Task GetById_IncludesReviewerDisplayName()
+    {
+        var organizationId = Guid.NewGuid();
+        var submitterId = Guid.NewGuid();
+        var reviewerId = Guid.NewGuid();
+        var context = new TestOrganizationContext(organizationId, reviewerId);
+        var options = new DbContextOptionsBuilder<CredoraDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        var reviewer = new CredoraUser { Id = reviewerId, DisplayName = "Loan reviewer" };
+        var application = new LoanApplication
+        {
+            OrganizationId = organizationId,
+            CustomerId = Guid.NewGuid(),
+            LoanProductId = Guid.NewGuid(),
+            ApplicationNumber = "APP-REVIEWER-NAME-001",
+            RequestedAmount = 100m,
+            CurrencyCode = "BDT",
+            CreatedById = Guid.NewGuid()
+        };
+        application.Submit(submitterId, DateTimeOffset.UtcNow);
+        application.AssessEligibility(
+            LoanEligibilityDecision.Eligible,
+            reviewerId,
+            DateTimeOffset.UtcNow,
+            "Eligibility reviewed.");
+
+        await using var db = CreateDbContext(options, context);
+        db.Users.Add(reviewer);
+        db.LoanApplications.Add(application);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var controller = new LoanApplicationsController(
+            db,
+            context,
+            context,
+            NullLogger<LoanApplicationsController>.Instance);
+        var result = await controller.GetById(application.Id, CancellationToken.None);
+        var response = Assert.IsType<LoanApplicationResponse>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+
+        Assert.Equal("Loan reviewer", response.UserDisplayNames![reviewerId]);
+    }
+
     [Fact]
     public async Task AssessEligibility_AddsAssessmentAsNewAndPersistsIt()
     {

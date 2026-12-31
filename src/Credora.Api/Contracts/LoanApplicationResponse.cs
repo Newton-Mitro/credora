@@ -29,4 +29,5 @@ public sealed record LoanApplicationResponse(
     LoanAccountResponse? LoanAccount = null,
     LoanProductPolicyVersionResponse? EffectivePolicy = null,
     IReadOnlyList<LoanApplicationRepaymentReversalResponse>? RepaymentReversals = null,
-    IReadOnlyList<LoanChargeReversalResponse>? ChargeReversals = null);
+    IReadOnlyList<LoanChargeReversalResponse>? ChargeReversals = null,
+    IReadOnlyDictionary<Guid, string>? UserDisplayNames = null);

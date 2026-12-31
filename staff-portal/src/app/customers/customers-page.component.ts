@@ -9,6 +9,7 @@ import { finalize, map } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppIconComponent } from '../shared/app-icon.component';
 import { BranchOptionsService } from '../shared/branch-options.service';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
 import { FileFieldComponent } from '../shared/forms/file-field.component';
 import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
@@ -95,6 +96,7 @@ interface RelatedPartyDraft {
     DatePipe,
     FormsModule,
     AppIconComponent,
+    IdentifierDisplayComponent,
     FileFieldComponent,
     RouterLink,
     SelectFieldComponent,

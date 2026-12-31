@@ -119,7 +119,7 @@
             <tbody class="divide-y divide-border">
               @for (order of orders(); track order.id) {
                 <tr>
-                  <td class="px-5 py-4 align-top font-medium">{{ order.reference }}</td>
+                  <td class="px-5 py-4 align-top font-medium"><app-identifier-display [value]="order.reference" label="purchase order reference" /></td>
                   <td class="px-5 py-4 align-top">{{ order.supplierCode }} · {{ order.supplierName }}</td>
                   <td class="px-5 py-4">
                     <ul class="m-0 grid list-none gap-2 p-0">

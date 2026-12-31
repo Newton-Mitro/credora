@@ -117,8 +117,8 @@
         @for (account of accounts(); track account.id) {
           <article class="grid gap-2 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
             <div class="min-w-0">
-              <p class="m-0 font-medium">{{ account.customerName }} · {{ account.memberNumber }}</p>
-              <p class="mb-0 mt-1 text-xs text-muted">{{ account.shareProductName }} · {{ account.accountReference }}</p>
+              <p class="m-0 font-medium">{{ account.customerName }} · <app-identifier-display [value]="account.memberNumber" label="member number" /></p>
+              <p class="mb-0 mt-1 text-xs text-muted">{{ account.shareProductName }} · <app-identifier-display [value]="account.accountReference" label="share account reference" /></p>
             </div>
             <p class="m-0 text-sm tabular-nums">{{ account.currentUnits | number:'1.0-4' }} units</p>
             <p class="m-0 text-right text-sm font-semibold tabular-nums">{{ account.currentValue | number:'1.2-2' }} {{ account.currencyCode }}</p>
@@ -140,8 +140,8 @@
           <article class="grid gap-3 px-5 py-4">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div class="min-w-0">
-                <p class="m-0 font-medium">{{ purchase.customerName }} · {{ purchase.memberNumber }}</p>
-                <p class="mb-0 mt-1 text-xs text-muted">{{ purchase.shareProductName }} · {{ purchase.accountReference }} · {{ purchase.reference }}</p>
+                <p class="m-0 font-medium">{{ purchase.customerName }} · <app-identifier-display [value]="purchase.memberNumber" label="member number" /></p>
+                <p class="mb-0 mt-1 text-xs text-muted">{{ purchase.shareProductName }} · <app-identifier-display [value]="purchase.accountReference" label="share account reference" /> · <app-identifier-display [value]="purchase.reference" label="share purchase reference" /></p>
                 <p class="mb-0 mt-1 text-xs text-muted">{{ purchase.branchName }} · {{ purchase.businessDate }} · {{ purchase.recordedAt | date:'medium' }}</p>
               </div>
               <div class="text-right">

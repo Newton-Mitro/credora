@@ -14,6 +14,7 @@ export interface BranchBusinessDay {
   openedById: string | null;
   closedAt: string | null;
   closedById: string | null;
+  closedByDisplayName: string | null;
   expectedCashTotal: string;
   countedCashTotal: string;
   cashVarianceTotal: string;

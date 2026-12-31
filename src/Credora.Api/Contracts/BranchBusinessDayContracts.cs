@@ -24,4 +24,5 @@ public sealed record BranchBusinessDayResponse(
     int TellerSessionCount,
     int OpenTellerSessionCount,
     int CashVarianceCount,
-    string? CashVarianceAcknowledgementReason);
+    string? CashVarianceAcknowledgementReason,
+    string? ClosedByDisplayName = null);

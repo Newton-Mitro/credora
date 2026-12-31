@@ -4,6 +4,8 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
+import { IdentifierTextComponent } from '../shared/identifier-text.component';
 import { PaginationComponent } from '../shared/pagination.component';
 import { DEFAULT_PAGE_SIZE } from '../shared/pagination';
 import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
@@ -17,7 +19,7 @@ import {
 
 @Component({
   selector: 'app-journal-vouchers-page',
-  imports: [FormsModule, PaginationComponent, RouterLink, TextareaFieldComponent, TextFieldComponent],
+  imports: [FormsModule, IdentifierDisplayComponent, IdentifierTextComponent, PaginationComponent, RouterLink, TextareaFieldComponent, TextFieldComponent],
   templateUrl: './journal-vouchers-page.component.html',
 })
 export class JournalVouchersPageComponent {

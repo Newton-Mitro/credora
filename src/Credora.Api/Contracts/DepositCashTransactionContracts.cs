@@ -35,4 +35,6 @@ public sealed record DepositCashTransactionResponse(
     DateTimeOffset? ResolvedAt,
     Guid? ResolvedById,
     string? RejectionReason,
-    Guid? JournalPostingId);
+    Guid? JournalPostingId,
+    string? TellerDisplayName = null,
+    string? RecordedByDisplayName = null);

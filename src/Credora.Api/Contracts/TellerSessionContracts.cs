@@ -31,7 +31,9 @@ public sealed record TellerCashTransferResponse(
     DateTimeOffset RequestedAt,
     Guid RequestedById,
     DateTimeOffset? ResolvedAt,
-    Guid? ResolvedById);
+    Guid? ResolvedById,
+    string? FromTellerDisplayName = null,
+    string? ToTellerDisplayName = null);
 
 public sealed record TellerSessionResponse(
     Guid Id,

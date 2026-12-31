@@ -1,0 +1,15 @@
+<code class="max-w-full truncate font-mono text-xs" [title]="value">{{ shortValue }}</code>
+<button
+  type="button"
+  class="shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+  [attr.aria-label]="'Copy full ' + label"
+  [title]="'Copy full ' + label"
+  (click)="copy()"
+>
+  {{ copyState() === 'copied' ? 'Copied' : 'Copy' }}
+</button>
+@if (copyState() === 'failed') {
+  <span class="text-[10px] text-danger" role="status" aria-live="polite">Copy failed</span>
+} @else if (copyState() === 'copied') {
+  <span class="sr-only" role="status" aria-live="polite">Full {{ label }} copied.</span>
+}

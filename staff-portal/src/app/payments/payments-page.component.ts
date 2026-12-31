@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
 import { finalize, Observable } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { IdentifierDisplayComponent } from '../shared/identifier-display.component';
 import { SelectFieldComponent, SelectFieldOption } from '../shared/forms/select-field.component';
 import { TextareaFieldComponent } from '../shared/forms/textarea-field.component';
 import { TextFieldComponent } from '../shared/forms/text-field.component';
@@ -26,6 +27,7 @@ import {
     DatePipe,
     FormsModule,
     AppIconComponent,
+    IdentifierDisplayComponent,
     PaginationComponent,
     SelectFieldComponent,
     TextareaFieldComponent,
